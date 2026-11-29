@@ -1,0 +1,9 @@
+// ClubPass ma'lumotlar modeli. Modellar Bosqich 1'da qo'shiladi (PLAN.md, 5-bo'lim).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

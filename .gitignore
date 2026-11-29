@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# .NET agent
+apps/agent/**/bin/
+apps/agent/**/obj/

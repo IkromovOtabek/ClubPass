@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Install skriptlariga ruxsat berilgan paketlar (Prisma engine, SWC va esbuild binarlari)
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@swc/core': true
+  esbuild: true
+  prisma: true
