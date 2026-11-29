@@ -199,9 +199,9 @@ Qarang: [CLAUDE.md](CLAUDE.md).
 
 > PLAN.md'dagi Bosqich N'ni bajar. Ishni tugatgach "Tayyor bo'lish mezonlari"ni tekshir va natijani qisqa hisobot qilib ber. Keyingi bosqichga o'tma.
 
-## 14. Ochiq savollar (Bosqich 1'dan oldin hal qilish kerak)
+## 14. Qabul qilingan qarorlar (2026-11-29)
 
-1. Daromad modeli: har bir PC uchun oylik obuna yoki to'lovlardan foiz?
-2. Minimal balans va daqiqalik yaxlitlash qoidasi qanday bo'ladi?
-3. Bitta klubda ishlatilmagan balans boshqa klubda ham ishlaydimi? Klublar o'rtasidagi hisob-kitob qanday bo'ladi?
-4. Mijozlar uchun telefon raqamini tasdiqlash majburiymi?
+1. **Daromad modeli — to'lovlardan foiz.** Har bir sessiya yechimidan ClubPass komissiyasi olinadi. `Club.commissionBps` (bazis punkt, 100 = 1%) saqlanadi, qiymat shartnoma bo'yicha belgilanadi. Komissiya ham butun tiyinda hisoblanadi.
+2. **Billing — daqiqa boshida, yuqoriga yaxlitlab.** Har daqiqa boshida `ceil(pricePerHour / 60)` tiyin yechiladi (birinchi daqiqa sessiya startida). Boshlash uchun minimal balans — 15 daqiqalik narx.
+3. **Hamyon — umumiy, barcha hamkor klublarda ishlaydi.** Pul ClubPass hisobida turadi. Har bir `SESSION_CHARGE` ledger yozuvida `clubId` saqlanadi, shu asosida klubga davriy to'lov (settlement) hisoblanadi: klub ulushi = yechim − komissiya. Yuridik va soliq tomoni (to'lov agenti maqomi) pilotdan oldin alohida tekshiriladi.
+4. **Telefon — Telegram contact orqali.** Mini App'da Telegram'ning "raqamni ulashish" funksiyasi ishlatiladi, SMS kerak emas. Birinchi marta balans to'ldirishdan oldin majburiy. Kassir mijozni shu raqam bo'yicha topadi.
