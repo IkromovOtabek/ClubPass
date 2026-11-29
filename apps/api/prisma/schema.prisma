@@ -1,4 +1,6 @@
-// ClubPass ma'lumotlar modeli. Modellar Bosqich 1'da qo'shiladi (PLAN.md, 5-bo'lim).
+// ClubPass ma'lumotlar modeli (PLAN.md, 5-bo'lim va 14-bo'lim qarorlari).
+// Pul maydonlari — BigInt, tiyinda.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,4 +8,224 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum LedgerType {
+  TOPUP
+  SESSION_CHARGE
+  REFUND
+  MANUAL
+}
+
+enum PaymentProvider {
+  CLICK
+  PAYME
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum PcStatus {
+  OFFLINE
+  IDLE
+  IN_USE
+  MAINTENANCE
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+  FORCE_ENDED
+}
+
+enum StaffRole {
+  OWNER
+  ADMIN
+  CASHIER
+}
+
+/// Mijoz (Telegram orqali) yoki xodim (login/parol orqali). Bitta odam ikkalasi bo'lishi mumkin.
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  telegramId   BigInt?  @unique
+  phone        String?  @unique
+  firstName    String?
+  /// Admin panel uchun login (faqat xodimlarda)
+  login        String?  @unique
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  wallet     Wallet?
+  staff      Staff[]
+  sessions   Session[]
+  payments   Payment[]
+  ownedClubs Club[]
+}
+
+/// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
+model Wallet {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @db.Uuid
+  /// tiyin; DB darajasida >= 0 (CHECK constraint migratsiyada)
+  balance   BigInt   @default(0)
+  updatedAt DateTime @updatedAt
+
+  user    User          @relation(fields: [userId], references: [id])
+  entries LedgerEntry[]
+}
+
+model LedgerEntry {
+  id             String     @id @default(uuid()) @db.Uuid
+  walletId       String     @db.Uuid
+  /// +kirim / -chiqim, tiyin
+  amount         BigInt
+  type           LedgerType
+  /// Bog'liq obyekt: Payment.id, Session.id va h.k.
+  refId          String?
+  /// Qaysi klubga tegishli (settlement uchun). SESSION_CHARGE'da majburiy.
+  clubId         String?    @db.Uuid
+  /// Takroriy yozuvdan himoya (masalan, "session:<id>:minute:<n>", "payment:<id>")
+  idempotencyKey String?    @unique
+  balanceAfter   BigInt
+  createdAt      DateTime   @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  club   Club?  @relation(fields: [clubId], references: [id])
+
+  @@index([walletId, createdAt])
+  @@index([clubId, createdAt])
+}
+
+model Payment {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  provider    PaymentProvider
+  amount      BigInt
+  status      PaymentStatus   @default(PENDING)
+  /// Provayder tranzaksiya ID'si (Click/Payme). CASH'da null.
+  externalId  String?
+  /// Naqd to'lov qaysi klub kassasida qabul qilingan
+  clubId      String?         @db.Uuid
+  /// Naqd to'lovni qabul qilgan xodim
+  createdById String?         @db.Uuid
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user User  @relation(fields: [userId], references: [id])
+  club Club? @relation(fields: [clubId], references: [id])
+
+  @@unique([provider, externalId])
+  @@index([userId, createdAt])
+}
+
+model Club {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  address       String?
+  ownerId       String   @db.Uuid
+  timezone      String   @default("Asia/Tashkent")
+  /// ClubPass komissiyasi, bazis punktda (100 = 1%)
+  commissionBps Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  owner         User          @relation(fields: [ownerId], references: [id])
+  zones         Zone[]
+  pcs           Pc[]
+  staff         Staff[]
+  sessions      Session[]
+  ledgerEntries LedgerEntry[]
+  payments      Payment[]
+}
+
+model Zone {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+
+  club    Club     @relation(fields: [clubId], references: [id])
+  tariffs Tariff[]
+  pcs     Pc[]
+
+  @@unique([clubId, name])
+}
+
+model Tariff {
+  id                String   @id @default(uuid()) @db.Uuid
+  zoneId            String   @db.Uuid
+  name              String
+  /// tiyin / soat
+  pricePerHour      BigInt
+  /// Amal qilish oynasi, sutka boshidan daqiqalarda (0..1439). Ikkalasi null = kun bo'yi.
+  activeFromMin     Int?
+  activeToMin       Int?
+  /// Tungi paket narxi (ixtiyoriy, mantiqi keyingi bosqichda)
+  nightPackagePrice BigInt?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  zone     Zone      @relation(fields: [zoneId], references: [id])
+  sessions Session[]
+}
+
+model Pc {
+  id           String    @id @default(uuid()) @db.Uuid
+  clubId       String    @db.Uuid
+  zoneId       String    @db.Uuid
+  number       Int
+  /// Agent kaliti faqat hash ko'rinishida (sha256). Ro'yxatdan o'tmagan PC'da null.
+  agentKeyHash String?   @unique
+  status       PcStatus  @default(OFFLINE)
+  lastSeenAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  club     Club      @relation(fields: [clubId], references: [id])
+  zone     Zone      @relation(fields: [zoneId], references: [id])
+  sessions Session[]
+
+  @@unique([clubId, number])
+}
+
+model Session {
+  id           String        @id @default(uuid()) @db.Uuid
+  pcId         String        @db.Uuid
+  userId       String        @db.Uuid
+  tariffId     String        @db.Uuid
+  /// Hisobot va settlement uchun (Pc.clubId nusxasi)
+  clubId       String        @db.Uuid
+  startedAt    DateTime      @default(now())
+  endedAt      DateTime?
+  totalCharged BigInt        @default(0)
+  status       SessionStatus @default(ACTIVE)
+  endReason    String?
+
+  pc     Pc     @relation(fields: [pcId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  tariff Tariff @relation(fields: [tariffId], references: [id])
+  club   Club   @relation(fields: [clubId], references: [id])
+
+  @@index([clubId, startedAt])
+  @@index([userId, startedAt])
+}
+
+model Staff {
+  id        String    @id @default(uuid()) @db.Uuid
+  clubId    String    @db.Uuid
+  userId    String    @db.Uuid
+  role      StaffRole
+  createdAt DateTime  @default(now())
+
+  club Club @relation(fields: [clubId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([clubId, userId])
 }

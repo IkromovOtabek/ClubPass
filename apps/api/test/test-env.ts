@@ -1,0 +1,29 @@
+import { config } from 'dotenv';
+import path from 'node:path';
+
+config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
+
+/** Testlar alohida `<db>_test` bazada ishlaydi — dev ma'lumotlariga tegmaydi. */
+export function testDatabaseUrls(): { baseUrl: string; testUrl: string } {
+  const baseUrl = process.env.DATABASE_URL;
+  if (!baseUrl) throw new Error('DATABASE_URL topilmadi (.env yoki CI env)');
+  const url = new URL(baseUrl);
+  const dbName = url.pathname.replace(/^\//, '');
+  if (!dbName.endsWith('_test')) url.pathname = '/' + dbName + '_test';
+  return { baseUrl, testUrl: url.toString() };
+}
+
+export const TEST_BOT_TOKEN = '123456:TEST-bot-token';
+
+export function testEnv(): Record<string, string> {
+  return {
+    NODE_ENV: 'test',
+    DATABASE_URL: testDatabaseUrls().testUrl,
+    REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6381',
+    JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
+    TELEGRAM_BOT_TOKEN: TEST_BOT_TOKEN,
+    TELEGRAM_INITDATA_MAX_AGE_SEC: '86400',
+    // e2e'da ko'p login bor; limitning o'zi alohida testda tekshiriladi
+    AUTH_THROTTLE_LIMIT: '1000',
+  };
+}
