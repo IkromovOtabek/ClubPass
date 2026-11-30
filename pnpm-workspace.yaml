@@ -11,3 +11,5 @@ allowBuilds:
   prisma: true
   # swagger-ui-dist telemetriyasi — o'chirilgan
   '@scarf/scarf': false
+  # BullMQ: ixtiyoriy native tezlatkich, prebuilt binar yetarli
+  msgpackr-extract: false

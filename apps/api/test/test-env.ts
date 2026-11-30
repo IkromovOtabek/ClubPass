@@ -13,13 +13,22 @@ export function testDatabaseUrls(): { baseUrl: string; testUrl: string } {
   return { baseUrl, testUrl: url.toString() };
 }
 
+/** Testlar Redis'ning 1-bazasida (dev 0-bazada). */
+function testRedisUrl(): string {
+  const url = new URL(process.env.REDIS_URL ?? 'redis://localhost:6381');
+  url.pathname = '/1';
+  return url.toString();
+}
+
 export const TEST_BOT_TOKEN = '123456:TEST-bot-token';
 
 export function testEnv(): Record<string, string> {
   return {
     NODE_ENV: 'test',
     DATABASE_URL: testDatabaseUrls().testUrl,
-    REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6381',
+    REDIS_URL: testRedisUrl(),
+    // Billing testlarda processDue() soxta soat bilan qo'lda chaqiriladi
+    BILLING_WORKER_ENABLED: 'false',
     JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
     TELEGRAM_BOT_TOKEN: TEST_BOT_TOKEN,
     TELEGRAM_INITDATA_MAX_AGE_SEC: '86400',

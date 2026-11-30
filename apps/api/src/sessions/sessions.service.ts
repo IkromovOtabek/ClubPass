@@ -1,0 +1,399 @@
+import {
+  ConflictException,
+  GoneException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { LedgerType, PcStatus, Prisma, SessionStatus, type Session } from '@prisma/client';
+import {
+  ServerToAgentEvent,
+  SessionEndReason,
+  type SessionEndReasonValue,
+  type SessionStartPayload,
+  type SessionTickPayload,
+} from '@clubpass/shared';
+import { randomUUID } from 'node:crypto';
+import { ClockService } from '../infra/infra.module';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { signPaidUntil } from '../realtime/agent-key';
+import { RealtimeService } from '../realtime/realtime.service';
+import { InsufficientFundsException, WalletService } from '../wallet/wallet.service';
+import { QrTokenService } from './qr-token.service';
+import {
+  MIN_START_MINUTES,
+  pricePerMinute,
+  selectTariff,
+  WARNING_MINUTES,
+} from './tariff-selection';
+
+const MINUTE_MS = 60_000;
+/** Navbatdagi daqiqa paidUntil'dan shuncha oldin yechiladi — agent yangi paidUntil'ni o'z vaqtida oladi. */
+export const CHARGE_LEAD_MS = 5_000;
+/** paidUntil'dan shuncha o'tib ketgan bo'lsa — agent allaqachon qulflangan, yechim qilinmaydi. */
+export const OFFLINE_GRACE_MS = 30_000;
+
+export type ChargeResult = 'charged' | 'not_due' | 'ended' | 'skipped';
+
+@Injectable()
+export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly wallets: WalletService,
+    private readonly qr: QrTokenService,
+    private readonly realtime: RealtimeService,
+    private readonly clock: ClockService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  // ---------------------------------------------------------------- Mini App
+
+  /** QR skanerlangach ko'rsatiladigan ma'lumot. Token iste'mol qilinmaydi. */
+  async preview(userId: string, token: string) {
+    const pcId = await this.qr.peek(token);
+    if (!pcId) throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+    const ctx = await this.loadStartContext(pcId);
+    const wallet = await this.wallets.getByUserId(userId);
+    const minRequired = ctx.perMinute * MIN_START_MINUTES;
+    const active = await this.prisma.session.findFirst({
+      where: { userId, status: SessionStatus.ACTIVE },
+      select: { id: true },
+    });
+    return {
+      pc: { id: ctx.pc.id, number: ctx.pc.number, status: ctx.pc.status, online: ctx.online },
+      club: { id: ctx.pc.club.id, name: ctx.pc.club.name, address: ctx.pc.club.address },
+      zone: { id: ctx.pc.zone.id, name: ctx.pc.zone.name },
+      tariff: ctx.tariff && {
+        id: ctx.tariff.id,
+        name: ctx.tariff.name,
+        pricePerHour: ctx.tariff.pricePerHour,
+        pricePerMinute: ctx.perMinute,
+      },
+      balance: wallet.balance,
+      minRequired,
+      hasActiveSession: Boolean(active),
+      canStart:
+        ctx.online &&
+        ctx.pc.status === PcStatus.IDLE &&
+        ctx.tariff !== null &&
+        !active &&
+        wallet.balance >= minRequired,
+    };
+  }
+
+  /** QR token bilan sessiyani boshlaydi: birinchi daqiqa darhol yechiladi. */
+  async start(userId: string, token: string) {
+    const pcId = await this.qr.peek(token);
+    if (!pcId) throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+
+    const ctx = await this.loadStartContext(pcId);
+    if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
+      throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
+    }
+    if (!ctx.tariff) throw new ConflictException("Bu zonada hozir amal qiladigan tarif yo'q");
+    const tariff = ctx.tariff;
+
+    const active = await this.prisma.session.findFirst({
+      where: { userId, status: SessionStatus.ACTIVE },
+      select: { id: true },
+    });
+    if (active) throw new ConflictException('Sizda allaqachon faol sessiya bor');
+
+    const wallet = await this.wallets.getByUserId(userId);
+    if (wallet.balance < ctx.perMinute * MIN_START_MINUTES) throw new InsufficientFundsException();
+
+    // Token shu yerda iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
+    if ((await this.qr.consume(token)) !== pcId) {
+      throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+    }
+
+    const sessionId = randomUUID();
+    const now = this.clock.now();
+    let session: Session;
+    let balanceAfter: bigint;
+    try {
+      ({ session, balanceAfter } = await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.pc.updateMany({
+          where: { id: pcId, status: PcStatus.IDLE },
+          data: { status: PcStatus.IN_USE },
+        });
+        if (locked.count !== 1) throw new ConflictException('Kompyuter hozir band');
+
+        const created = await tx.session.create({
+          data: {
+            id: sessionId,
+            pcId,
+            userId,
+            tariffId: tariff.id,
+            clubId: ctx.pc.clubId,
+            startedAt: now,
+            pricePerMinute: ctx.perMinute,
+            chargedMinutes: 1,
+            totalCharged: ctx.perMinute,
+            paidUntil: new Date(now.getTime() + MINUTE_MS),
+          },
+        });
+        const entry = await this.wallets.debit(
+          {
+            walletId: wallet.id,
+            amount: ctx.perMinute,
+            type: LedgerType.SESSION_CHARGE,
+            refId: sessionId,
+            clubId: ctx.pc.clubId,
+            idempotencyKey: 'session:' + sessionId + ':min:1',
+          },
+          tx,
+        );
+        return { session: created, balanceAfter: entry.balanceAfter };
+      }));
+    } catch (err) {
+      // Sessiya ochilmadi — agentga yangi QR
+      await this.reissueQr(pcId);
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Kompyuterda yoki sizda allaqachon faol sessiya bor');
+      }
+      throw err;
+    }
+
+    const payload: SessionStartPayload = {
+      sessionId: session.id,
+      startedAt: session.startedAt.toISOString(),
+      paidUntil: session.paidUntil.toISOString(),
+      balance: balanceAfter.toString(),
+      pricePerMinute: session.pricePerMinute.toString(),
+      signature: signPaidUntil(ctx.pc.agentKeyHash ?? '', pcId, session.id, session.paidUntil),
+      serverTime: this.clock.now().toISOString(),
+    };
+    this.realtime.toAgent(pcId, ServerToAgentEvent.SessionStart, payload);
+    this.emitPc(pcId, ctx.pc.clubId, PcStatus.IN_USE);
+    this.emitSession(session);
+    return { ...session, balance: balanceAfter };
+  }
+
+  /** Mijoz o'z sessiyasini tugatadi. */
+  async endByUser(userId: string, sessionId: string) {
+    const session = await this.prisma.session.findFirst({ where: { id: sessionId, userId } });
+    if (!session) throw new NotFoundException('Sessiya topilmadi');
+    return (await this.end(sessionId, SessionEndReason.UserRequest)) ?? session;
+  }
+
+  activeForUser(userId: string) {
+    return this.prisma.session.findFirst({
+      where: { userId, status: SessionStatus.ACTIVE },
+      include: {
+        pc: { select: { number: true } },
+        club: { select: { name: true } },
+      },
+    });
+  }
+
+  historyForUser(userId: string, limit: number) {
+    return this.prisma.session.findMany({
+      where: { userId },
+      orderBy: { startedAt: 'desc' },
+      take: limit,
+      include: {
+        pc: { select: { number: true } },
+        club: { select: { name: true } },
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- Umumiy
+
+  /**
+   * Sessiyani yopadi (idempotent: allaqachon yopilgan bo'lsa null).
+   * PC IDLE (agent ulangan bo'lsa) yoki OFFLINE holatga o'tadi.
+   */
+  async end(
+    sessionId: string,
+    reason: SessionEndReasonValue,
+    status: SessionStatus = SessionStatus.ENDED,
+  ): Promise<Session | null> {
+    const ended = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
+      if (rows.length === 0) return null;
+      const s = await tx.session.update({
+        where: { id: sessionId },
+        data: { status, endedAt: this.clock.now(), endReason: reason },
+      });
+      await tx.pc.updateMany({
+        where: { id: s.pcId, status: PcStatus.IN_USE },
+        data: { status: this.realtime.isAgentOnline(s.pcId) ? PcStatus.IDLE : PcStatus.OFFLINE },
+      });
+      return s;
+    });
+    if (!ended) return null;
+
+    this.realtime.toAgent(ended.pcId, ServerToAgentEvent.SessionEnd, {
+      sessionId: ended.id,
+      reason,
+    });
+    const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: ended.pcId } });
+    this.emitPc(pc.id, pc.clubId, pc.status, pc.lastSeenAt);
+    this.emitSession(ended);
+    if (pc.status === PcStatus.IDLE) await this.reissueQr(pc.id);
+    void this.notifications.sessionEnded(ended.userId, reason);
+    return ended;
+  }
+
+  /**
+   * Billing: navbatdagi daqiqani yechadi (agar vaqti kelgan bo'lsa).
+   * Balans yetmasa — NO_BALANCE, agent uzilgan bo'lsa — AGENT_OFFLINE bilan yopadi.
+   */
+  async chargeNextMinute(sessionId: string): Promise<ChargeResult> {
+    const now = this.clock.now();
+    let outcome:
+      | { kind: 'skip' | 'not_due' | 'offline' | 'no_balance' }
+      | { kind: 'charged'; session: Session; balance: bigint; agentKeyHash: string };
+    try {
+      outcome = await this.prisma.$transaction(async (tx) => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
+        if (rows.length === 0) return { kind: 'skip' as const };
+        const s = await tx.session.findUniqueOrThrow({
+          where: { id: sessionId },
+          include: { pc: { select: { agentKeyHash: true } } },
+        });
+
+        const msToPaidUntil = s.paidUntil.getTime() - now.getTime();
+        if (msToPaidUntil > CHARGE_LEAD_MS) return { kind: 'not_due' as const };
+        // Agent uzilgan yoki paidUntil ancha o'tib ketgan (server to'xtagan edi) — agent qulflangan
+        if (!this.realtime.isAgentOnline(s.pcId) || -msToPaidUntil > OFFLINE_GRACE_MS) {
+          return { kind: 'offline' as const };
+        }
+
+        const minute = s.chargedMinutes + 1;
+        const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId } });
+        const entry = await this.wallets.debit(
+          {
+            walletId: wallet.id,
+            amount: s.pricePerMinute,
+            type: LedgerType.SESSION_CHARGE,
+            refId: s.id,
+            clubId: s.clubId,
+            idempotencyKey: 'session:' + s.id + ':min:' + minute,
+          },
+          tx,
+        );
+        const updated = await tx.session.update({
+          where: { id: s.id },
+          data: {
+            chargedMinutes: minute,
+            paidUntil: new Date(s.paidUntil.getTime() + MINUTE_MS),
+            totalCharged: { increment: s.pricePerMinute },
+          },
+        });
+        return {
+          kind: 'charged' as const,
+          session: updated,
+          balance: entry.balanceAfter,
+          agentKeyHash: s.pc.agentKeyHash ?? '',
+        };
+      });
+    } catch (err) {
+      if (!(err instanceof InsufficientFundsException)) throw err;
+      outcome = { kind: 'no_balance' };
+    }
+
+    switch (outcome.kind) {
+      case 'skip':
+        return 'skipped';
+      case 'not_due':
+        return 'not_due';
+      case 'offline':
+        await this.end(sessionId, SessionEndReason.AgentOffline);
+        return 'ended';
+      case 'no_balance':
+        await this.end(sessionId, SessionEndReason.NoBalance);
+        return 'ended';
+      case 'charged':
+        await this.afterCharge(outcome.session, outcome.balance, outcome.agentKeyHash);
+        return 'charged';
+    }
+  }
+
+  /** Agentga yangi paidUntil, admin'ga yangilanish, kerak bo'lsa ogohlantirish. */
+  private async afterCharge(session: Session, balance: bigint, agentKeyHash: string) {
+    const tick: SessionTickPayload = {
+      sessionId: session.id,
+      paidUntil: session.paidUntil.toISOString(),
+      balance: balance.toString(),
+      signature: signPaidUntil(agentKeyHash, session.pcId, session.id, session.paidUntil),
+      serverTime: this.clock.now().toISOString(),
+    };
+    this.realtime.toAgent(session.pcId, ServerToAgentEvent.SessionTick, tick);
+    this.emitSession(session);
+
+    if (!session.warnedAt && balance < session.pricePerMinute * WARNING_MINUTES) {
+      const marked = await this.prisma.session.updateMany({
+        where: { id: session.id, warnedAt: null },
+        data: { warnedAt: this.clock.now() },
+      });
+      if (marked.count === 1) {
+        const minutesLeft = Number(balance / session.pricePerMinute);
+        this.realtime.toAgent(session.pcId, ServerToAgentEvent.SessionWarning, {
+          sessionId: session.id,
+          minutesLeft,
+          balance: balance.toString(),
+        });
+        void this.notifications.lowBalance(session.userId, minutesLeft);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Yordamchi
+
+  private async loadStartContext(pcId: string) {
+    const pc = await this.prisma.pc.findUnique({
+      where: { id: pcId },
+      include: {
+        club: { select: { id: true, name: true, address: true, timezone: true } },
+        zone: { include: { tariffs: { where: { isActive: true } } } },
+      },
+    });
+    if (!pc) throw new NotFoundException('Kompyuter topilmadi');
+    const tariff = selectTariff(pc.zone.tariffs, this.clock.now(), pc.club.timezone);
+    return {
+      pc,
+      tariff,
+      perMinute: tariff ? pricePerMinute(tariff.pricePerHour) : 0n,
+      online: this.realtime.isAgentOnline(pcId),
+    };
+  }
+
+  async reissueQr(pcId: string): Promise<void> {
+    if (!this.realtime.isAgentOnline(pcId)) return;
+    try {
+      this.realtime.toAgent(pcId, ServerToAgentEvent.QrToken, await this.qr.issue(pcId));
+    } catch (err) {
+      this.logger.error('QR qayta berilmadi: ' + String(err));
+    }
+  }
+
+  emitPc(pcId: string, clubId: string, status: PcStatus, lastSeenAt: Date | null = null) {
+    this.realtime.pcStatus({
+      pcId,
+      clubId,
+      status,
+      lastSeenAt: lastSeenAt?.toISOString() ?? null,
+    });
+  }
+
+  private emitSession(s: Session) {
+    this.realtime.sessionUpdated({
+      sessionId: s.id,
+      pcId: s.pcId,
+      clubId: s.clubId,
+      userId: s.userId,
+      status: s.status,
+      totalCharged: s.totalCharged.toString(),
+      paidUntil: s.paidUntil.toISOString(),
+      endReason: s.endReason,
+    });
+  }
+}

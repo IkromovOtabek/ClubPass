@@ -14,7 +14,8 @@
     "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "prisma:deploy": "dotenv -e ../../.env -- prisma migrate deploy",
     "prisma:studio": "dotenv -e ../../.env -- prisma studio",
-    "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts"
+    "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
+    "fake-agent": "tsx scripts/fake-agent.ts"
   },
   "dependencies": {
     "@clubpass/shared": "workspace:*",
@@ -23,11 +24,16 @@
     "@nestjs/core": "^11.1.0",
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/platform-socket.io": "^11.2.12",
     "@nestjs/swagger": "^11.4.8",
     "@nestjs/throttler": "^6.8.0",
+    "@nestjs/websockets": "^11.2.12",
     "@prisma/client": "~6.19.3",
+    "bullmq": "~5.81.6",
+    "ioredis": "^5.11.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,6 +48,7 @@
     "dotenv-cli": "^10.0.0",
     "eslint": "^10.16.0",
     "prisma": "~6.19.3",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",

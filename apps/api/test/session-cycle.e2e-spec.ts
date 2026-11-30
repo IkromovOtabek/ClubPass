@@ -1,0 +1,342 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { LedgerType, SessionStatus } from '@prisma/client';
+import { ServerToAdminEvent, WsNamespace, type PcStatusPayload } from '@clubpass/shared';
+import { randomInt, randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { io } from 'socket.io-client';
+import request from 'supertest';
+import { FakeAgent } from '../scripts/fake-agent.lib';
+import { AppModule } from '../src/app.module';
+import { BillingService } from '../src/billing/billing.service';
+import { ClockService } from '../src/infra/infra.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { hashAgentKey } from '../src/realtime/agent-key';
+import { setupApp } from '../src/setup-app';
+import { WalletService } from '../src/wallet/wallet.service';
+import { buildInitData, createClubWithStaff } from './factories';
+
+/** Boshqariladigan soat: billing daqiqalarini kutmasdan simulyatsiya qilish uchun. */
+class FakeClock extends ClockService {
+  private t = Date.now();
+  override now(): Date {
+    return new Date(this.t);
+  }
+  advance(ms: number): void {
+    this.t += ms;
+  }
+}
+
+function waitFor<T = unknown>(agent: FakeAgent, event: string, timeoutMs = 3000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(event + ' kutildi, kelmadi')), timeoutMs);
+    agent.once(event, (payload: T) => {
+      clearTimeout(timer);
+      resolve(payload);
+    });
+  });
+}
+
+const PRICE_PER_HOUR = 6_000n; // 100 tiyin / daqiqa
+const PER_MIN = 100n;
+
+describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let billing: BillingService;
+  let wallets: WalletService;
+  let clock: FakeClock;
+  let serverUrl: string;
+  let http: ReturnType<typeof request>;
+  const agents: FakeAgent[] = [];
+
+  beforeAll(async () => {
+    clock = new FakeClock();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ClockService)
+      .useValue(clock)
+      .compile();
+    app = moduleRef.createNestApplication();
+    setupApp(app);
+    await app.listen(0);
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    serverUrl = 'http://127.0.0.1:' + port;
+    prisma = app.get(PrismaService);
+    billing = app.get(BillingService);
+    wallets = app.get(WalletService);
+    http = request(app.getHttpServer());
+  });
+
+  afterEach(async () => {
+    for (const a of agents.splice(0)) a.disconnect();
+    // Keyingi test processDue() hisobiga oldingi testning faol sessiyalari aralashmasin
+    await prisma.session.updateMany({
+      where: { status: SessionStatus.ACTIVE },
+      data: { status: SessionStatus.FORCE_ENDED, endReason: 'TEST_CLEANUP' },
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  /** Klub + zona + tarif + agent kaliti bor PC */
+  async function setupPc() {
+    const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
+    const zone = await prisma.zone.create({ data: { clubId: club.id, name: 'Standart' } });
+    await prisma.tariff.create({
+      data: { zoneId: zone.id, name: 'Kunduzgi', pricePerHour: PRICE_PER_HOUR },
+    });
+    const agentKey = 'test-agent-' + randomUUID();
+    const pc = await prisma.pc.create({
+      data: { clubId: club.id, zoneId: zone.id, number: 1, agentKeyHash: hashAgentKey(agentKey) },
+    });
+    return { club, zone, pc, agentKey, login, password };
+  }
+
+  async function connectAgent(agentKey: string) {
+    const agent = new FakeAgent({ serverUrl, agentKey, timers: false });
+    agents.push(agent);
+    const qr = waitFor(agent, 'qr');
+    await agent.connect();
+    await qr;
+    return agent;
+  }
+
+  /** Telegram mijoz: hamyon yaratiladi va balans to'ldiriladi */
+  async function customer(balance: bigint) {
+    const tgId = randomInt(1, 2 ** 47);
+    const auth = { Authorization: 'tma ' + buildInitData({ id: tgId, first_name: 'Mijoz' }) };
+    const me = await http.get('/me').set(auth).expect(200);
+    const wallet = await prisma.wallet.findUniqueOrThrow({ where: { userId: me.body.id } });
+    if (balance > 0n) {
+      await wallets.credit({ walletId: wallet.id, amount: balance, type: LedgerType.TOPUP });
+    }
+    return { auth, userId: me.body.id as string, walletId: wallet.id };
+  }
+
+  async function startSession(agent: FakeAgent, auth: Record<string, string>) {
+    const unlocked = waitFor(agent, 'unlocked');
+    const res = await http
+      .post('/sessions/start')
+      .set(auth)
+      .send({ token: agent.qr!.token })
+      .expect(201);
+    await unlocked;
+    return res.body as { id: string; balance: string };
+  }
+
+  /** Soatni 1 daqiqaga surib billing'ni ishga tushiradi */
+  async function nextMinute() {
+    clock.advance(60_000);
+    return billing.processDue();
+  }
+
+  it("to'liq sikl: balans tugaganda sessiya NO_BALANCE bilan yopiladi va PC qulflanadi", async () => {
+    const { pc, agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    expect(agent.state).toBe('LOCKED');
+    expect(agent.qr!.url).toContain('startapp=pc_' + agent.qr!.token);
+
+    // 17 daqiqalik balans (minimal 15 daqiqa talab qilinadi)
+    const c = await customer(PER_MIN * 17n);
+
+    const preview = await http
+      .get('/sessions/qr/' + agent.qr!.token)
+      .set(c.auth)
+      .expect(200);
+    expect(preview.body).toMatchObject({
+      canStart: true,
+      minRequired: String(PER_MIN * 15n),
+      tariff: { pricePerMinute: String(PER_MIN) },
+    });
+
+    const usedToken = agent.qr!.token;
+    const session = await startSession(agent, c.auth);
+    expect(agent.state).toBe('UNLOCKED');
+    expect(session.balance).toBe(String(PER_MIN * 16n)); // birinchi daqiqa darhol yechildi
+    expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IN_USE');
+
+    // Bir martalik token: qayta ishlatib bo'lmaydi
+    await http.post('/sessions/start').set(c.auth).send({ token: usedToken }).expect(410);
+
+    // Vaqti kelmagan — yechim yo'q
+    expect((await billing.processDue()).charged).toBe(0);
+
+    const warning = waitFor<{ minutesLeft: number }>(agent, 'warning', 10_000);
+    for (let minute = 2; minute <= 17; minute++) {
+      const tick = waitFor(agent, 'tick');
+      expect((await nextMinute()).charged).toBe(1);
+      await tick;
+      expect(agent.state).toBe('UNLOCKED');
+    }
+    expect((await warning).minutesLeft).toBeLessThan(5);
+    expect(agent.balance).toBe(0n);
+
+    // 18-daqiqa: balans yo'q → avtomatik yopiladi
+    const ended = waitFor<{ reason: string }>(agent, 'ended');
+    const newQr = waitFor(agent, 'qr');
+    expect((await nextMinute()).ended).toBe(1);
+    expect((await ended).reason).toBe('NO_BALANCE');
+    await newQr;
+    expect(agent.state).toBe('LOCKED');
+
+    const dbSession = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(dbSession).toMatchObject({
+      status: SessionStatus.ENDED,
+      endReason: 'NO_BALANCE',
+      chargedMinutes: 17,
+      totalCharged: PER_MIN * 17n,
+    });
+    expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IDLE');
+
+    const charges = await prisma.ledgerEntry.findMany({
+      where: { refId: session.id, type: LedgerType.SESSION_CHARGE },
+    });
+    expect(charges).toHaveLength(17);
+    expect(charges.every((e) => e.clubId === pc.clubId)).toBe(true);
+    expect((await prisma.wallet.findUniqueOrThrow({ where: { id: c.walletId } })).balance).toBe(0n);
+  });
+
+  it('balans 15 daqiqaga yetmasa — 402, token yonmaydi', async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 14n);
+
+    const preview = await http
+      .get('/sessions/qr/' + agent.qr!.token)
+      .set(c.auth)
+      .expect(200);
+    expect(preview.body.canStart).toBe(false);
+    await http.post('/sessions/start').set(c.auth).send({ token: agent.qr!.token }).expect(402);
+    // Token iste'mol qilinmagan — balans to'ldirilsa shu QR bilan boshlash mumkin
+    await wallets.credit({ walletId: c.walletId, amount: PER_MIN, type: LedgerType.TOPUP });
+    await startSession(agent, c.auth);
+  });
+
+  it("mijoz Mini App'dan tugatadi — USER_REQUEST, qayta tugatish idempotent", async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+
+    const active = await http.get('/me/session').set(c.auth).expect(200);
+    expect(active.body.session.id).toBe(session.id);
+
+    const ended = waitFor<{ reason: string }>(agent, 'ended');
+    await http
+      .post('/sessions/' + session.id + '/end')
+      .set(c.auth)
+      .expect(200);
+    expect((await ended).reason).toBe('USER_REQUEST');
+    await http
+      .post('/sessions/' + session.id + '/end')
+      .set(c.auth)
+      .expect(200);
+
+    // Boshqa mijoz birovning sessiyasini tugata olmaydi
+    const other = await customer(0n);
+    await http
+      .post('/sessions/' + session.id + '/end')
+      .set(other.auth)
+      .expect(404);
+
+    const history = await http.get('/me/sessions').set(c.auth).expect(200);
+    expect(history.body[0]).toMatchObject({ id: session.id, status: 'ENDED', totalCharged: '100' });
+  });
+
+  it('agent ekranidagi "Tugatish" — AGENT_REQUEST', async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+
+    const ended = waitFor<{ reason: string }>(agent, 'ended');
+    expect(await agent.requestEnd()).toBe(true);
+    expect((await ended).reason).toBe('AGENT_REQUEST');
+    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db.endReason).toBe('AGENT_REQUEST');
+  });
+
+  it('agent uzilsa — keyingi daqiqada yechimsiz AGENT_OFFLINE, PC OFFLINE', async () => {
+    const { pc, agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+
+    agent.disconnect();
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IN_USE');
+
+    expect((await nextMinute()).ended).toBe(1);
+    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db).toMatchObject({ endReason: 'AGENT_OFFLINE', chargedMinutes: 1 });
+    expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('OFFLINE');
+  });
+
+  it('qayta ulangan agent joriy sessiyani oladi (resync)', async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+    agent.disconnect();
+
+    const again = new FakeAgent({ serverUrl, agentKey, timers: false });
+    agents.push(again);
+    const unlocked = waitFor(again, 'unlocked');
+    const ready = await again.connect();
+    expect(ready.status).toBe('IN_USE');
+    await unlocked;
+    expect(again.sessionId).toBe(session.id);
+  });
+
+  it("noto'g'ri agent kaliti — ulanish rad etiladi", async () => {
+    const agent = new FakeAgent({
+      serverUrl,
+      agentKey: 'wrong-key-' + randomUUID(),
+      timers: false,
+    });
+    agents.push(agent);
+    await expect(agent.connect()).rejects.toThrow();
+  });
+
+  it("admin WS: xodim o'z klubi PC holatini real vaqtda oladi", async () => {
+    const { pc, agentKey, login, password } = await setupPc();
+    const { body } = await http.post('/auth/admin/login').send({ login, password }).expect(200);
+
+    const admin = io(serverUrl + WsNamespace.Admin, {
+      auth: { token: body.accessToken },
+      transports: ['websocket'],
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        admin.on('connect', () => resolve());
+        admin.on('connect_error', reject);
+      });
+      const status = new Promise<PcStatusPayload>((resolve) =>
+        admin.on(ServerToAdminEvent.PcStatus, (p: PcStatusPayload) => {
+          if (p.pcId === pc.id) resolve(p);
+        }),
+      );
+      await connectAgent(agentKey);
+      expect(await status).toMatchObject({ pcId: pc.id, status: 'IDLE' });
+    } finally {
+      admin.disconnect();
+    }
+  });
+
+  it('admin agent kalitini almashtiradi: eski kalit ishlamaydi', async () => {
+    const { club, pc, agentKey, login, password } = await setupPc();
+    const { body } = await http.post('/auth/admin/login').send({ login, password }).expect(200);
+    const res = await http
+      .post('/clubs/' + club.id + '/pcs/' + pc.id + '/agent-key')
+      .set('Authorization', 'Bearer ' + body.accessToken)
+      .expect(201);
+    expect(res.body.agentKey).toMatch(/^cpa_/);
+
+    const old = new FakeAgent({ serverUrl, agentKey, timers: false });
+    agents.push(old);
+    await expect(old.connect()).rejects.toThrow();
+    await connectAgent(res.body.agentKey);
+  });
+});

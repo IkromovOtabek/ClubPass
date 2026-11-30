@@ -22,6 +22,9 @@ import {
 import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
+import { generateAgentKey, hashAgentKey } from '../realtime/agent-key';
+import { RealtimeService } from '../realtime/realtime.service';
+import { SessionsService } from '../sessions/sessions.service';
 import { ClubScopeService } from './club-scope.service';
 
 /** agentKeyHash hech qachon javobga chiqmaydi. */
@@ -41,6 +44,8 @@ export class PcsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scope: ClubScopeService,
+    private readonly realtime: RealtimeService,
+    private readonly sessions: SessionsService,
   ) {}
 
   @Get()
@@ -85,10 +90,42 @@ export class PcsController {
       if (pc.status === PcStatus.IN_USE) {
         throw new ConflictException("Band kompyuterni texnik rejimga o'tkazib bo'lmaydi");
       }
-      // Texnik rejimdan chiqqach, agent qayta ulanganda IDLE bo'ladi
-      data.status = body.maintenance ? PcStatus.MAINTENANCE : PcStatus.OFFLINE;
+      const online = this.realtime.isAgentOnline(pcId);
+      data.status = body.maintenance
+        ? PcStatus.MAINTENANCE
+        : online
+          ? PcStatus.IDLE
+          : PcStatus.OFFLINE;
     }
-    return this.prisma.pc.update({ where: { id: pcId }, data, select: pcSelect });
+    const updated = await this.prisma.pc.update({ where: { id: pcId }, data, select: pcSelect });
+    if (data.status) {
+      this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
+      if (updated.status === PcStatus.IDLE) await this.sessions.reissueQr(pcId);
+    }
+    return updated;
+  }
+
+  /**
+   * Yangi agent kaliti: eski kalit darhol bekor bo'ladi (ulangan agent uziladi).
+   * Kalit faqat shu javobda bir marta ko'rsatiladi, DB'da hash saqlanadi.
+   */
+  @Post(':pcId/agent-key')
+  @AdminAuth(...MANAGERS)
+  async rotateAgentKey(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    const pc = await this.scope.pc(clubId, pcId);
+    if (pc.status === PcStatus.IN_USE) {
+      throw new ConflictException("Band kompyuter kalitini almashtirib bo'lmaydi");
+    }
+    const agentKey = generateAgentKey();
+    await this.prisma.pc.update({
+      where: { id: pcId },
+      data: { agentKeyHash: hashAgentKey(agentKey) },
+    });
+    this.realtime.disconnectAgent(pcId);
+    return { pcId, agentKey };
   }
 
   @Delete(':pcId')

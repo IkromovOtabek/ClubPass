@@ -196,17 +196,25 @@ model Pc {
 }
 
 model Session {
-  id           String        @id @default(uuid()) @db.Uuid
-  pcId         String        @db.Uuid
-  userId       String        @db.Uuid
-  tariffId     String        @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  pcId           String        @db.Uuid
+  userId         String        @db.Uuid
+  tariffId       String        @db.Uuid
   /// Hisobot va settlement uchun (Pc.clubId nusxasi)
-  clubId       String        @db.Uuid
-  startedAt    DateTime      @default(now())
-  endedAt      DateTime?
-  totalCharged BigInt        @default(0)
-  status       SessionStatus @default(ACTIVE)
-  endReason    String?
+  clubId         String        @db.Uuid
+  startedAt      DateTime      @default(now())
+  endedAt        DateTime?
+  totalCharged   BigInt        @default(0)
+  /// Start paytidagi daqiqa narxi (tiyin) — tarif o'zgarsa ham sessiya narxi o'zgarmaydi
+  pricePerMinute BigInt
+  /// Yechilgan daqiqalar soni (har daqiqa BOSHIDA yechiladi)
+  chargedMinutes Int           @default(0)
+  /// Shu vaqtgacha to'langan: startedAt + chargedMinutes daqiqa. Agent offline'da shungacha ishlaydi.
+  paidUntil      DateTime
+  /// "Balans 5 daqiqaga yetadi" ogohlantirishi yuborilgan vaqt
+  warnedAt       DateTime?
+  status         SessionStatus @default(ACTIVE)
+  endReason      String?
 
   pc     Pc     @relation(fields: [pcId], references: [id])
   user   User   @relation(fields: [userId], references: [id])
@@ -215,6 +223,7 @@ model Session {
 
   @@index([clubId, startedAt])
   @@index([userId, startedAt])
+  @@index([status, paidUntil])
 }
 
 model Staff {

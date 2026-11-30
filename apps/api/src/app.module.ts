@@ -2,10 +2,14 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { ClubsModule } from './clubs/clubs.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
+import { InfraModule } from './infra/infra.module';
+import { NotificationsModule } from './notifications/notifications.service';
 import { PrismaModule } from './prisma/prisma.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
 
@@ -19,10 +23,14 @@ import { WalletModule } from './wallet/wallet.module';
     // Global emas: ThrottlerGuard faqat auth/to'lov endpointlariga qo'yiladi
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     PrismaModule,
+    InfraModule,
+    NotificationsModule,
     HealthModule,
     AuthModule,
     UsersModule,
     WalletModule,
+    SessionsModule,
+    BillingModule,
     ClubsModule,
   ],
 })

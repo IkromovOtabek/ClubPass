@@ -5,12 +5,16 @@
 import { PrismaClient, StaffRole } from '@prisma/client';
 import { sumToTiyin } from '@clubpass/shared';
 import { hashPassword } from '../src/auth/password';
+import { hashAgentKey } from '../src/realtime/agent-key';
 
 const prisma = new PrismaClient();
 
 const SEED_CLUB_ID = '00000000-0000-4000-8000-000000000001';
 
+const devAgentKey = (pcNumber: number) => 'dev-agent-pc-' + pcNumber;
+
 async function main(): Promise<void> {
+  if (process.env.NODE_ENV === 'production') throw new Error("Seed prod'da ishlatilmaydi");
   const login = process.env.SEED_OWNER_LOGIN ?? 'owner';
   const password = process.env.SEED_OWNER_PASSWORD;
   if (!password || password.length < 8) {
@@ -71,15 +75,22 @@ async function main(): Promise<void> {
     }
 
     for (const number of z.pcs) {
+      // Faqat dev: soxta agent uchun ma'lum kalit (dev-agent-pc-<raqam>). Prod'da admin paneldan olinadi.
+      const agentKeyHash = hashAgentKey(devAgentKey(number));
       await prisma.pc.upsert({
         where: { clubId_number: { clubId: club.id, number } },
         update: {},
-        create: { clubId: club.id, zoneId: zone.id, number },
+        create: { clubId: club.id, zoneId: zone.id, number, agentKeyHash },
+      });
+      await prisma.pc.updateMany({
+        where: { clubId: club.id, number, agentKeyHash: null },
+        data: { agentKeyHash },
       });
     }
   }
 
   console.log("Seed tayyor: klub '" + club.name + "', egasi login: " + login);
+  console.log('Soxta agent kalitlari: dev-agent-pc-1 ... dev-agent-pc-5');
 }
 
 main()

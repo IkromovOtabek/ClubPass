@@ -79,3 +79,15 @@ export const ledgerQuerySchema = z.object({
   cursor: z.uuid().optional(),
 });
 export type LedgerQuery = z.infer<typeof ledgerQuerySchema>;
+
+// --- Session (Mini App) ---
+export const startSessionSchema = z.object({
+  /** QR'dan olingan token (startapp=pc_<token> dagi <token>) */
+  token: z.string().min(16).max(64),
+});
+export type StartSessionInput = z.infer<typeof startSessionSchema>;
+
+export const sessionHistoryQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type SessionHistoryQuery = z.infer<typeof sessionHistoryQuerySchema>;

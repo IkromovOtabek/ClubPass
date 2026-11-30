@@ -10,6 +10,16 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(1),
   TELEGRAM_INITDATA_MAX_AGE_SEC: z.coerce.number().int().positive().default(86400),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+  /** QR havolasi: https://t.me/<bot>/<app>?startapp=pc_<token> */
+  TELEGRAM_BOT_USERNAME: z.string().min(1).default('clubpass_dev_bot'),
+  TELEGRAM_MINIAPP_NAME: z.string().min(1).default('app'),
+  QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
+  /** Billing worker (BullMQ). Testlarda o'chiriladi va processDue() qo'lda chaqiriladi. */
+  BILLING_WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  BILLING_TICK_SEC: z.coerce.number().int().min(1).max(60).default(5),
 });
 
 export type Env = z.infer<typeof envSchema>;

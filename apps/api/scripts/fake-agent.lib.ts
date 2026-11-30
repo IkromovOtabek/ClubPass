@@ -1,0 +1,206 @@
+/**
+ * Soxta PC agenti (Node.js) — haqiqiy Windows agenti (Bosqich 4) bilan bir xil protokol.
+ * scripts/fake-agent.ts (CLI) va e2e testlar ishlatadi.
+ */
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import {
+  AGENT_HEARTBEAT_SEC,
+  AgentToServerEvent,
+  ServerToAgentEvent,
+  WsNamespace,
+  agentReadySchema,
+  qrTokenSchema,
+  sessionEndSchema,
+  sessionStartSchema,
+  sessionTickSchema,
+  sessionWarningSchema,
+  type AgentReadyPayload,
+  type QrTokenPayload,
+} from '@clubpass/shared';
+import { io, type Socket } from 'socket.io-client';
+
+export type AgentState = 'DISCONNECTED' | 'LOCKED' | 'UNLOCKED';
+
+export interface FakeAgentOptions {
+  serverUrl: string;
+  agentKey: string;
+  /** Heartbeat va lokal qulflash taymerlari (testlarda o'chiriladi) */
+  timers?: boolean;
+}
+
+export class FakeAgent extends EventEmitter {
+  state: AgentState = 'DISCONNECTED';
+  pc?: AgentReadyPayload;
+  qr?: QrTokenPayload;
+  sessionId?: string;
+  paidUntil?: Date;
+  balance?: bigint;
+  /** server vaqti - lokal vaqt (ms) */
+  clockOffsetMs = 0;
+  readonly log: string[] = [];
+
+  private socket?: Socket;
+  private heartbeatTimer?: NodeJS.Timeout;
+  private lockTimer?: NodeJS.Timeout;
+  private readonly keyHash: string;
+
+  constructor(private readonly opts: FakeAgentOptions) {
+    super();
+    this.keyHash = createHash('sha256').update(opts.agentKey).digest('hex');
+  }
+
+  connect(): Promise<AgentReadyPayload> {
+    return new Promise((resolve, reject) => {
+      const socket = io(this.opts.serverUrl + WsNamespace.Agent, {
+        auth: { agentKey: this.opts.agentKey },
+        transports: ['websocket'],
+        reconnection: this.opts.timers !== false,
+      });
+      this.socket = socket;
+
+      socket.on('disconnect', (reason) => {
+        this.record('disconnect', reason);
+        // Aloqa uzildi — agent paidUntil'gacha ishlashda davom etadi (lokal taymer)
+        if (this.state !== 'UNLOCKED') this.state = 'DISCONNECTED';
+      });
+      socket.on('connect_error', (err) => reject(err));
+
+      socket.on(ServerToAgentEvent.Ready, (raw: unknown) => {
+        this.pc = agentReadySchema.parse(raw);
+        if (this.state === 'DISCONNECTED') this.state = 'LOCKED';
+        this.record('ready', '#' + this.pc.number + ' ' + this.pc.status);
+        this.startHeartbeat();
+        resolve(this.pc);
+      });
+      socket.on('disconnect', () => {
+        if (!this.pc) reject(new Error('Server ulanishni rad etdi'));
+      });
+
+      socket.on(ServerToAgentEvent.QrToken, (raw: unknown) => {
+        this.qr = qrTokenSchema.parse(raw);
+        this.record('qr', this.qr.url);
+        this.emit('qr', this.qr);
+      });
+
+      socket.on(ServerToAgentEvent.SessionStart, (raw: unknown) => {
+        const p = sessionStartSchema.parse(raw);
+        this.syncClock(p.serverTime);
+        if (!this.verify(p.sessionId, p.paidUntil, p.signature)) return;
+        this.sessionId = p.sessionId;
+        this.balance = BigInt(p.balance);
+        this.applyPaidUntil(new Date(p.paidUntil));
+        if (this.state === 'UNLOCKED') {
+          this.record('session.start', p.sessionId + ' paidUntil=' + p.paidUntil);
+          this.emit('unlocked', p);
+        }
+      });
+
+      socket.on(ServerToAgentEvent.SessionTick, (raw: unknown) => {
+        const p = sessionTickSchema.parse(raw);
+        this.syncClock(p.serverTime);
+        if (p.sessionId !== this.sessionId || !this.verify(p.sessionId, p.paidUntil, p.signature)) {
+          return;
+        }
+        this.balance = BigInt(p.balance);
+        this.applyPaidUntil(new Date(p.paidUntil));
+        this.record('session.tick', 'balance=' + p.balance + ' paidUntil=' + p.paidUntil);
+        this.emit('tick', p);
+      });
+
+      socket.on(ServerToAgentEvent.SessionWarning, (raw: unknown) => {
+        const p = sessionWarningSchema.parse(raw);
+        this.record('session.warning', p.minutesLeft + ' daqiqa qoldi');
+        this.emit('warning', p);
+      });
+
+      socket.on(ServerToAgentEvent.SessionEnd, (raw: unknown) => {
+        const p = sessionEndSchema.parse(raw);
+        this.record('session.end', p.reason);
+        this.lock();
+        this.emit('ended', p);
+      });
+    });
+  }
+
+  /** Agent ekranidagi "Tugatish" tugmasi. */
+  async requestEnd(): Promise<boolean> {
+    if (!this.socket || !this.sessionId) return false;
+    const res = (await this.socket.emitWithAck(AgentToServerEvent.SessionEndRequest, {
+      sessionId: this.sessionId,
+    })) as { ok: boolean };
+    return res.ok;
+  }
+
+  async heartbeat(): Promise<void> {
+    await this.socket?.emitWithAck(AgentToServerEvent.Heartbeat, {});
+  }
+
+  disconnect(): void {
+    clearInterval(this.heartbeatTimer);
+    clearTimeout(this.lockTimer);
+    this.socket?.disconnect();
+    this.socket = undefined;
+    this.state = 'DISCONNECTED';
+  }
+
+  /** Lokal vaqt bo'yicha qulflanish kerakmi (offline holat uchun). */
+  checkLocalLock(now = Date.now()): void {
+    if (
+      this.state === 'UNLOCKED' &&
+      this.paidUntil &&
+      now + this.clockOffsetMs >= this.paidUntil.getTime()
+    ) {
+      this.record('lock', "paidUntil o'tdi");
+      this.lock();
+    }
+  }
+
+  private applyPaidUntil(paidUntil: Date): void {
+    this.paidUntil = paidUntil;
+    if (paidUntil.getTime() > Date.now() + this.clockOffsetMs || this.opts.timers === false) {
+      this.state = 'UNLOCKED';
+    }
+    if (this.opts.timers !== false) {
+      clearTimeout(this.lockTimer);
+      const ms = paidUntil.getTime() - (Date.now() + this.clockOffsetMs);
+      this.lockTimer = setTimeout(() => this.checkLocalLock(), Math.max(0, ms) + 50);
+    }
+    this.checkLocalLock();
+  }
+
+  private lock(): void {
+    clearTimeout(this.lockTimer);
+    this.state = this.socket?.connected ? 'LOCKED' : 'DISCONNECTED';
+    this.sessionId = undefined;
+    this.paidUntil = undefined;
+    this.emit('locked');
+  }
+
+  private verify(sessionId: string, paidUntil: string, signature: string): boolean {
+    if (!this.pc) return false;
+    const expected = createHmac('sha256', this.keyHash)
+      .update([this.pc.pcId, sessionId, String(new Date(paidUntil).getTime())].join('|'))
+      .digest();
+    const ok =
+      /^[0-9a-f]{64}$/.test(signature) && timingSafeEqual(expected, Buffer.from(signature, 'hex'));
+    if (!ok) this.record('error', "paidUntil imzosi noto'g'ri — e'tiborsiz qoldirildi");
+    return ok;
+  }
+
+  private syncClock(serverTime: string): void {
+    this.clockOffsetMs = new Date(serverTime).getTime() - Date.now();
+  }
+
+  private startHeartbeat(): void {
+    if (this.opts.timers === false) return;
+    clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = setInterval(() => void this.heartbeat(), AGENT_HEARTBEAT_SEC * 1000);
+  }
+
+  private record(event: string, detail: string): void {
+    const line = event + ': ' + detail;
+    this.log.push(line);
+    this.emit('log', line);
+  }
+}

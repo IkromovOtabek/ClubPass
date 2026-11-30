@@ -10,7 +10,15 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 - Prisma: `pnpm --filter @clubpass/api prisma:migrate`, `prisma:generate`, `db:seed` (klub egasi: `.env`'dagi `SEED_OWNER_LOGIN`/`SEED_OWNER_PASSWORD`)
 - Swagger: http://localhost:4000/docs
-- Testlar alohida `clubpass_test` bazada ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), Postgres ishlab turishi kerak.
+- Testlar alohida `clubpass_test` bazada va Redis'ning 1-bazasida ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), `pnpm db:up` kerak.
+- Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `q`).
+
+## Arxitektura eslatmalari
+
+- Sessiya/billing: `sessions/sessions.service.ts` — start, end, `chargeNextMinute`. Daqiqa `paidUntil`'dan 5 s oldin yechiladi; agent uzilgan bo'lsa yoki `paidUntil` 30 s'dan ko'p o'tib ketgan bo'lsa — yechimsiz `AGENT_OFFLINE`.
+- Billing worker — BullMQ job scheduler (`BILLING_TICK_SEC`). Testlarda o'chiq: `ClockService` soxta soat bilan almashtiriladi va `BillingService.processDue()` qo'lda chaqiriladi.
+- Agent ulanishlari xotirada (`RealtimeService`) — MVP bitta API instansiyasi uchun. Ko'p instansiyada Socket.IO Redis adapter kerak.
+- Agent kaliti DB'da sha256 hash. `paidUntil` imzosi: HMAC(sha256(agentKey), `pcId|sessionId|paidUntilMs`).
 
 ## Qoidalar
 

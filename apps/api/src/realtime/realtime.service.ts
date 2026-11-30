@@ -1,0 +1,74 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  ServerToAdminEvent,
+  type PcStatusPayload,
+  type ServerToAgentEventName,
+  type SessionUpdatedPayload,
+} from '@clubpass/shared';
+import type { Namespace } from 'socket.io';
+
+export const pcRoom = (pcId: string) => 'pc:' + pcId;
+export const clubRoom = (clubId: string) => 'club:' + clubId;
+
+/**
+ * WS'ga yozish va ulangan agentlar ro'yxati.
+ * MVP: bitta API instansiyasi (ulanishlar xotirada). Ko'p instansiyada Redis adapter kerak bo'ladi.
+ */
+@Injectable()
+export class RealtimeService {
+  private readonly logger = new Logger(RealtimeService.name);
+  private agentNs?: Namespace;
+  private adminNs?: Namespace;
+  /** pcId → socket.id */
+  private readonly agents = new Map<string, string>();
+
+  bindAgentNamespace(ns: Namespace): void {
+    this.agentNs = ns;
+  }
+
+  bindAdminNamespace(ns: Namespace): void {
+    this.adminNs = ns;
+  }
+
+  /** Yangi ulanishni ro'yxatga oladi; shu PC'ning eski ulanishi bo'lsa — uni uzadi. */
+  registerAgent(pcId: string, socketId: string): void {
+    const prev = this.agents.get(pcId);
+    if (prev && prev !== socketId) {
+      this.logger.warn('PC ' + pcId + ' uchun ikkinchi ulanish — eskisi uziladi');
+      this.agentNs?.sockets.get(prev)?.disconnect(true);
+    }
+    this.agents.set(pcId, socketId);
+  }
+
+  /** true — agar aynan shu socket hali ro'yxatda bo'lsa (va o'chirildi). */
+  unregisterAgent(pcId: string, socketId: string): boolean {
+    if (this.agents.get(pcId) !== socketId) return false;
+    this.agents.delete(pcId);
+    return true;
+  }
+
+  isAgentOnline(pcId: string): boolean {
+    return this.agents.has(pcId);
+  }
+
+  onlinePcIds(): string[] {
+    return [...this.agents.keys()];
+  }
+
+  disconnectAgent(pcId: string): void {
+    const socketId = this.agents.get(pcId);
+    if (socketId) this.agentNs?.sockets.get(socketId)?.disconnect(true);
+  }
+
+  toAgent(pcId: string, event: ServerToAgentEventName, payload?: unknown): void {
+    this.agentNs?.to(pcRoom(pcId)).emit(event, payload ?? {});
+  }
+
+  pcStatus(payload: PcStatusPayload): void {
+    this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.PcStatus, payload);
+  }
+
+  sessionUpdated(payload: SessionUpdatedPayload): void {
+    this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.SessionUpdated, payload);
+  }
+}
