@@ -1,0 +1,112 @@
+import { formatSum } from '@clubpass/shared/format';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
+import { MainAction } from '../components/MainAction';
+import { t } from '../i18n';
+import { endpoints, type SessionDto } from '../lib/api';
+import { formatDuration, minutesLeft } from '../lib/format';
+import { qk, useActiveSession, useMe, useNow } from '../lib/queries';
+import { useRouter } from '../lib/router';
+import { tokenFromQrText } from '../lib/start-param';
+import { tg } from '../lib/telegram';
+
+export function HomePage() {
+  const me = useMe();
+  const active = useActiveSession();
+  const { navigate } = useRouter();
+
+  if (me.isPending || active.isPending) return <Loading />;
+  if (me.isError) return <ErrorBox error={me.error} onRetry={() => void me.refetch()} />;
+
+  const session = active.data?.session ?? null;
+
+  async function scan() {
+    if (!tg.canScanQr()) {
+      await tg.alert(t('home.scanFallback'));
+      return;
+    }
+    const token = await tg.scanQr(t('home.scanHint'), tokenFromQrText);
+    if (token) navigate({ name: 'start', token });
+  }
+
+  return (
+    <Page>
+      <p className="hello">{t('home.hello', { name: me.data.firstName ?? '' })}</p>
+      <Card className="balance-card">
+        <span className="muted">{t('home.balance')}</span>
+        <strong className="balance">{formatSum(me.data.balance)}</strong>
+      </Card>
+
+      {session ? (
+        <ActiveSession session={session} balance={BigInt(me.data.balance)} />
+      ) : (
+        <>
+          <Card className="hint">
+            <div className="qr-icon" aria-hidden>
+              ▣
+            </div>
+            <p>{t('home.noSession')}</p>
+          </Card>
+          <MainAction text={t('home.scan')} onClick={() => void scan()} />
+        </>
+      )}
+
+      <nav className="menu">
+        <button className="menu-item" onClick={() => navigate({ name: 'wallet' })}>
+          {t('nav.wallet')} <span>›</span>
+        </button>
+        <button className="menu-item" onClick={() => navigate({ name: 'history' })}>
+          {t('nav.history')} <span>›</span>
+        </button>
+      </nav>
+    </Page>
+  );
+}
+
+function ActiveSession({ session, balance }: { session: SessionDto; balance: bigint }) {
+  const now = useNow();
+  const qc = useQueryClient();
+  const end = useMutation({
+    mutationFn: () => endpoints.end(session.id),
+    onSuccess: async () => {
+      tg.haptic('success');
+      await qc.invalidateQueries({ queryKey: qk.me });
+    },
+    onError: () => tg.haptic('error'),
+  });
+
+  const elapsedSec = (now.getTime() - new Date(session.startedAt).getTime()) / 1000;
+  const left = minutesLeft(
+    balance,
+    BigInt(session.pricePerMinute),
+    new Date(session.paidUntil),
+    now,
+  );
+
+  async function confirmEnd() {
+    if (await tg.confirm(t('home.endConfirm'))) end.mutate();
+  }
+
+  return (
+    <>
+      <Card className="session-card">
+        <div className="session-head">
+          <span className="pulse" aria-hidden />
+          <span>{t('home.activeTitle')}</span>
+        </div>
+        <div className="session-place">
+          {session.club.name} · PC #{session.pc.number}
+        </div>
+        <div className="timer">{formatDuration(elapsedSec)}</div>
+        <Row label={t('home.remaining')} value={t('home.remainingValue', { min: left })} />
+        <Row label={t('home.spent')} value={formatSum(session.totalCharged)} />
+        <Row
+          label={t('home.price')}
+          value={t('home.perMinute', { price: formatSum(session.pricePerMinute) })}
+        />
+      </Card>
+      {end.isError && <ErrorBox error={end.error} />}
+      <MainAction text={t('home.end')} onClick={() => void confirmEnd()} loading={end.isPending} />
+    </>
+  );
+}

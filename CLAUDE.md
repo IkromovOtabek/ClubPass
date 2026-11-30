@@ -6,18 +6,23 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 
 - `pnpm install` — bog'liqliklar
 - `pnpm db:up` / `pnpm db:down` — Postgres (5441) va Redis (6381) Docker'da
-- `pnpm dev` — barcha ilovalar (api: http://localhost:4000)
+- `pnpm dev` — barcha ilovalar (api: http://localhost:4000, Mini App: http://localhost:5173)
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 - Prisma: `pnpm --filter @clubpass/api prisma:migrate`, `prisma:generate`, `db:seed` (klub egasi: `.env`'dagi `SEED_OWNER_LOGIN`/`SEED_OWNER_PASSWORD`)
 - Swagger: http://localhost:4000/docs
 - Testlar alohida `clubpass_test` bazada va Redis'ning 1-bazasida ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), `pnpm db:up` kerak.
-- Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `q`).
+- Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `q`; `--qr` — terminalda QR).
+- Dev balans: `pnpm --filter @clubpass/api dev:topup -- --tg <telegramId> --sum 50000` (MANUAL ledger yozuvi).
+- Mini App brauzerda (dev): `http://localhost:5173/?id=<tgId>&name=<ism>&startapp=pc_<token>` — initData'ni Vite plagini imzolaydi. Haqiqiy Telegram sinovi: README.
 
 ## Arxitektura eslatmalari
 
 - Sessiya/billing: `sessions/sessions.service.ts` — start, end, `chargeNextMinute`. Daqiqa `paidUntil`'dan 5 s oldin yechiladi; agent uzilgan bo'lsa yoki `paidUntil` 30 s'dan ko'p o'tib ketgan bo'lsa — yechimsiz `AGENT_OFFLINE`.
 - Billing worker — BullMQ job scheduler (`BILLING_TICK_SEC`). Testlarda o'chiq: `ClockService` soxta soat bilan almashtiriladi va `BillingService.processDue()` qo'lda chaqiriladi.
 - Agent ulanishlari xotirada (`RealtimeService`) — MVP bitta API instansiyasi uchun. Ko'p instansiyada Socket.IO Redis adapter kerak.
+- QR: skanerlangan token (`GET sessions/qr/:token`) shu foydalanuvchiga `QR_CLAIM_TTL_SEC` (120 s) band qilinadi, agent ekraniga yangi QR chiqadi. Start faqat band qilgan foydalanuvchi uchun ishlaydi.
+- Bot (grammY, `bot/bot.service.ts`): `TELEGRAM_BOT_MODE=off|polling`. Testlarda o'chiq; handler'lar `registerBotHandlers` orqali tarmoqsiz testlanadi. Xabarnomalar — `NotificationsService` (xato billing'ni to'xtatmaydi).
+- Mini App (`apps/miniapp`): Vite + React, rasmiy `telegram-web-app.js` (tema CSS o'zgaruvchilari, MainButton/BackButton). Matnlar `src/i18n/uz.ts`'da. Brauzer bundle'iga zod tushmasligi uchun `@clubpass/shared/format` subpath'idan import qiling.
 - Agent kaliti DB'da sha256 hash. `paidUntil` imzosi: HMAC(sha256(agentKey), `pcId|sessionId|paidUntilMs`).
 
 ## Qoidalar

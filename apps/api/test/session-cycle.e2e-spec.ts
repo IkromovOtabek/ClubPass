@@ -12,6 +12,7 @@ import { BillingService } from '../src/billing/billing.service';
 import { ClockService } from '../src/infra/infra.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { hashAgentKey } from '../src/realtime/agent-key';
+import { SessionsService } from '../src/sessions/sessions.service';
 import { setupApp } from '../src/setup-app';
 import { WalletService } from '../src/wallet/wallet.service';
 import { buildInitData, createClubWithStaff } from './factories';
@@ -141,10 +142,12 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     // 17 daqiqalik balans (minimal 15 daqiqa talab qilinadi)
     const c = await customer(PER_MIN * 17n);
 
+    const rotated = waitFor(agent, 'qr');
     const preview = await http
       .get('/sessions/qr/' + agent.qr!.token)
       .set(c.auth)
       .expect(200);
+    await rotated; // skanerlangan token band qilindi, ekranda yangi QR
     expect(preview.body).toMatchObject({
       canStart: true,
       minRequired: String(PER_MIN * 15n),
@@ -196,6 +199,39 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     expect(charges).toHaveLength(17);
     expect(charges.every((e) => e.clubId === pc.clubId)).toBe(true);
     expect((await prisma.wallet.findUniqueOrThrow({ where: { id: c.walletId } })).balance).toBe(0n);
+  });
+
+  it('skanerlangan QR egasi uchun band: rotatsiyadan keyin ham ishlaydi, boshqaga 409', async () => {
+    const { pc, agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const a = await customer(PER_MIN * 30n);
+    const b = await customer(PER_MIN * 30n);
+    const scanned = agent.qr!.token;
+
+    const rotated = waitFor(agent, 'qr');
+    await http
+      .get('/sessions/qr/' + scanned)
+      .set(a.auth)
+      .expect(200);
+    await rotated;
+    expect(agent.qr!.token).not.toBe(scanned);
+
+    // Boshqa mijoz shu (eski) kodni ishlata olmaydi
+    await http
+      .get('/sessions/qr/' + scanned)
+      .set(b.auth)
+      .expect(409);
+    await http.post('/sessions/start').set(b.auth).send({ token: scanned }).expect(409);
+
+    // Odatiy QR rotatsiyasi band qilingan tokenga ta'sir qilmaydi; QR_TOKEN_TTL_SEC o'tsa ham
+    const sessions = app.get(SessionsService);
+    const again = waitFor(agent, 'qr');
+    await sessions.reissueQr(pc.id);
+    await again;
+    const unlocked = waitFor(agent, 'unlocked');
+    await http.post('/sessions/start').set(a.auth).send({ token: scanned }).expect(201);
+    await unlocked;
+    await http.post('/sessions/start').set(a.auth).send({ token: scanned }).expect(410);
   });
 
   it('balans 15 daqiqaga yetmasa — 402, token yonmaydi', async () => {

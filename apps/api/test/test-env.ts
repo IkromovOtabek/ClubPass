@@ -31,6 +31,8 @@ export function testEnv(): Record<string, string> {
     BILLING_WORKER_ENABLED: 'false',
     JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
     TELEGRAM_BOT_TOKEN: TEST_BOT_TOKEN,
+    // Testlarda Telegram'ga ulanilmaydi (dev .env'da polling yoqilgan bo'lsa ham)
+    TELEGRAM_BOT_MODE: 'off',
     TELEGRAM_INITDATA_MAX_AGE_SEC: '86400',
     // e2e'da ko'p login bor; limitning o'zi alohida testda tekshiriladi
     AUTH_THROTTLE_LIMIT: '1000',

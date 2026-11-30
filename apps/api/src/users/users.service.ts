@@ -24,4 +24,20 @@ export class UsersService {
       throw err;
     }
   }
+
+  /**
+   * Telegram orqali tasdiqlangan telefonni saqlaydi.
+   * Raqam boshqa akkauntga bog'langan bo'lsa — 'taken'.
+   */
+  async setPhone(telegramId: bigint, phone: string): Promise<'saved' | 'taken' | 'no_user'> {
+    try {
+      const res = await this.prisma.user.updateMany({ where: { telegramId }, data: { phone } });
+      return res.count === 1 ? 'saved' : 'no_user';
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        return 'taken';
+      }
+      throw err;
+    }
+  }
 }

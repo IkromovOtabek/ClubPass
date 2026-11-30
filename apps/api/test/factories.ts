@@ -38,3 +38,15 @@ export function buildInitData(
   params.set('hash', signInitData(params, opts.botToken ?? TEST_BOT_TOKEN).toString('hex'));
   return params.toString();
 }
+
+/** requestContact() javobi kabi imzolangan satr: contact=<json>&auth_date=..&hash=.. */
+export function buildContactResponse(
+  contact: { user_id: number; phone_number: string; first_name?: string },
+  opts: { botToken?: string } = {},
+): string {
+  const params = new URLSearchParams();
+  params.set('contact', JSON.stringify({ first_name: 'Test', ...contact }));
+  params.set('auth_date', String(Math.floor(Date.now() / 1000)));
+  params.set('hash', signInitData(params, opts.botToken ?? TEST_BOT_TOKEN).toString('hex'));
+  return params.toString();
+}

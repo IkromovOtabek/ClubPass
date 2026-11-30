@@ -1,17 +1,41 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
-import { ledgerQuerySchema, type LedgerQuery } from '@clubpass/shared';
+import {
+  ledgerQuerySchema,
+  submitContactSchema,
+  type LedgerQuery,
+  type SubmitContactInput,
+} from '@clubpass/shared';
 import { CurrentTgUser, TelegramAuth } from '../auth/decorators';
-import { ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import { InitDataError, validateContactResponse } from '../auth/telegram-init-data';
+import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import type { Env } from '../config/env';
 import { WalletService } from '../wallet/wallet.service';
+import { UsersService } from './users.service';
 
 /** Mini App mijozi uchun: profil va hamyon. */
 @ApiTags('me')
 @TelegramAuth()
 @Controller('me')
 export class MeController {
-  constructor(private readonly wallets: WalletService) {}
+  constructor(
+    private readonly wallets: WalletService,
+    private readonly users: UsersService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   @Get()
   async profile(@CurrentTgUser() user: User) {
@@ -23,6 +47,33 @@ export class MeController {
       phone: user.phone,
       balance: wallet.balance,
     };
+  }
+
+  /** Telegram "raqamni ulashish" natijasi (imzo tekshiriladi). Balans to'ldirishdan oldin majburiy. */
+  @Post('phone')
+  @HttpCode(HttpStatus.OK)
+  @ApiZodBody(submitContactSchema)
+  async submitPhone(
+    @CurrentTgUser() user: User,
+    @Body(new ZodValidationPipe(submitContactSchema)) body: SubmitContactInput,
+  ) {
+    let contact;
+    try {
+      contact = validateContactResponse(
+        body.response,
+        this.config.get('TELEGRAM_BOT_TOKEN', { infer: true }),
+        this.config.get('TELEGRAM_INITDATA_MAX_AGE_SEC', { infer: true }),
+      );
+    } catch (err) {
+      if (err instanceof InitDataError) throw new BadRequestException('Kontakt tasdiqlanmadi');
+      throw err;
+    }
+    if (BigInt(contact.telegramUserId) !== user.telegramId) {
+      throw new ForbiddenException('Faqat o\u2018z raqamingizni ulashing');
+    }
+    const res = await this.users.setPhone(BigInt(contact.telegramUserId), contact.phone);
+    if (res === 'taken') throw new ConflictException('Bu raqam boshqa akkauntga bog\u2018langan');
+    return { phone: contact.phone };
   }
 
   @Get('wallet')

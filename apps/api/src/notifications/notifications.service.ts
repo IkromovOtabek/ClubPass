@@ -1,21 +1,67 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import type { Session } from '@prisma/client';
+import type { SessionEndReasonValue } from '@clubpass/shared';
+import { botText } from '../bot/bot.messages';
+import { BotModule, BotService } from '../bot/bot.service';
+import { PrismaService } from '../prisma/prisma.service';
 
-/**
- * Mijozga xabarnomalar. Hozircha log; Bosqich 3'da Telegram bot (grammY) orqali yuboriladi.
- */
+/** Mijozga Telegram xabarnomalari. Xatolar billing oqimini to'xtatmaydi (faqat log). */
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  async lowBalance(userId: string, minutesLeft: number): Promise<void> {
-    this.logger.log('Ogohlantirish: user=' + userId + ', ' + minutesLeft + ' daqiqa qoldi');
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bot: BotService,
+  ) {}
+
+  async lowBalance(userId: string, minutesLeft: number, balance: bigint): Promise<void> {
+    await this.safe(async () => {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.telegramId) {
+        await this.bot.send(user.telegramId, botText.lowBalance(minutesLeft, balance.toString()));
+      }
+    });
   }
 
-  async sessionEnded(userId: string, reason: string): Promise<void> {
-    this.logger.log('Sessiya tugadi: user=' + userId + ', sabab=' + reason);
+  async sessionEnded(session: Session): Promise<void> {
+    await this.safe(async () => {
+      const s = await this.prisma.session.findUnique({
+        where: { id: session.id },
+        include: {
+          pc: { select: { number: true } },
+          club: { select: { name: true } },
+          user: { select: { telegramId: true, wallet: { select: { balance: true } } } },
+        },
+      });
+      if (!s?.user.telegramId) return;
+      await this.bot.send(
+        s.user.telegramId,
+        botText.sessionEnded({
+          reason: s.endReason as SessionEndReasonValue,
+          pcNumber: s.pc.number,
+          clubName: s.club.name,
+          minutes: s.chargedMinutes,
+          total: s.totalCharged.toString(),
+          balance: (s.user.wallet?.balance ?? 0n).toString(),
+        }),
+      );
+    });
+  }
+
+  private async safe(fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn();
+    } catch (err) {
+      this.logger.warn('Xabarnoma yuborilmadi: ' + String(err));
+    }
   }
 }
 
 @Global()
-@Module({ providers: [NotificationsService], exports: [NotificationsService] })
+@Module({
+  imports: [BotModule],
+  providers: [NotificationsService],
+  exports: [NotificationsService],
+})
 export class NotificationsModule {}

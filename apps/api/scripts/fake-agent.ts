@@ -1,11 +1,13 @@
 /**
  * Soxta PC agenti (CLI). Haqiqiy Telegram/Mini App'siz to'liq oqimni sinash uchun.
  *
- *   pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1
+ *   pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]
  *
+ * `--qr` — QR kodni terminalda chizadi (haqiqiy Telegram'da telefon bilan skanerlash uchun).
  * Buyruqlar (stdin): `end` — sessiyani agent tomondan tugatish, `q` — chiqish.
  */
 import { createInterface } from 'node:readline';
+import QRCode from 'qrcode';
 import { FakeAgent } from './fake-agent.lib';
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -25,6 +27,13 @@ async function main(): Promise<void> {
   agent.on('log', (line: string) => console.log(new Date().toISOString().slice(11, 19), line));
   agent.on('unlocked', () => console.log('>>> EKRAN OCHIQ'));
   agent.on('locked', () => console.log('>>> EKRAN QULFLANDI'));
+  if (process.argv.includes('--qr')) {
+    agent.on('qr', (qr: { url: string }) => {
+      void QRCode.toString(qr.url, { type: 'terminal', small: true }).then((art) =>
+        console.log(art),
+      );
+    });
+  }
 
   try {
     await agent.connect();

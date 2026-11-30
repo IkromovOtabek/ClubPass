@@ -1,0 +1,34 @@
+import { t } from './i18n';
+import { isDevBrowser } from './lib/api';
+import { RouterProvider, useRouter, type Route } from './lib/router';
+import { getWebApp } from './lib/telegram';
+import { HistoryPage } from './pages/HistoryPage';
+import { HomePage } from './pages/HomePage';
+import { StartPage } from './pages/StartPage';
+import { WalletPage } from './pages/WalletPage';
+
+export function App({ initial }: { initial: Route[] }) {
+  if (!getWebApp() && !isDevBrowser()) {
+    return <div className="center muted">{t('common.notInTelegram')}</div>;
+  }
+  return (
+    <RouterProvider initial={initial}>
+      {isDevBrowser() && <div className="dev-banner">{t('common.devMode')}</div>}
+      <Screen />
+    </RouterProvider>
+  );
+}
+
+function Screen() {
+  const { route } = useRouter();
+  switch (route.name) {
+    case 'home':
+      return <HomePage />;
+    case 'start':
+      return <StartPage key={route.token} token={route.token} />;
+    case 'wallet':
+      return <WalletPage />;
+    case 'history':
+      return <HistoryPage />;
+  }
+}

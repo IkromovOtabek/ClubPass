@@ -51,10 +51,12 @@ export class SessionsService {
 
   // ---------------------------------------------------------------- Mini App
 
-  /** QR skanerlangach ko'rsatiladigan ma'lumot. Token iste'mol qilinmaydi. */
+  /**
+   * QR skanerlangach ko'rsatiladigan ma'lumot. Token shu foydalanuvchiga band qilinadi
+   * (QR_CLAIM_TTL_SEC), ekranga esa yangi QR chiqadi.
+   */
   async preview(userId: string, token: string) {
-    const pcId = await this.qr.peek(token);
-    if (!pcId) throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+    const pcId = await this.claimQr(token, userId);
     const ctx = await this.loadStartContext(pcId);
     const wallet = await this.wallets.getByUserId(userId);
     const minRequired = ctx.perMinute * MIN_START_MINUTES;
@@ -86,8 +88,7 @@ export class SessionsService {
 
   /** QR token bilan sessiyani boshlaydi: birinchi daqiqa darhol yechiladi. */
   async start(userId: string, token: string) {
-    const pcId = await this.qr.peek(token);
-    if (!pcId) throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+    const pcId = await this.claimQr(token, userId);
 
     const ctx = await this.loadStartContext(pcId);
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
@@ -106,7 +107,7 @@ export class SessionsService {
     if (wallet.balance < ctx.perMinute * MIN_START_MINUTES) throw new InsufficientFundsException();
 
     // Token shu yerda iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
-    if ((await this.qr.consume(token)) !== pcId) {
+    if ((await this.qr.consumeClaim(token, userId)) !== pcId) {
       throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
     }
 
@@ -237,7 +238,7 @@ export class SessionsService {
     this.emitPc(pc.id, pc.clubId, pc.status, pc.lastSeenAt);
     this.emitSession(ended);
     if (pc.status === PcStatus.IDLE) await this.reissueQr(pc.id);
-    void this.notifications.sessionEnded(ended.userId, reason);
+    void this.notifications.sessionEnded(ended);
     return ended;
   }
 
@@ -341,7 +342,7 @@ export class SessionsService {
           minutesLeft,
           balance: balance.toString(),
         });
-        void this.notifications.lowBalance(session.userId, minutesLeft);
+        void this.notifications.lowBalance(session.userId, minutesLeft, balance);
       }
     }
   }
@@ -364,6 +365,17 @@ export class SessionsService {
       perMinute: tariff ? pricePerMinute(tariff.pricePerHour) : 0n,
       online: this.realtime.isAgentOnline(pcId),
     };
+  }
+
+  /** Tokenni foydalanuvchiga band qiladi; yangi band qilinsa agent ekraniga yangi QR. */
+  private async claimQr(token: string, userId: string): Promise<string> {
+    const claim = await this.qr.claim(token, userId);
+    if (!claim) throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+    if (claim.status === 'other') {
+      throw new ConflictException('Bu QR kodni boshqa foydalanuvchi skanerlagan');
+    }
+    if (claim.status === 'new') await this.reissueQr(claim.pcId);
+    return claim.pcId;
   }
 
   async reissueQr(pcId: string): Promise<void> {

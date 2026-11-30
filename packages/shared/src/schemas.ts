@@ -91,3 +91,10 @@ export const sessionHistoryQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 export type SessionHistoryQuery = z.infer<typeof sessionHistoryQuerySchema>;
+
+// --- Mijoz profili (Mini App) ---
+/** `Telegram.WebApp.requestContact()` javobidagi imzolangan `response` satri */
+export const submitContactSchema = z.object({
+  response: z.string().min(10).max(4096),
+});
+export type SubmitContactInput = z.infer<typeof submitContactSchema>;

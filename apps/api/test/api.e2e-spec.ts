@@ -5,7 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { setupApp } from '../src/setup-app';
-import { buildInitData, createClubWithStaff } from './factories';
+import { buildContactResponse, buildInitData, createClubWithStaff } from './factories';
 
 describe('API (e2e)', () => {
   let app: INestApplication;
@@ -180,6 +180,33 @@ describe('API (e2e)', () => {
 
       const ledger = await http.get('/me/wallet/ledger?limit=5').set(auth).expect(200);
       expect(ledger.body).toEqual({ items: [], nextCursor: null });
+    });
+
+    it('telefon: imzo, egasi va bandligi tekshiriladi', async () => {
+      const tgId = randomInt(1, 2 ** 47);
+      const auth = { Authorization: 'tma ' + buildInitData({ id: tgId }) };
+      const phone = '998' + String(randomInt(100_000_000, 999_999_999));
+
+      // imzosi buzilgan
+      const forged = buildContactResponse(
+        { user_id: tgId, phone_number: phone },
+        { botToken: '1:x' },
+      );
+      await http.post('/me/phone').set(auth).send({ response: forged }).expect(400);
+      // boshqa odamning kontakti
+      const other = buildContactResponse({ user_id: tgId + 1, phone_number: phone });
+      await http.post('/me/phone').set(auth).send({ response: other }).expect(403);
+
+      const ok = buildContactResponse({ user_id: tgId, phone_number: phone });
+      const res = await http.post('/me/phone').set(auth).send({ response: ok }).expect(200);
+      expect(res.body).toEqual({ phone: '+' + phone });
+      expect((await http.get('/me').set(auth).expect(200)).body.phone).toBe('+' + phone);
+
+      // xuddi shu raqam boshqa akkauntda — 409
+      const tg2 = tgId + 2;
+      const auth2 = { Authorization: 'tma ' + buildInitData({ id: tg2 }) };
+      const dup = buildContactResponse({ user_id: tg2, phone_number: '+' + phone });
+      await http.post('/me/phone').set(auth2).send({ response: dup }).expect(409);
     });
 
     it('soxta initData — 401', async () => {

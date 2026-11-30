@@ -1,0 +1,35 @@
+/** Davomiylik: 75 s → "01:15", 3725 s → "1:02:05". */
+export function formatDuration(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+}
+
+const dateFmt = new Intl.DateTimeFormat('uz-UZ', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function formatDateTime(iso: string): string {
+  return dateFmt.format(new Date(iso));
+}
+
+/**
+ * Balans taxminan necha daqiqaga yetadi: to'langan qoldiq + balans / daqiqa narxi.
+ */
+export function minutesLeft(
+  balance: bigint,
+  pricePerMinute: bigint,
+  paidUntil: Date,
+  now: Date,
+): number {
+  if (pricePerMinute <= 0n) return 0;
+  const paidMin = Math.max(0, (paidUntil.getTime() - now.getTime()) / 60_000);
+  return Math.floor(Number(balance / pricePerMinute) + paidMin);
+}

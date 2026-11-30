@@ -13,7 +13,13 @@ const envSchema = z.object({
   /** QR havolasi: https://t.me/<bot>/<app>?startapp=pc_<token> */
   TELEGRAM_BOT_USERNAME: z.string().min(1).default('clubpass_dev_bot'),
   TELEGRAM_MINIAPP_NAME: z.string().min(1).default('app'),
+  /** Bot: off — o'chiq (testlar), polling — long polling (dev/pilot). */
+  TELEGRAM_BOT_MODE: z.enum(['off', 'polling']).default('off'),
+  /** Mini App'ning HTTPS manzili (BotFather'dagi bilan bir xil) — /start tugmasi uchun */
+  MINIAPP_URL: z.url().optional(),
   QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
+  /** Skanerlangan (band qilingan) token mijoz uchun shuncha yashaydi */
+  QR_CLAIM_TTL_SEC: z.coerce.number().int().positive().default(120),
   /** Billing worker (BullMQ). Testlarda o'chiriladi va processDue() qo'lda chaqiriladi. */
   BILLING_WORKER_ENABLED: z
     .enum(['true', 'false'])
