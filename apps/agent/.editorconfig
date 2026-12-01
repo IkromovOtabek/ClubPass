@@ -1,0 +1,8 @@
+root = false
+
+[*.cs]
+indent_size = 4
+# Agent loglari kam (daqiqasiga bir necha) — LoggerMessage delegatlari shart emas
+dotnet_diagnostic.CA1848.severity = none
+# O'zbekcha xabarlar resurs fayliga ko'chirilmaydi (UI matnlari Shell'dagi Texts'da)
+dotnet_diagnostic.CA1303.severity = none

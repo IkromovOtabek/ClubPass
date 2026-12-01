@@ -20,6 +20,8 @@ const envSchema = z.object({
   QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
   /** Skanerlangan (band qilingan) token mijoz uchun shuncha yashaydi */
   QR_CLAIM_TTL_SEC: z.coerce.number().int().positive().default(120),
+  /** Agentni ro'yxatdan o'tkazish kodi amal qilish muddati */
+  AGENT_PAIRING_TTL_SEC: z.coerce.number().int().positive().default(600),
   /** Billing worker (BullMQ). Testlarda o'chiriladi va processDue() qo'lda chaqiriladi. */
   BILLING_WORKER_ENABLED: z
     .enum(['true', 'false'])

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AgentPairingController } from './agent-pairing.controller';
+import { AgentPairingService } from './agent-pairing.service';
 import { ClubScopeService } from './club-scope.service';
 import { ClubsController } from './clubs.controller';
 import { PcsController } from './pcs.controller';
@@ -7,7 +9,13 @@ import { ZonesController } from './zones.controller';
 
 /** Klub va uning ichki obyektlari: zonalar, tariflar, kompyuterlar. */
 @Module({
-  controllers: [ClubsController, ZonesController, TariffsController, PcsController],
-  providers: [ClubScopeService],
+  controllers: [
+    ClubsController,
+    ZonesController,
+    TariffsController,
+    PcsController,
+    AgentPairingController,
+  ],
+  providers: [ClubScopeService, AgentPairingService],
 })
 export class ClubsModule {}

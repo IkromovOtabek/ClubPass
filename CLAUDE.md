@@ -12,6 +12,7 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Swagger: http://localhost:4000/docs
 - Testlar alohida `clubpass_test` bazada va Redis'ning 1-bazasida ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), `pnpm db:up` kerak.
 - Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `q`; `--qr` — terminalda QR).
+- Windows agent (.NET 8, `apps/agent`, pnpm'dan tashqari): SDK `~/.dotnet` (`export PATH="$HOME/.dotnet:$PATH"`). `dotnet test apps/agent/tests/ClubPass.Core.Tests`, `dotnet build apps/agent/ClubPass.Agent.sln` (Windows loyihalari Mac'da ham yig'iladi), `apps/agent/installer/publish.sh [x64|arm64]`. Yadroni Windows'siz sinash: `dotnet run --project apps/agent/tools/ClubPass.DevAgent -- run --key dev-agent-pc-2`. Batafsil: `apps/agent/README.md`.
 - Dev balans: `pnpm --filter @clubpass/api dev:topup -- --tg <telegramId> --sum 50000` (MANUAL ledger yozuvi).
 - Mini App brauzerda (dev): `http://localhost:5173/?id=<tgId>&name=<ism>&startapp=pc_<token>` — initData'ni Vite plagini imzolaydi. Haqiqiy Telegram sinovi: README.
 
@@ -24,6 +25,10 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Bot (grammY, `bot/bot.service.ts`): `TELEGRAM_BOT_MODE=off|polling`. Testlarda o'chiq; handler'lar `registerBotHandlers` orqali tarmoqsiz testlanadi. Xabarnomalar — `NotificationsService` (xato billing'ni to'xtatmaydi).
 - Mini App (`apps/miniapp`): Vite + React, rasmiy `telegram-web-app.js` (tema CSS o'zgaruvchilari, MainButton/BackButton). Matnlar `src/i18n/uz.ts`'da. Brauzer bundle'iga zod tushmasligi uchun `@clubpass/shared/format` subpath'idan import qiling.
 - Agent kaliti DB'da sha256 hash. `paidUntil` imzosi: HMAC(sha256(agentKey), `pcId|sessionId|paidUntilMs`).
+- Agent ro'yxatdan o'tishi: `POST clubs/:clubId/pcs/:pcId/pairing-code` (Redis, `AGENT_PAIRING_TTL_SEC`, bir martalik) → `POST agent/pair` yangi kalit beradi.
+- PC buyruqlari `POST clubs/:clubId/pcs/:pcId/command`: `lock` (faol sessiyani ADMIN bilan yopadi), `unlock` (sessiyasiz ochish → MAINTENANCE), `reboot`. `PATCH ... {maintenance}` agentga `pc.lock {maintenance}` yuboradi.
+- Texnik rejim PIN'i: `Club.agentPinHash` (PBKDF2, `clubs/agent-pin.ts`), agentga `agent.ready.config` va `agent.config` bilan boradi (offline tekshirish uchun). Javobda faqat `hasAgentPin`.
+- .NET agent WS nomlari `ClubPass.Core/Protocol/AgentEvents.cs`da `ws-events.ts` nusxasi — `ProtocolParityTests` mosligini tekshiradi; hodisa qo'shsangiz ikkalasini ham yangilang.
 
 ## Qoidalar
 

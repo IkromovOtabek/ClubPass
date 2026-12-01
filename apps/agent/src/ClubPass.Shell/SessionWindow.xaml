@@ -1,0 +1,22 @@
+<Window x:Class="ClubPass.Shell.SessionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
+        AllowsTransparency="True" Background="Transparent" SizeToContent="WidthAndHeight" ShowActivated="False">
+  <!-- Ochiq rejimda ekran burchagidagi kichik oyna -->
+  <Border Background="{StaticResource Panel}" CornerRadius="12" Padding="16,12" Opacity="0.94" MinWidth="250"
+          BorderBrush="#2A2E37" BorderThickness="1">
+    <StackPanel>
+      <DockPanel>
+        <TextBlock x:Name="PcText" FontSize="13" Foreground="{StaticResource Muted}" />
+        <TextBlock x:Name="ModeText" FontSize="13" Foreground="{StaticResource Warn}" HorizontalAlignment="Right" />
+      </DockPanel>
+      <TextBlock x:Name="LeftText" FontSize="24" FontWeight="Bold" Margin="0,4,0,0" />
+      <TextBlock x:Name="BalanceText" FontSize="14" Foreground="{StaticResource Muted}" />
+      <TextBlock x:Name="OfflineText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap" MaxWidth="260" Visibility="Collapsed" />
+      <TextBlock x:Name="WarningText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap" MaxWidth="260"
+                 Margin="0,6,0,0" Visibility="Collapsed" />
+      <Button x:Name="ActionButton" Style="{StaticResource ActionButton}" Margin="0,10,0,0" Click="OnAction" />
+    </StackPanel>
+  </Border>
+</Window>

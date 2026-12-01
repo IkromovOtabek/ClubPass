@@ -9,12 +9,15 @@ import {
   AgentToServerEvent,
   ServerToAgentEvent,
   WsNamespace,
+  agentConfigSchema,
   agentReadySchema,
+  pcLockSchema,
   qrTokenSchema,
   sessionEndSchema,
   sessionStartSchema,
   sessionTickSchema,
   sessionWarningSchema,
+  type AgentConfigPayload,
   type AgentReadyPayload,
   type QrTokenPayload,
 } from '@clubpass/shared';
@@ -33,6 +36,9 @@ export class FakeAgent extends EventEmitter {
   state: AgentState = 'DISCONNECTED';
   pc?: AgentReadyPayload;
   qr?: QrTokenPayload;
+  config?: AgentConfigPayload;
+  /** Texnik xizmat ekrani (pc.lock maintenance=true yoki ready.status=MAINTENANCE) */
+  maintenance = false;
   sessionId?: string;
   paidUntil?: Date;
   balance?: bigint;
@@ -68,6 +74,8 @@ export class FakeAgent extends EventEmitter {
 
       socket.on(ServerToAgentEvent.Ready, (raw: unknown) => {
         this.pc = agentReadySchema.parse(raw);
+        this.config = this.pc.config;
+        this.maintenance = this.pc.status === 'MAINTENANCE';
         if (this.state === 'DISCONNECTED') this.state = 'LOCKED';
         this.record('ready', '#' + this.pc.number + ' ' + this.pc.status);
         this.startHeartbeat();
@@ -75,6 +83,32 @@ export class FakeAgent extends EventEmitter {
       });
       socket.on('disconnect', () => {
         if (!this.pc) reject(new Error('Server ulanishni rad etdi'));
+      });
+
+      socket.on(ServerToAgentEvent.Config, (raw: unknown) => {
+        this.config = agentConfigSchema.parse(raw);
+        this.record('config', this.config.adminPin ? "PIN o'rnatildi" : "PIN yo'q");
+        this.emit('config', this.config);
+      });
+
+      // Admin buyruqlari (Bosqich 4): sessiyasiz ochish, qulflash, qayta yuklash
+      socket.on(ServerToAgentEvent.PcUnlock, () => {
+        this.maintenance = false;
+        this.state = 'UNLOCKED';
+        this.record('pc.unlock', 'admin ochdi (sessiyasiz)');
+        this.emit('pc.unlock');
+        this.emit('unlocked');
+      });
+      socket.on(ServerToAgentEvent.PcLock, (raw: unknown) => {
+        const p = pcLockSchema.parse(raw);
+        this.maintenance = p.maintenance;
+        this.record('pc.lock', p.maintenance ? 'texnik xizmat' : 'admin qulfladi');
+        this.lock();
+        this.emit('pc.lock', p);
+      });
+      socket.on(ServerToAgentEvent.PcReboot, () => {
+        this.record('pc.reboot', "qayta yuklash buyrug'i (soxta agent: hech narsa qilmaydi)");
+        this.emit('pc.reboot');
       });
 
       socket.on(ServerToAgentEvent.QrToken, (raw: unknown) => {

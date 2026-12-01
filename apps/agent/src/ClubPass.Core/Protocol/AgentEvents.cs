@@ -1,0 +1,44 @@
+namespace ClubPass.Core.Protocol;
+
+/// <summary>
+/// WebSocket hodisa nomlari. Manba — packages/shared/src/ws-events.ts; bu yerdagi qiymatlar u bilan
+/// bir xil bo'lishi shart (ProtocolParityTests tekshiradi).
+/// </summary>
+public static class ServerToAgent
+{
+    public const string Ready = "agent.ready";
+    public const string Config = "agent.config";
+    public const string QrToken = "qr.token";
+    public const string SessionStart = "session.start";
+    public const string SessionTick = "session.tick";
+    public const string SessionWarning = "session.warning";
+    public const string SessionEnd = "session.end";
+    public const string PcLock = "pc.lock";
+    public const string PcUnlock = "pc.unlock";
+    public const string PcReboot = "pc.reboot";
+}
+
+public static class AgentToServer
+{
+    public const string Hello = "agent.hello";
+    public const string Heartbeat = "agent.heartbeat";
+    public const string SessionEndRequest = "session.endRequest";
+}
+
+public static class AgentProtocol
+{
+    /// <summary>Socket.IO namespace (WsNamespace.Agent)</summary>
+    public const string Namespace = "/agent";
+
+    /// <summary>AGENT_HEARTBEAT_SEC</summary>
+    public const int HeartbeatSec = 15;
+}
+
+/// <summary>PcStatusValues</summary>
+public static class PcStatus
+{
+    public const string Offline = "OFFLINE";
+    public const string Idle = "IDLE";
+    public const string InUse = "IN_USE";
+    public const string Maintenance = "MAINTENANCE";
+}

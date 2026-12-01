@@ -1,0 +1,59 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{15343E36-34BB-4818-9B07-6B666B9E1483}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClubPass.Core", "src\ClubPass.Core\ClubPass.Core.csproj", "{51AB0854-4252-493A-ADA7-474CF6B244F5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClubPass.Service", "src\ClubPass.Service\ClubPass.Service.csproj", "{7F70AA7D-C778-4938-8F5A-0B6427BA42A1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClubPass.Shell", "src\ClubPass.Shell\ClubPass.Shell.csproj", "{477FE307-BB63-4435-8DB5-D3322E853B89}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{CE5DEA5E-C1F5-4DD8-8AC2-501C83ABB2BF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClubPass.Core.Tests", "tests\ClubPass.Core.Tests\ClubPass.Core.Tests.csproj", "{472B636D-F38D-4AF8-97EB-9AA004B56258}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{9752A396-36FE-483B-A9AE-25B6FC1FBE45}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClubPass.DevAgent", "tools\ClubPass.DevAgent\ClubPass.DevAgent.csproj", "{42AA9077-6B1F-439D-A654-EB1B95670787}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{51AB0854-4252-493A-ADA7-474CF6B244F5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{51AB0854-4252-493A-ADA7-474CF6B244F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{51AB0854-4252-493A-ADA7-474CF6B244F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{51AB0854-4252-493A-ADA7-474CF6B244F5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7F70AA7D-C778-4938-8F5A-0B6427BA42A1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7F70AA7D-C778-4938-8F5A-0B6427BA42A1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7F70AA7D-C778-4938-8F5A-0B6427BA42A1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7F70AA7D-C778-4938-8F5A-0B6427BA42A1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{477FE307-BB63-4435-8DB5-D3322E853B89}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{477FE307-BB63-4435-8DB5-D3322E853B89}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{477FE307-BB63-4435-8DB5-D3322E853B89}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{477FE307-BB63-4435-8DB5-D3322E853B89}.Release|Any CPU.Build.0 = Release|Any CPU
+		{472B636D-F38D-4AF8-97EB-9AA004B56258}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{472B636D-F38D-4AF8-97EB-9AA004B56258}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{472B636D-F38D-4AF8-97EB-9AA004B56258}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{472B636D-F38D-4AF8-97EB-9AA004B56258}.Release|Any CPU.Build.0 = Release|Any CPU
+		{42AA9077-6B1F-439D-A654-EB1B95670787}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{42AA9077-6B1F-439D-A654-EB1B95670787}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{42AA9077-6B1F-439D-A654-EB1B95670787}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{42AA9077-6B1F-439D-A654-EB1B95670787}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{51AB0854-4252-493A-ADA7-474CF6B244F5} = {15343E36-34BB-4818-9B07-6B666B9E1483}
+		{7F70AA7D-C778-4938-8F5A-0B6427BA42A1} = {15343E36-34BB-4818-9B07-6B666B9E1483}
+		{477FE307-BB63-4435-8DB5-D3322E853B89} = {15343E36-34BB-4818-9B07-6B666B9E1483}
+		{472B636D-F38D-4AF8-97EB-9AA004B56258} = {CE5DEA5E-C1F5-4DD8-8AC2-501C83ABB2BF}
+		{42AA9077-6B1F-439D-A654-EB1B95670787} = {9752A396-36FE-483B-A9AE-25B6FC1FBE45}
+	EndGlobalSection
+EndGlobal

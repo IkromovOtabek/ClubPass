@@ -1,0 +1,110 @@
+using System.Windows;
+using System.Windows.Threading;
+using ClubPass.Core.Ipc;
+using ClubPass.Core.State;
+
+namespace ClubPass.Shell;
+
+/// <summary>
+/// Shell: xizmatdan kelgan <see cref="ShellView"/>ni ko'rsatadi. Qulf holatida to'liq ekranli
+/// <see cref="LockWindow"/> va klaviatura hook'i; ochiq holatda burchakdagi <see cref="SessionWindow"/>.
+/// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Resurslar ilova bilan birga yashaydi va OnExit'da bo'shatiladi")]
+public partial class App : Application
+{
+    private Mutex? _single;
+    private ServiceLink? _link;
+    private KeyboardHook? _hook;
+    private LockWindow? _lock;
+    private SessionWindow? _session;
+    private ShellView _view = new();
+    private bool _serviceConnected;
+    private PinWindow? _pin;
+
+    /// <summary>Hook shu qiymatni o'qiydi (UI oqimidan tashqarida ham)</summary>
+    private volatile bool _blockKeys = true;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _single = new Mutex(true, @"Local\ClubPass.Shell", out var created);
+        if (!created)
+        {
+            Shutdown();
+            return;
+        }
+
+        // Kutilmagan xato Shell'ni yopadi — xizmat (watchdog) uni darhol qayta ochadi
+
+        _lock = new LockWindow();
+        _lock.TechModeRequested += ShowPin;
+        _session = new SessionWindow();
+        _session.EndRequested += () => _ = _link?.SendAsync(ShellMessage.EndSession);
+        _session.TechExitRequested += () => _ = _link?.SendAsync(ShellMessage.TechModeExit);
+
+        _hook = new KeyboardHook(() => _blockKeys);
+
+        _link = new ServiceLink();
+        _link.ViewReceived += v => Dispatcher.BeginInvoke(() => Render(v, _serviceConnected));
+        _link.ConnectionChanged += c => Dispatcher.BeginInvoke(() => Render(_view, c));
+        _link.PinResult += r => Dispatcher.BeginInvoke(() => _pin?.ShowResult(r));
+        _link.EndResult += r => Dispatcher.BeginInvoke(() =>
+        {
+            if (!r.Ok) MessageBox.Show(Texts.Get("session.endFailed"), Texts.Get("confirm.title"));
+        });
+        _link.Start();
+
+        Render(_view, connected: false);
+
+        // Qulf oynasi doim eng ustda va fokusda bo'lsin (boshqa oyna ochilib qolsa ham)
+        var keepOnTop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        keepOnTop.Tick += (_, _) =>
+        {
+            if (_lock.IsVisible && _pin is null) _lock.BringToFront();
+        };
+        keepOnTop.Start();
+    }
+
+    private void Render(ShellView view, bool connected)
+    {
+        _view = view;
+        _serviceConnected = connected;
+        // Xizmat bilan aloqa yo'q — har doim qulf (fail-closed)
+        var locked = !connected || view.IsLocked;
+        _blockKeys = locked;
+
+        _lock!.Render(view, connected);
+        _session!.Render(view);
+
+        if (locked)
+        {
+            _session.Hide();
+            if (!_lock.IsVisible) _lock.Show();
+            _lock.BringToFront();
+        }
+        else
+        {
+            _pin?.Close();
+            _lock.Hide();
+            if (!_session.IsVisible) _session.Show();
+            _session.PlaceInCorner();
+        }
+    }
+
+    private void ShowPin()
+    {
+        if (_pin is not null || !_serviceConnected) return;
+        _pin = new PinWindow();
+        _pin.Submitted += pin => _ = _link?.SendAsync(ShellMessage.TechModeEnter, new TechModeEnterData(pin));
+        _pin.Closed += (_, _) => _pin = null;
+        _pin.Show();
+        _pin.Activate();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _hook?.Dispose();
+        _single?.Dispose();
+        base.OnExit(e);
+    }
+}

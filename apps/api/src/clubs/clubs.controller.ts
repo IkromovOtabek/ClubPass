@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { updateClubSchema, type UpdateClubInput } from '@clubpass/shared';
+import { ServerToAgentEvent, updateClubSchema, type UpdateClubInput } from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, CurrentAdmin } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
+import { hashAgentPin, parseAgentPin } from './agent-pin';
 
 const clubSelect = {
   id: true,
@@ -12,13 +14,22 @@ const clubSelect = {
   address: true,
   timezone: true,
   commissionBps: true,
+  agentPinHash: true,
   createdAt: true,
 } as const;
+
+/** PIN hash'i javobga chiqmaydi — faqat o'rnatilganmi. */
+function toClubDto<T extends { agentPinHash: string | null }>({ agentPinHash, ...rest }: T) {
+  return { ...rest, hasAgentPin: agentPinHash !== null };
+}
 
 @ApiTags('clubs')
 @Controller('clubs')
 export class ClubsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   /** Xodim ishlaydigan klublar va undagi roli. */
   @Get()
@@ -29,23 +40,39 @@ export class ClubsController {
       select: { role: true, club: { select: clubSelect } },
       orderBy: { createdAt: 'asc' },
     });
-    return staff.map((s) => ({ ...s.club, role: s.role }));
+    return staff.map((s) => ({ ...toClubDto(s.club), role: s.role }));
   }
 
   @Get(':clubId')
   @AdminAuth(...ANY_STAFF)
-  get(@Param('clubId', ParseUUIDPipe) clubId: string) {
-    return this.prisma.club.findUniqueOrThrow({ where: { id: clubId }, select: clubSelect });
+  async get(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    return toClubDto(
+      await this.prisma.club.findUniqueOrThrow({ where: { id: clubId }, select: clubSelect }),
+    );
   }
 
-  /** Komissiya (commissionBps) bu yerda o'zgarmaydi — u ClubPass bilan shartnoma bo'yicha. */
+  /**
+   * Komissiya (commissionBps) bu yerda o'zgarmaydi — u ClubPass bilan shartnoma bo'yicha.
+   * `agentPin` o'zgarsa, ulangan agentlarga darhol `agent.config` yuboriladi.
+   */
   @Patch(':clubId')
   @AdminAuth('OWNER')
   @ApiZodBody(updateClubSchema)
-  update(
+  async update(
     @Param('clubId', ParseUUIDPipe) clubId: string,
     @Body(new ZodValidationPipe(updateClubSchema)) body: UpdateClubInput,
   ) {
-    return this.prisma.club.update({ where: { id: clubId }, data: body, select: clubSelect });
+    const { agentPin, ...rest } = body;
+    const data = {
+      ...rest,
+      ...(agentPin !== undefined && { agentPinHash: agentPin ? hashAgentPin(agentPin) : null }),
+    };
+    const club = await this.prisma.club.update({ where: { id: clubId }, data, select: clubSelect });
+    if (agentPin !== undefined) {
+      this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
+        adminPin: parseAgentPin(club.agentPinHash),
+      });
+    }
+    return toClubDto(club);
   }
 }

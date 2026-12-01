@@ -25,7 +25,8 @@ import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashAgentKey, signPaidUntil } from '../realtime/agent-key';
-import { pcRoom, RealtimeService } from '../realtime/realtime.service';
+import { parseAgentPin } from '../clubs/agent-pin';
+import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
 import { SessionsService } from './sessions.service';
 
 interface AgentSocketData {
@@ -71,13 +72,16 @@ export class AgentGateway
       }
       const pc = await this.prisma.pc.findUnique({
         where: { agentKeyHash: hashAgentKey(agentKey) },
-        include: { club: { select: { name: true } }, zone: { select: { name: true } } },
+        include: {
+          club: { select: { name: true, agentPinHash: true } },
+          zone: { select: { name: true } },
+        },
       });
       if (!pc) throw new Error("agentKey noto'g'ri");
 
       socket.data.pcId = pc.id;
       socket.data.clubId = pc.clubId;
-      await socket.join(pcRoom(pc.id));
+      await socket.join([pcRoom(pc.id), clubAgentsRoom(pc.clubId)]);
       this.realtime.registerAgent(pc.id, socket.id);
 
       const active = await this.prisma.session.findFirst({
@@ -100,6 +104,7 @@ export class AgentGateway
         clubName: pc.club.name,
         zoneName: pc.zone.name,
         status,
+        config: { adminPin: parseAgentPin(pc.club.agentPinHash) },
       };
       socket.emit(ServerToAgentEvent.Ready, ready);
 

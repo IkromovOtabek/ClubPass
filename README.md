@@ -50,3 +50,8 @@ Sinov:
 3. `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 --qr` — QR terminalda chiziladi.
 4. Telefon kamerasi yoki Mini App'dagi "QR kodni skanerlash" bilan skanerlang → "Boshlash" → agent logida
    `EKRAN OCHIQ`. Balans 5 daqiqaga tushganda va sessiya tugaganda bot xabar yuboradi.
+
+## Windows agent
+
+`apps/agent` — .NET 8 agent (Windows xizmati + qulf ekrani). Yig'ish, Mac'da sinash va Windows VM'da tekshiruv
+ro'yxati: [apps/agent/README.md](apps/agent/README.md).

@@ -12,11 +12,16 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { PcStatus, type Prisma } from '@prisma/client';
+import { PcStatus, SessionStatus, type Prisma } from '@prisma/client';
 import {
+  ServerToAgentEvent,
+  SessionEndReason,
   createPcSchema,
+  pcCommandSchema,
   updatePcSchema,
   type CreatePcInput,
+  type PcCommandInput,
+  type PcLockPayload,
   type UpdatePcInput,
 } from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
@@ -25,6 +30,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { generateAgentKey, hashAgentKey } from '../realtime/agent-key';
 import { RealtimeService } from '../realtime/realtime.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { AgentPairingService } from './agent-pairing.service';
 import { ClubScopeService } from './club-scope.service';
 
 /** agentKeyHash hech qachon javobga chiqmaydi. */
@@ -46,6 +52,7 @@ export class PcsController {
     private readonly scope: ClubScopeService,
     private readonly realtime: RealtimeService,
     private readonly sessions: SessionsService,
+    private readonly pairing: AgentPairingService,
   ) {}
 
   @Get()
@@ -99,10 +106,83 @@ export class PcsController {
     }
     const updated = await this.prisma.pc.update({ where: { id: pcId }, data, select: pcSelect });
     if (data.status) {
+      // Texnik rejimga o'tsa — "texnik xizmat" ekrani; chiqsa — oddiy qulf (agent sessiyasiz ochilgan bo'lsa ham)
+      const lock: PcLockPayload = { maintenance: updated.status === PcStatus.MAINTENANCE };
+      this.realtime.toAgent(pcId, ServerToAgentEvent.PcLock, lock);
       this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
       if (updated.status === PcStatus.IDLE) await this.sessions.reissueQr(pcId);
     }
     return updated;
+  }
+
+  /**
+   * PC amallari:
+   * - `lock` — faol sessiya bo'lsa majburan tugatadi (ADMIN), PC'ni oddiy qulf (QR) holatiga qaytaradi;
+   * - `unlock` — sessiyasiz ochish (xodim uchun): PC texnik rejimga o'tadi, billing yo'q;
+   * - `reboot` — kompyuterni qayta yuklash (band bo'lmasa).
+   */
+  @Post(':pcId/command')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(pcCommandSchema)
+  async command(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(pcCommandSchema)) body: PcCommandInput,
+  ) {
+    const pc = await this.scope.pc(clubId, pcId);
+    const online = this.realtime.isAgentOnline(pcId);
+
+    if (body.action === 'lock') {
+      const active = await this.prisma.session.findFirst({
+        where: { pcId, status: SessionStatus.ACTIVE },
+        select: { id: true },
+      });
+      if (active) {
+        await this.sessions.end(active.id, SessionEndReason.Admin, SessionStatus.FORCE_ENDED);
+      }
+      const current = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
+      if (current.status === PcStatus.MAINTENANCE) {
+        await this.prisma.pc.update({
+          where: { id: pcId },
+          data: { status: online ? PcStatus.IDLE : PcStatus.OFFLINE },
+        });
+      }
+      const lock: PcLockPayload = { maintenance: false };
+      this.realtime.toAgent(pcId, ServerToAgentEvent.PcLock, lock);
+      if (current.status === PcStatus.MAINTENANCE) {
+        const updated = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
+        this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
+        if (updated.status === PcStatus.IDLE) await this.sessions.reissueQr(pcId);
+      }
+    } else {
+      if (!online) throw new ConflictException('Agent ulanmagan');
+      if (pc.status === PcStatus.IN_USE) {
+        throw new ConflictException('Kompyuter band — avval sessiyani tugating');
+      }
+      if (body.action === 'unlock') {
+        const updated = await this.prisma.pc.update({
+          where: { id: pcId },
+          data: { status: PcStatus.MAINTENANCE },
+        });
+        this.realtime.toAgent(pcId, ServerToAgentEvent.PcUnlock);
+        this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
+      } else {
+        this.realtime.toAgent(pcId, ServerToAgentEvent.PcReboot);
+      }
+    }
+    return this.prisma.pc.findUniqueOrThrow({ where: { id: pcId }, select: pcSelect });
+  }
+
+  /** Agentni ro'yxatdan o'tkazish uchun bir martalik kod (AGENT_PAIRING_TTL_SEC amal qiladi). */
+  @Post(':pcId/pairing-code')
+  @AdminAuth(...MANAGERS)
+  async pairingCode(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.pairing.issue(pcId);
   }
 
   /**

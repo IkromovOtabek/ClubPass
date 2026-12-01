@@ -1,0 +1,178 @@
+using ClubPass.Core.Protocol;
+using ClubPass.Core.State;
+using Microsoft.Extensions.Logging;
+using SocketIO.Serializer.SystemTextJson;
+using SocketIOClient;
+using SocketIOClient.Transport;
+
+namespace ClubPass.Core.Net;
+
+/// <summary>
+/// Server bilan Socket.IO aloqasi: hodisalarni <see cref="AgentCore"/>ga uzatadi, heartbeat yuboradi,
+/// uzilsa o'zi qayta ulanadi (1 s → 30 s gacha oshib boruvchi kutish).
+/// </summary>
+public sealed class AgentConnection
+{
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+
+    private readonly string _serverUrl;
+    private readonly string _agentKey;
+    private readonly AgentCore _core;
+    private readonly ILogger _log;
+    private readonly string _version;
+    private SocketIOClient.SocketIO? _client;
+
+    public AgentConnection(string serverUrl, string agentKey, AgentCore core, ILogger log, string version)
+    {
+        _serverUrl = serverUrl.TrimEnd('/');
+        _agentKey = agentKey;
+        _core = core;
+        _log = log;
+        _version = version;
+    }
+
+    /// <summary>To'xtatilguncha ishlaydi.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var backoff = TimeSpan.FromSeconds(1);
+        while (!ct.IsCancellationRequested)
+        {
+            var disconnected = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var client = CreateClient(disconnected);
+            _client = client;
+            try
+            {
+                await client.ConnectAsync(ct).ConfigureAwait(false);
+                _log.LogInformation("Serverga ulandi: {Url}", _serverUrl);
+                backoff = TimeSpan.FromSeconds(1);
+                await client.EmitAsync(AgentToServer.Hello, new AgentHelloPayload(_version, Environment.MachineName))
+                    .ConfigureAwait(false);
+
+                using var heartbeat = new PeriodicTimer(TimeSpan.FromSeconds(AgentProtocol.HeartbeatSec));
+                var hbLoop = HeartbeatLoopAsync(client, heartbeat, ct);
+                var reason = await disconnected.Task.WaitAsync(ct).ConfigureAwait(false);
+                _log.LogWarning("Aloqa uzildi: {Reason}", reason);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Serverga ulanib bo'lmadi: {Message}", e.Message);
+            }
+            finally
+            {
+                _client = null;
+                _core.OnConnectionLost();
+                try
+                {
+                    await client.DisconnectAsync().ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // allaqachon uzilgan
+                }
+            }
+
+            try
+            {
+                await Task.Delay(backoff, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, MaxBackoff.Ticks));
+        }
+    }
+
+    /// <summary>Mijoz agent ekranidagi "Tugatish"ni bosdi.</summary>
+    public async Task<bool> RequestEndAsync(string sessionId, CancellationToken ct = default)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return false;
+        var ack = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.EmitAsync(
+            AgentToServer.SessionEndRequest,
+            res => ack.TrySetResult(res.GetValue<AckPayload>(0)?.Ok == true),
+            new SessionEndRequestPayload(sessionId)).ConfigureAwait(false);
+        return await ack.Task.WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+    }
+
+    private SocketIOClient.SocketIO CreateClient(TaskCompletionSource<string> disconnected)
+    {
+        var client = new SocketIOClient.SocketIO(
+            new Uri(_serverUrl + AgentProtocol.Namespace),
+            new SocketIOOptions
+            {
+                Auth = new Dictionary<string, string> { ["agentKey"] = _agentKey },
+                Transport = TransportProtocol.WebSocket,
+                Reconnection = false, // qayta ulanishni RunAsync boshqaradi
+                ConnectionTimeout = TimeSpan.FromSeconds(15),
+            });
+        client.Serializer = new SystemTextJsonSerializer(ProtocolJson.Options);
+
+        client.OnDisconnected += (_, reason) => disconnected.TrySetResult(reason);
+        client.OnError += (_, error) => _log.LogWarning("Socket xatosi: {Error}", error);
+
+        Handle<AgentReadyPayload>(client, ServerToAgent.Ready, p =>
+        {
+            _log.LogInformation("PC #{Number} ({Club}), holat {Status}", p.Number, p.ClubName, p.Status);
+            _core.OnReady(p);
+        });
+        Handle<AgentConfigPayload>(client, ServerToAgent.Config, _core.OnConfig);
+        Handle<QrTokenPayload>(client, ServerToAgent.QrToken, _core.OnQrToken);
+        Handle<SessionStartPayload>(client, ServerToAgent.SessionStart, _core.OnSessionStart);
+        Handle<SessionTickPayload>(client, ServerToAgent.SessionTick, _core.OnSessionTick);
+        Handle<SessionWarningPayload>(client, ServerToAgent.SessionWarning, _core.OnSessionWarning);
+        Handle<SessionEndPayload>(client, ServerToAgent.SessionEnd, _core.OnSessionEnd);
+        Handle<PcLockPayload>(client, ServerToAgent.PcLock, _core.OnPcLock);
+        client.On(ServerToAgent.PcUnlock, _ => _core.OnPcUnlock());
+        client.On(ServerToAgent.PcReboot, _ => _core.OnPcReboot());
+        return client;
+    }
+
+    private void Handle<T>(SocketIOClient.SocketIO client, string ev, Action<T> handler)
+    {
+        client.On(ev, res =>
+        {
+            try
+            {
+                var payload = res.GetValue<T>(0);
+                if (payload is null) throw new InvalidDataException("bo'sh payload");
+                handler(payload);
+            }
+            catch (Exception e)
+            {
+                // Noto'g'ri xabar agentni yiqitmasligi kerak — e'tiborsiz qoldiriladi
+                _log.LogError(e, "{Event} hodisasini o'qib bo'lmadi", ev);
+            }
+        });
+    }
+
+    private async Task HeartbeatLoopAsync(SocketIOClient.SocketIO client, PeriodicTimer timer, CancellationToken ct)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false) && client.Connected)
+            {
+                await client.EmitAsync(
+                    AgentToServer.Heartbeat,
+                    res =>
+                    {
+                        if (res.GetValue<AckPayload>(0)?.ServerTime is { } t) _core.OnServerTime(t);
+                    },
+                    new { }).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // to'xtatildi
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Heartbeat yuborilmadi: {Message}", e.Message);
+        }
+    }
+}

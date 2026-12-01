@@ -9,6 +9,8 @@ import type { Namespace } from 'socket.io';
 
 export const pcRoom = (pcId: string) => 'pc:' + pcId;
 export const clubRoom = (clubId: string) => 'club:' + clubId;
+/** Agent namespace'idagi klub xonasi (klub sozlamasini barcha agentlarga yuborish uchun) */
+export const clubAgentsRoom = (clubId: string) => 'club-agents:' + clubId;
 
 /**
  * WS'ga yozish va ulangan agentlar ro'yxati.
@@ -62,6 +64,10 @@ export class RealtimeService {
 
   toAgent(pcId: string, event: ServerToAgentEventName, payload?: unknown): void {
     this.agentNs?.to(pcRoom(pcId)).emit(event, payload ?? {});
+  }
+
+  toClubAgents(clubId: string, event: ServerToAgentEventName, payload?: unknown): void {
+    this.agentNs?.to(clubAgentsRoom(clubId)).emit(event, payload ?? {});
   }
 
   pcStatus(payload: PcStatusPayload): void {

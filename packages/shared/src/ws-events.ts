@@ -9,6 +9,8 @@ export const WsNamespace = {
 export const ServerToAgentEvent = {
   /** Ulanish tasdiqlangach: PC ma'lumoti */
   Ready: 'agent.ready',
+  /** Klub sozlamasi o'zgardi (masalan, texnik rejim PIN'i) */
+  Config: 'agent.config',
   QrToken: 'qr.token',
   SessionStart: 'session.start',
   SessionTick: 'session.tick',
@@ -54,12 +56,30 @@ const isoDate = z.iso.datetime();
 const money = z.string().regex(/^-?\d+$/);
 
 // --- Server → Agent ---
+/**
+ * Texnik rejim PIN'i (agent offline ham tekshira olishi uchun):
+ * PBKDF2-HMAC-SHA256(utf8(pin), hex→bytes(salt), iterations, 32 bayt) hex === hash.
+ */
+export const agentPinSchema = z.object({
+  salt: z.string().regex(/^[0-9a-f]+$/),
+  iterations: z.number().int().positive(),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type AgentPin = z.infer<typeof agentPinSchema>;
+
+export const agentConfigSchema = z.object({
+  /** null — PIN o'rnatilmagan (texnik rejimga faqat admin paneldan) */
+  adminPin: agentPinSchema.nullable(),
+});
+export type AgentConfigPayload = z.infer<typeof agentConfigSchema>;
+
 export const agentReadySchema = z.object({
   pcId: z.uuid(),
   number: z.number().int(),
   clubName: z.string(),
   zoneName: z.string(),
   status: z.enum(PcStatusValues),
+  config: agentConfigSchema,
 });
 export type AgentReadyPayload = z.infer<typeof agentReadySchema>;
 
@@ -107,6 +127,10 @@ export const sessionEndSchema = z.object({
   reason: z.string(),
 });
 export type SessionEndPayload = z.infer<typeof sessionEndSchema>;
+
+/** `pc.lock`: maintenance=true — "texnik xizmat" ekrani (QR'siz) */
+export const pcLockSchema = z.object({ maintenance: z.boolean() });
+export type PcLockPayload = z.infer<typeof pcLockSchema>;
 
 // --- Agent → Server ---
 export const agentHelloSchema = z.object({

@@ -1,1 +1,84 @@
-# ClubPass Agent (.NET 8) — Bosqich 4'da yaratiladi
+# ClubPass Agent (.NET 8, Windows)
+
+Klub kompyuterini qulflaydi, QR ko'rsatadi, server buyrug'i bilan ochadi/yopadi. Hisob-kitob faqat serverda.
+
+## Tuzilma
+
+| Loyiha                      | Platforma                     | Vazifasi                                                                                           |
+| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama              |
+| `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot |
+| `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Qulf ekrani (QR), ochiq rejimdagi kichik oyna, klaviatura hook'i, PIN oynasi                       |
+| `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                           |
+| `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                   |
+| `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                              |
+
+WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `ProtocolParityTests` tekshiradi.
+
+## Xavfsizlik modeli
+
+- Ekran faqat server imzolagan `paidUntil`gacha ochiq. Vaqt — server vaqti + monoton soat (Windows soatini
+  o'zgartirish yordam bermaydi).
+- Aloqa uzilsa sessiya `paidUntil`gacha davom etadi, keyin qulf. Server ham 30 s'dan keyin `AGENT_OFFLINE` bilan yopadi.
+- Shell — faqat ko'rinish. Qarorlar SYSTEM xizmatida. Xizmat bilan aloqa bo'lmasa ekran qulf (fail-closed).
+  Shell pipe serveri haqiqiy xizmat ekanini tekshiradi (session 0, `ClubPass.Service`).
+- Shell yopilsa/o'ldirilsa xizmat uni ~1 s ichida qayta ochadi. Xizmatni oddiy foydalanuvchi to'xtata olmaydi.
+- Qulf holatida Win, Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4, Ctrl+Shift+Esc bloklanadi. Ctrl+Alt+Del'ni Windows
+  dasturga bloklatmaydi — uning o'rniga Task Manager, "Lock", "Change password" siyosat bilan o'chiriladi.
+- Agent kaliti `C:\ProgramData\ClubPass\agent.json`da DPAPI (LocalMachine) bilan shifrlangan; papka — faqat SYSTEM va adminlar.
+- Texnik rejim: qulf ekranida **Ctrl+Shift+F12** → klub PIN'i (admin panel/`PATCH /clubs/:id {agentPin}`).
+  PIN hash'i (PBKDF2) agentga keladi — offline ham ishlaydi; 5 xato → 5 daqiqa blok.
+- Sessiya tugagach foydalanuvchi sessiyasidagi jarayonlar yopiladi (Windows qobig'i va `KeepProcesses` ro'yxatidan tashqari).
+
+**Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
+(auto-logon) yoqilgan. Administrator akkaunti bilan xizmatni to'xtatish va siyosatlarni o'zgartirish mumkin.
+
+## Mac'da ishlash
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"        # .NET 8 SDK (dotnet-install.sh bilan o'rnatilgan)
+cd apps/agent
+dotnet test tests/ClubPass.Core.Tests    # yadro testlari
+dotnet build ClubPass.Agent.sln          # Windows loyihalari ham yig'iladi (ishga tushmaydi)
+
+# Yadroni haqiqiy server bilan sinash (pnpm dev ishlab turgan bo'lsin)
+dotnet run --project tools/ClubPass.DevAgent -- run --key dev-agent-pc-2
+#   stdin: end | pin <PIN> | exit | q
+
+installer/publish.sh arm64               # Windows ARM (UTM/Parallels) uchun → publish/win-arm64
+installer/publish.sh x64                 # oddiy kompyuterlar uchun
+```
+
+## Ro'yxatdan o'tish (pairing)
+
+1. Admin: `POST /clubs/:clubId/pcs/:pcId/pairing-code` → 8 belgili kod (10 daqiqa, bir martalik).
+2. O'rnatish: `ClubPass.Service.exe pair --server <URL> --code <KOD>` (installer o'zi chaqiradi) →
+   `POST /agent/pair` → yangi agent kaliti (eski kalit bekor, eski agent uziladi).
+
+## Windows'da sinash (Bosqich 4 tayyorlik mezoni)
+
+Windows 11 virtual mashina (Mac'da: UTM yoki Parallels, Windows 11 ARM).
+
+1. Mac'da: `installer/publish.sh arm64`, `publish/win-arm64` papkasini VM'ga ko'chiring.
+2. VM'da oddiy (admin bo'lmagan) foydalanuvchi yarating — mijoz shu akkauntda o'tiradi.
+3. Admin PowerShell: `.\install.ps1 -Server http://<Mac IP>:4000 -Code <KOD>`.
+4. Oddiy foydalanuvchi bilan kiring → qulf ekrani va QR.
+
+Tekshiruv ro'yxati:
+
+- [ ] Qulf ekranida Alt+Tab, Win, Ctrl+Esc, Alt+F4, Alt+Esc ishlamaydi
+- [ ] Ctrl+Alt+Del → Task Manager yo'q (yoki o'chirilgan), "Lock" yo'q
+- [ ] Shell jarayonini o'ldirish (admin akkauntdan `taskkill /F /IM ClubPass.Shell.exe`) → ~1 s'da qayta chiqadi
+- [ ] Sessiya boshlanadi → ekran ochiladi, burchakda qolgan vaqt/balans; "Tugatish" ishlaydi
+- [ ] Internet uzilganda sessiya `paidUntil`gacha ishlaydi, keyin qulflanadi
+- [ ] Windows soatini oldinga/orqaga surish vaqtni o'zgartirmaydi
+- [ ] Admin buyruqlari: lock / unlock / reboot / texnik xizmat
+- [ ] Ctrl+Shift+F12 + PIN → texnik rejim, "Chiqish" → qulf
+- [ ] Sessiya tugagach ochiq o'yin/brauzer yopiladi
+
+Loglar: Event Viewer → Windows Logs → Application, manba `ClubPass`.
+
+## Installer
+
+Windows'da (Inno Setup 6 o'rnatilgan): `powershell -File installer\build.ps1 -Arch x64` →
+`installer\Output\ClubPassAgentSetup-x64.exe`. Jim o'rnatish: `/VERYSILENT /SERVER=<URL> /CODE=<KOD>`.

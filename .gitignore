@@ -10,3 +10,7 @@ coverage/
 # .NET agent
 apps/agent/**/bin/
 apps/agent/**/obj/
+
+# .NET agent publish/installer chiqishi
+apps/agent/publish/
+apps/agent/installer/Output/

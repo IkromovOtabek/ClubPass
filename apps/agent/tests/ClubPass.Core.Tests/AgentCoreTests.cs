@@ -1,0 +1,186 @@
+using ClubPass.Core.Protocol;
+using ClubPass.Core.State;
+
+namespace ClubPass.Core.Tests;
+
+public class AgentCoreTests
+{
+    private readonly FakeMonotonic _mono = new();
+    private readonly FakeServer _server = new();
+    private readonly AgentCore _core;
+    private readonly List<AgentEffect> _effects = [];
+
+    public AgentCoreTests()
+    {
+        _core = new AgentCore(FakeServer.AgentKey, _mono);
+        _core.Effect += _effects.Add;
+    }
+
+    private void Wait(TimeSpan by)
+    {
+        _mono.Advance(by);
+        _server.Now += by;
+        _core.Tick();
+    }
+
+    [Fact]
+    public void boshida_qulf_ulanganda_QR_korinadi()
+    {
+        Assert.Equal(ShellMode.Connecting, _core.View.Mode);
+        _core.OnReady(FakeServer.Ready());
+        _core.OnQrToken(new QrTokenPayload("tok", "https://t.me/bot/app?startapp=pc_tok", _server.Now));
+        var v = _core.View;
+        Assert.Equal(ShellMode.Locked, v.Mode);
+        Assert.True(v.Connected);
+        Assert.Equal(7, v.PcNumber);
+        Assert.EndsWith("pc_tok", v.QrUrl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void sessiya_ochadi_tick_uzaytiradi_end_qulflaydi_va_oyinlarni_yopadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(1), balance: 1_500, perMinute: 100));
+        var v = _core.View;
+        Assert.Equal(ShellMode.InSession, v.Mode);
+        Assert.Equal(60, v.PaidSecondsLeft);
+        Assert.Equal(16, v.MinutesLeft); // 1500/100 + 1 daqiqa to'langan
+        Assert.Null(v.QrUrl);
+
+        Wait(TimeSpan.FromSeconds(55));
+        _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromSeconds(65), 1_400));
+        Wait(TimeSpan.FromSeconds(30));
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+        Assert.Equal(1_400, _core.View.BalanceTiyin);
+
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.UserRequest));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal(EndReason.UserRequest, _core.View.LastEndReason);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+    }
+
+    [Fact]
+    public void aloqa_uzilsa_paidUntilgacha_ishlaydi_keyin_qulflanadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromSeconds(90)));
+        _core.OnConnectionLost();
+        Wait(TimeSpan.FromSeconds(89));
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+        Assert.False(_core.View.Connected);
+
+        Wait(TimeSpan.FromSeconds(1));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal(EndReason.PaidTimeOver, _core.View.LastEndReason);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+    }
+
+    [Fact]
+    public void imzosi_notogri_sessiya_ochmaydi_va_uzaytirmaydi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        var forged = _server.Start(TimeSpan.FromHours(5)) with { Signature = new string('a', 64) };
+        _core.OnSessionStart(forged);
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(1)));
+        var forgedTick = _server.Tick(_server.Now + TimeSpan.FromHours(5), 1) with { Signature = new string('b', 64) };
+        _core.OnSessionTick(forgedTick);
+        Wait(TimeSpan.FromMinutes(1));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+    }
+
+    [Fact]
+    public void kompyuter_soatini_ozgartirish_vaqtni_uzaytirmaydi()
+    {
+        // ServerClock tizim soatini umuman ishlatmaydi: faqat server vaqti + monoton soat
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(1)));
+        _mono.Advance(TimeSpan.FromMinutes(1));
+        _core.Tick();
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+    }
+
+    [Fact]
+    public void qayta_ulanganda_server_sessiyani_bilmasa_lokal_ochiq_holat_yopiladi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(10)));
+        _core.OnConnectionLost();
+        _core.OnReady(FakeServer.Ready(PcStatus.Idle));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+
+        // IN_USE bo'lsa — session.start (resync) kutiladi, ochiq qoladi
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(10)));
+        _core.OnReady(FakeServer.Ready(PcStatus.InUse));
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+    }
+
+    [Fact]
+    public void admin_unlock_lock_va_texnik_xizmat()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnPcUnlock();
+        Assert.Equal(ShellMode.AdminUnlocked, _core.View.Mode);
+
+        _core.OnPcLock(new PcLockPayload(Maintenance: false));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+
+        _core.OnPcLock(new PcLockPayload(Maintenance: true));
+        Assert.Equal(ShellMode.Maintenance, _core.View.Mode);
+
+        // Qayta ulanganda ham server MAINTENANCE deydi
+        _core.OnReady(FakeServer.Ready(PcStatus.Maintenance));
+        Assert.Equal(ShellMode.Maintenance, _core.View.Mode);
+        _core.OnReady(FakeServer.Ready(PcStatus.Idle));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+    }
+
+    [Fact]
+    public void admin_lock_faol_sessiyani_yopadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(10)));
+        _core.OnPcLock(new PcLockPayload(Maintenance: false));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Null(_core.View.SessionId);
+        Assert.Null(_core.SessionToEnd());
+    }
+
+    [Fact]
+    public void texnik_rejim_PIN_bilan_ochiladi_va_chiqishda_qulflanadi()
+    {
+        var pin = new AgentPin(
+            "00112233445566778899aabbccddeeff",
+            1000,
+            "5619120ab4097633a12f0cebc2817c743ed11fc69594f073b2ad47239f59c827");
+        _core.OnReady(FakeServer.Ready());
+        Assert.Equal(Security.PinCheckResult.NotConfigured, _core.EnterTechMode("4821"));
+
+        _core.OnConfig(new AgentConfigPayload(pin));
+        Assert.True(_core.View.PinConfigured);
+        Assert.Equal(Security.PinCheckResult.Wrong, _core.EnterTechMode("1111"));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+
+        Assert.Equal(Security.PinCheckResult.Ok, _core.EnterTechMode("4821"));
+        Assert.Equal(ShellMode.TechMode, _core.View.Mode);
+
+        // Texnik rejimda ham server qulflay oladi
+        _core.ExitTechMode();
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+    }
+
+    [Fact]
+    public void reboot_effekt_beradi_va_view_ozgarishi_xabar_qilinadi()
+    {
+        var views = new List<ShellView>();
+        _core.ViewChanged += views.Add;
+        _core.OnReady(FakeServer.Ready());
+        _core.Tick(); // o'zgarish yo'q — xabar yo'q
+        _core.OnPcReboot();
+        Assert.Single(views);
+        Assert.Equal([AgentEffect.Reboot], _effects);
+    }
+}

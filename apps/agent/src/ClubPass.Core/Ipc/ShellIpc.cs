@@ -1,0 +1,111 @@
+using System.Text;
+using System.Text.Json;
+using ClubPass.Core.State;
+
+namespace ClubPass.Core.Ipc;
+
+/// <summary>
+/// Service ↔ Shell aloqasi: named pipe ustida bir qatorli JSON xabarlar.
+/// Service — server bilan aloqa va qaror; Shell — faqat ko'rsatadi va tugma bosilishini yuboradi.
+/// </summary>
+public static class ShellIpc
+{
+    public const string PipeName = "ClubPass.Shell";
+
+    /// <summary>Bitta xabar uchun chegara (tasodifiy/yomon niyatli katta ma'lumotdan himoya)</summary>
+    public const int MaxLineLength = 16 * 1024;
+}
+
+/// <summary>Service → Shell</summary>
+public static class ServiceMessage
+{
+    /// <summary>data: <see cref="ShellView"/></summary>
+    public const string View = "view";
+
+    /// <summary>data: <see cref="PinResultData"/></summary>
+    public const string PinResult = "pinResult";
+
+    /// <summary>data: <see cref="EndResultData"/></summary>
+    public const string EndResult = "endResult";
+}
+
+/// <summary>Shell → Service</summary>
+public static class ShellMessage
+{
+    /// <summary>Mijoz "Tugatish" tugmasini bosdi</summary>
+    public const string EndSession = "endSession";
+
+    /// <summary>data: <see cref="TechModeEnterData"/></summary>
+    public const string TechModeEnter = "techModeEnter";
+
+    public const string TechModeExit = "techModeExit";
+}
+
+public sealed record IpcEnvelope(string Type, JsonElement? Data);
+
+public sealed record PinResultData(bool Ok, string Result);
+
+public sealed record EndResultData(bool Ok);
+
+public sealed record TechModeEnterData(string Pin);
+
+/// <summary>Bitta ulanish (pipe yoki boshqa oqim) ustida xabar almashish.</summary>
+public sealed class IpcChannel : IAsyncDisposable
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
+
+    private readonly Stream _stream;
+    private readonly StreamReader _reader;
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    public IpcChannel(Stream stream)
+    {
+        _stream = stream;
+        _reader = new StreamReader(stream, new UTF8Encoding(false), false, 4096, leaveOpen: true);
+    }
+
+    public async Task SendAsync<T>(string type, T data, CancellationToken ct = default)
+    {
+        var line = JsonSerializer.Serialize(new { type, data }, Json) + "\n";
+        var bytes = Encoding.UTF8.GetBytes(line);
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _stream.WriteAsync(bytes, ct).ConfigureAwait(false);
+            await _stream.FlushAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public Task SendAsync(string type, CancellationToken ct = default) => SendAsync<object?>(type, null, ct);
+
+    /// <summary>null — ulanish yopildi</summary>
+    public async Task<IpcEnvelope?> ReceiveAsync(CancellationToken ct = default)
+    {
+        while (true)
+        {
+            var line = await _reader.ReadLineAsync(ct).ConfigureAwait(false);
+            if (line is null) return null;
+            if (line.Length == 0) continue;
+            if (line.Length > ShellIpc.MaxLineLength) throw new InvalidDataException("IPC xabari juda katta");
+            var env = JsonSerializer.Deserialize<IpcEnvelope>(line, Json);
+            if (env is not null && !string.IsNullOrEmpty(env.Type)) return env;
+        }
+    }
+
+    public static T? Read<T>(IpcEnvelope env) =>
+        env.Data is { } d ? d.Deserialize<T>(Json) : default;
+
+    public async ValueTask DisposeAsync()
+    {
+        _reader.Dispose();
+        await _stream.DisposeAsync().ConfigureAwait(false);
+        _writeLock.Dispose();
+    }
+}

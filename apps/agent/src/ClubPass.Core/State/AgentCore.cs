@@ -1,0 +1,269 @@
+using ClubPass.Core.Protocol;
+using ClubPass.Core.Security;
+using ClubPass.Core.Time;
+
+namespace ClubPass.Core.State;
+
+/// <summary>Holat mashinasi tashqi dunyoga beradigan buyruqlar.</summary>
+public enum AgentEffect
+{
+    /// <summary>Sessiya (yoki sessiyasiz ochiq rejim) tugadi — o'yin jarayonlarini yopish</summary>
+    SessionEnded,
+
+    /// <summary>Kompyuterni qayta yuklash</summary>
+    Reboot,
+}
+
+/// <summary>
+/// Agent holati (platformadan mustaqil, to'liq test qilinadi). Server hodisalari, aloqa holati va
+/// har soniyalik <see cref="Tick"/> bu yerga keladi; natija — <see cref="View"/> va effektlar.
+///
+/// Xavfsizlik qoidalari:
+/// - ochiq rejim faqat server imzolagan paidUntil'gacha (imzo noto'g'ri bo'lsa e'tiborsiz);
+/// - vaqt kompyuter soatidan emas, server vaqti + monoton soatdan;
+/// - aloqa uzilsa sessiya paidUntil'gacha davom etadi, keyin qulf.
+/// </summary>
+public sealed class AgentCore
+{
+    private readonly object _gate = new();
+    private readonly PaidUntilSignature _signature;
+    private readonly ServerClock _clock;
+    private readonly AdminPinVerifier _pin;
+
+    private ShellView _view = new();
+    private AgentReadyPayload? _pc;
+    private AgentPin? _adminPin;
+    private bool _maintenance;
+    private DateTimeOffset? _paidUntil;
+
+    /// <summary>Texnik rejimdan chiqqanda qaytiladigan rejim aniqlanadi (sessiya/maintenance bo'yicha)</summary>
+    private bool _techMode;
+
+    private bool _adminUnlocked;
+
+    public AgentCore(string agentKey, IMonotonicClock monotonic)
+    {
+        _signature = new PaidUntilSignature(agentKey);
+        _clock = new ServerClock(monotonic);
+        _pin = new AdminPinVerifier(monotonic);
+    }
+
+    public event Action<ShellView>? ViewChanged;
+    public event Action<AgentEffect>? Effect;
+
+    public ShellView View
+    {
+        get
+        {
+            lock (_gate) return _view;
+        }
+    }
+
+    public ServerClock Clock => _clock;
+
+    // ------------------------------------------------------------ Aloqa
+
+    public void OnConnectionLost() => Mutate(() => _view = _view with { Connected = false });
+
+    public void OnReady(AgentReadyPayload p) => Mutate(() =>
+    {
+        _pc = p;
+        _adminPin = p.Config.AdminPin;
+        _maintenance = p.Status == PcStatus.Maintenance;
+        // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
+        if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
+        if (p.Status != PcStatus.Maintenance) _adminUnlocked = false;
+        _view = _view with
+        {
+            Connected = true,
+            PcNumber = p.Number,
+            ClubName = p.ClubName,
+            ZoneName = p.ZoneName,
+            PinConfigured = _adminPin is not null,
+        };
+        Recompute();
+    });
+
+    public void OnConfig(AgentConfigPayload p) => Mutate(() =>
+    {
+        _adminPin = p.AdminPin;
+        _view = _view with { PinConfigured = _adminPin is not null };
+    });
+
+    public void OnQrToken(QrTokenPayload p) => Mutate(() => _view = _view with { QrUrl = p.Url });
+
+    // ------------------------------------------------------------ Sessiya
+
+    public void OnSessionStart(SessionStartPayload p) => Mutate(() =>
+    {
+        _clock.Sync(p.ServerTime);
+        if (!Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
+        _paidUntil = p.PaidUntil;
+        _adminUnlocked = false;
+        _view = _view with
+        {
+            SessionId = p.SessionId,
+            BalanceTiyin = Money.ParseTiyin(p.Balance),
+            PricePerMinuteTiyin = Money.ParseTiyin(p.PricePerMinute),
+            WarningMinutesLeft = null,
+            LastEndReason = null,
+            QrUrl = null,
+        };
+        Recompute();
+    });
+
+    public void OnSessionTick(SessionTickPayload p) => Mutate(() =>
+    {
+        _clock.Sync(p.ServerTime);
+        if (p.SessionId != _view.SessionId || !Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
+        _paidUntil = p.PaidUntil;
+        _view = _view with { BalanceTiyin = Money.ParseTiyin(p.Balance) };
+        Recompute();
+    });
+
+    public void OnSessionWarning(SessionWarningPayload p) => Mutate(() =>
+    {
+        if (p.SessionId != _view.SessionId) return;
+        _view = _view with
+        {
+            WarningMinutesLeft = p.MinutesLeft,
+            BalanceTiyin = Money.ParseTiyin(p.Balance),
+        };
+    });
+
+    public void OnSessionEnd(SessionEndPayload p) => Mutate(() =>
+    {
+        if (_view.SessionId is not null && p.SessionId != _view.SessionId) return;
+        CloseSessionLocally(p.Reason);
+        Recompute();
+    });
+
+    /// <summary>Heartbeat javobidagi server vaqti</summary>
+    public void OnServerTime(DateTimeOffset serverTime) => Mutate(() => _clock.Sync(serverTime));
+
+    // ------------------------------------------------------------ Admin buyruqlari
+
+    public void OnPcLock(PcLockPayload p) => Mutate(() =>
+    {
+        _maintenance = p.Maintenance;
+        _techMode = false;
+        if (_view.SessionId is not null || _adminUnlocked) CloseSessionLocally(EndReason.Admin);
+        _adminUnlocked = false;
+        Recompute();
+    });
+
+    public void OnPcUnlock() => Mutate(() =>
+    {
+        _adminUnlocked = true;
+        _maintenance = true; // server PC'ni MAINTENANCE qiladi
+        Recompute();
+    });
+
+    public void OnPcReboot() => Effect?.Invoke(AgentEffect.Reboot);
+
+    // ------------------------------------------------------------ Lokal amallar
+
+    /// <summary>Mijoz "Tugatish"ni bosdi — serverga yuboriladigan sessionId (yo'q bo'lsa null).</summary>
+    public string? SessionToEnd()
+    {
+        lock (_gate) return _view.Mode == ShellMode.InSession ? _view.SessionId : null;
+    }
+
+    public PinCheckResult EnterTechMode(string pin)
+    {
+        PinCheckResult result;
+        lock (_gate) result = _pin.Check(_adminPin, pin);
+        if (result == PinCheckResult.Ok)
+        {
+            Mutate(() =>
+            {
+                _techMode = true;
+                Recompute();
+            });
+        }
+        return result;
+    }
+
+    public void ExitTechMode() => Mutate(() =>
+    {
+        if (!_techMode) return;
+        _techMode = false;
+        Recompute();
+        if (_view.IsLocked) _pendingEffect = AgentEffect.SessionEnded;
+    });
+
+    /// <summary>Har soniyada: to'langan vaqt tugaganmi (offline holat ham).</summary>
+    public void Tick() => Mutate(Recompute);
+
+    // ------------------------------------------------------------ Ichki
+
+    private bool Verify(string sessionId, DateTimeOffset paidUntil, string signature) =>
+        _pc is not null && _signature.Verify(_pc.PcId, sessionId, paidUntil, signature);
+
+    private void CloseSessionLocally(string? reason)
+    {
+        var wasOpen = _view.Mode is ShellMode.InSession or ShellMode.AdminUnlocked;
+        _paidUntil = null;
+        _view = _view with
+        {
+            SessionId = null,
+            PaidSecondsLeft = null,
+            MinutesLeft = null,
+            WarningMinutesLeft = null,
+            PricePerMinuteTiyin = null,
+            LastEndReason = reason ?? _view.LastEndReason,
+        };
+        if (wasOpen && !_techMode) _pendingEffect = AgentEffect.SessionEnded;
+    }
+
+    private AgentEffect? _pendingEffect;
+
+    private void Recompute()
+    {
+        var now = _clock.Now;
+        int? secondsLeft = null;
+        if (_view.SessionId is not null && _paidUntil is { } paid)
+        {
+            if (now is { } n && paid > n)
+            {
+                secondsLeft = (int)Math.Ceiling((paid - n).TotalSeconds);
+            }
+            else
+            {
+                // To'langan vaqt tugadi (server javob bermayapti yoki soat sinxronlanmagan) — qulf
+                CloseSessionLocally(EndReason.PaidTimeOver);
+            }
+        }
+
+        ShellMode mode;
+        if (_techMode) mode = ShellMode.TechMode;
+        else if (_view.SessionId is not null) mode = ShellMode.InSession;
+        else if (_adminUnlocked) mode = ShellMode.AdminUnlocked;
+        else if (_pc is null) mode = ShellMode.Connecting;
+        else if (_maintenance) mode = ShellMode.Maintenance;
+        else mode = ShellMode.Locked;
+
+        int? minutesLeft = null;
+        if (mode == ShellMode.InSession && _view.PricePerMinuteTiyin is > 0 and { } price)
+        {
+            minutesLeft = (int)((_view.BalanceTiyin ?? 0) / price + (secondsLeft ?? 0) / 60);
+        }
+        _view = _view with { Mode = mode, PaidSecondsLeft = secondsLeft, MinutesLeft = minutesLeft };
+    }
+
+    private void Mutate(Action change)
+    {
+        ShellView before, after;
+        AgentEffect? effect;
+        lock (_gate)
+        {
+            before = _view;
+            change();
+            after = _view;
+            effect = _pendingEffect;
+            _pendingEffect = null;
+        }
+        if (!Equals(before, after)) ViewChanged?.Invoke(after);
+        if (effect is { } e) Effect?.Invoke(e);
+    }
+}
