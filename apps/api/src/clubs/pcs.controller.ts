@@ -17,14 +17,18 @@ import {
   ServerToAgentEvent,
   SessionEndReason,
   createPcSchema,
+  openCashSessionSchema,
   pcCommandSchema,
   updatePcSchema,
   type CreatePcInput,
+  type OpenCashSessionInput,
   type PcCommandInput,
   type PcLockPayload,
   type UpdatePcInput,
 } from '@clubpass/shared';
-import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
+import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
+import type { AdminPrincipal } from '../auth/auth.types';
+import { ShiftsService } from '../cash/shifts.service';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateAgentKey, hashAgentKey } from '../realtime/agent-key';
@@ -53,6 +57,7 @@ export class PcsController {
     private readonly realtime: RealtimeService,
     private readonly sessions: SessionsService,
     private readonly pairing: AgentPairingService,
+    private readonly shifts: ShiftsService,
   ) {}
 
   @Get()
@@ -172,6 +177,44 @@ export class PcsController {
       }
     }
     return this.prisma.pc.findUniqueOrThrow({ where: { id: pcId }, select: pcSelect });
+  }
+
+  /**
+   * PC'ni naqd to'laydigan mijoz uchun ochish (kassa smenasi ochiq bo'lishi kerak).
+   * Summa tarif bo'yicha daqiqalik hisoblanadi va sessiya yopilganda smenaga tushadi.
+   */
+  @Post(':pcId/cash-session')
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(openCashSessionSchema)
+  async openCashSession(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(openCashSessionSchema)) body: OpenCashSessionInput,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    const shift = await this.shifts.requireOpen(clubId);
+    return this.sessions.startCash(pcId, admin.userId, shift.id, body.prepaidMinutes);
+  }
+
+  /** PC'dagi faol sessiyani yopish (naqdda javobdagi totalCharged — olinadigan summa). */
+  @Post(':pcId/session/end')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...ANY_STAFF)
+  async endSession(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    const active = await this.prisma.session.findFirst({
+      where: { pcId, status: SessionStatus.ACTIVE },
+      select: { id: true },
+    });
+    if (!active) throw new ConflictException("Bu kompyuterda faol sessiya yo'q");
+    return (
+      (await this.sessions.end(active.id, SessionEndReason.Admin)) ??
+      this.prisma.session.findUniqueOrThrow({ where: { id: active.id } })
+    );
   }
 
   /** Agentni ro'yxatdan o'tkazish uchun bir martalik kod (AGENT_PAIRING_TTL_SEC amal qiladi). */

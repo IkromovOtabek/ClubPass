@@ -13,8 +13,29 @@ datasource db {
 enum LedgerType {
   TOPUP
   SESSION_CHARGE
+  /// Bar buyurtmasi hamyondan
+  ORDER_CHARGE
   REFUND
   MANUAL
+}
+
+/// Sessiya to'lovi: QR orqali — hamyondan daqiqalik; admin ochgan — naqd (kassa smenasiga)
+enum SessionPayMode {
+  WALLET
+  CASH
+}
+
+enum OrderStatus {
+  NEW
+  ACCEPTED
+  DELIVERED
+  CANCELLED
+}
+
+/// Buyurtma to'lovi — mijoz tanlaydi
+enum OrderPayMethod {
+  WALLET
+  CASH
 }
 
 enum PaymentProvider {
@@ -61,11 +82,15 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  wallet     Wallet?
-  staff      Staff[]
-  sessions   Session[]
-  payments   Payment[]
-  ownedClubs Club[]
+  wallet         Wallet?
+  staff          Staff[]
+  sessions       Session[]
+  payments       Payment[]
+  ownedClubs     Club[]
+  openedSessions Session[]   @relation("SessionOpenedBy")
+  orders         Order[]
+  openedShifts   CashShift[] @relation("ShiftOpenedBy")
+  closedShifts   CashShift[] @relation("ShiftClosedBy")
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
@@ -114,11 +139,14 @@ model Payment {
   clubId      String?         @db.Uuid
   /// Naqd to'lovni qabul qilgan xodim
   createdById String?         @db.Uuid
+  /// Naqd to'lov qaysi kassa smenasida qabul qilingan
+  shiftId     String?         @db.Uuid
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  user User  @relation(fields: [userId], references: [id])
-  club Club? @relation(fields: [clubId], references: [id])
+  user  User       @relation(fields: [userId], references: [id])
+  club  Club?      @relation(fields: [clubId], references: [id])
+  shift CashShift? @relation(fields: [shiftId], references: [id])
 
   @@unique([provider, externalId])
   @@index([userId, createdAt])
@@ -137,13 +165,18 @@ model Club {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  owner         User          @relation(fields: [ownerId], references: [id])
-  zones         Zone[]
-  pcs           Pc[]
-  staff         Staff[]
-  sessions      Session[]
-  ledgerEntries LedgerEntry[]
-  payments      Payment[]
+  owner          User           @relation(fields: [ownerId], references: [id])
+  zones          Zone[]
+  pcs            Pc[]
+  staff          Staff[]
+  sessions       Session[]
+  ledgerEntries  LedgerEntry[]
+  payments       Payment[]
+  games          Game[]
+  menuCategories MenuCategory[]
+  menuItems      MenuItem[]
+  orders         Order[]
+  shifts         CashShift[]
 }
 
 model Zone {
@@ -193,35 +226,47 @@ model Pc {
   club     Club      @relation(fields: [clubId], references: [id])
   zone     Zone      @relation(fields: [zoneId], references: [id])
   sessions Session[]
+  orders   Order[]
 
   @@unique([clubId, number])
 }
 
 model Session {
-  id             String        @id @default(uuid()) @db.Uuid
-  pcId           String        @db.Uuid
-  userId         String        @db.Uuid
-  tariffId       String        @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  pcId           String         @db.Uuid
+  /// Mijoz (QR orqali). Naqd sessiyada null.
+  userId         String?        @db.Uuid
+  payMode        SessionPayMode @default(WALLET)
+  /// Naqd sessiyani ochgan xodim
+  openedById     String?        @db.Uuid
+  /// Naqd: oldindan kelishilgan daqiqalar (tugagach qulf). null — "Chiqish"gacha.
+  prepaidMinutes Int?
+  /// Naqd sessiya qaysi kassa smenasiga tegishli
+  shiftId        String?        @db.Uuid
+  tariffId       String         @db.Uuid
   /// Hisobot va settlement uchun (Pc.clubId nusxasi)
-  clubId         String        @db.Uuid
-  startedAt      DateTime      @default(now())
+  clubId         String         @db.Uuid
+  startedAt      DateTime       @default(now())
   endedAt        DateTime?
-  totalCharged   BigInt        @default(0)
+  totalCharged   BigInt         @default(0)
   /// Start paytidagi daqiqa narxi (tiyin) — tarif o'zgarsa ham sessiya narxi o'zgarmaydi
   pricePerMinute BigInt
   /// Yechilgan daqiqalar soni (har daqiqa BOSHIDA yechiladi)
-  chargedMinutes Int           @default(0)
-  /// Shu vaqtgacha to'langan: startedAt + chargedMinutes daqiqa. Agent offline'da shungacha ishlaydi.
+  chargedMinutes Int            @default(0)
+  /// Shu vaqtgacha to'langan (naqdda — hisoblangan): startedAt + chargedMinutes daqiqa. Agent offline'da shungacha ishlaydi.
   paidUntil      DateTime
   /// "Balans 5 daqiqaga yetadi" ogohlantirishi yuborilgan vaqt
   warnedAt       DateTime?
-  status         SessionStatus @default(ACTIVE)
+  status         SessionStatus  @default(ACTIVE)
   endReason      String?
 
-  pc     Pc     @relation(fields: [pcId], references: [id])
-  user   User   @relation(fields: [userId], references: [id])
-  tariff Tariff @relation(fields: [tariffId], references: [id])
-  club   Club   @relation(fields: [clubId], references: [id])
+  pc       Pc         @relation(fields: [pcId], references: [id])
+  user     User?      @relation(fields: [userId], references: [id])
+  openedBy User?      @relation("SessionOpenedBy", fields: [openedById], references: [id])
+  shift    CashShift? @relation(fields: [shiftId], references: [id])
+  tariff   Tariff     @relation(fields: [tariffId], references: [id])
+  club     Club       @relation(fields: [clubId], references: [id])
+  orders   Order[]
 
   @@index([clubId, startedAt])
   @@index([userId, startedAt])
@@ -239,4 +284,128 @@ model Staff {
   user User @relation(fields: [userId], references: [id])
 
   @@unique([clubId, userId])
+}
+
+/// Launcher'da ko'rinadigan o'yin/dastur (klub katalogi)
+model Game {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @db.Uuid
+  name      String
+  /// Klub kompyuterlaridagi to'liq yo'l, masalan C:\Games\CS2\cs2.exe
+  exePath   String
+  args      String?
+  iconUrl   String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@unique([clubId, name])
+}
+
+model MenuCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @db.Uuid
+  name      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  club  Club       @relation(fields: [clubId], references: [id])
+  items MenuItem[]
+
+  @@unique([clubId, name])
+}
+
+model MenuItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  clubId     String   @db.Uuid
+  categoryId String   @db.Uuid
+  name       String
+  /// tiyin
+  price      BigInt
+  photoUrl   String?
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  club       Club         @relation(fields: [clubId], references: [id])
+  category   MenuCategory @relation(fields: [categoryId], references: [id])
+  orderItems OrderItem[]
+
+  @@index([clubId, categoryId])
+}
+
+/// Mijozning o'rnidan bar buyurtmasi
+model Order {
+  id           String         @id @default(uuid()) @db.Uuid
+  clubId       String         @db.Uuid
+  pcId         String         @db.Uuid
+  sessionId    String?        @db.Uuid
+  /// Hamyon egasi (WALLET sessiyada)
+  userId       String?        @db.Uuid
+  status       OrderStatus    @default(NEW)
+  payMethod    OrderPayMethod
+  /// tiyin
+  total        BigInt
+  note         String?
+  /// To'langan vaqt: WALLET — yaratilganda, CASH — admin "to'landi" deganda
+  paidAt       DateTime?
+  /// Naqd to'lov qabul qilingan smena
+  shiftId      String?        @db.Uuid
+  cancelReason String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  club    Club        @relation(fields: [clubId], references: [id])
+  pc      Pc          @relation(fields: [pcId], references: [id])
+  session Session?    @relation(fields: [sessionId], references: [id])
+  user    User?       @relation(fields: [userId], references: [id])
+  shift   CashShift?  @relation(fields: [shiftId], references: [id])
+  items   OrderItem[]
+
+  @@index([clubId, status, createdAt])
+  @@index([sessionId])
+}
+
+model OrderItem {
+  id         String @id @default(uuid()) @db.Uuid
+  orderId    String @db.Uuid
+  menuItemId String @db.Uuid
+  /// Buyurtma paytidagi nom va narx (menyu o'zgarsa ham saqlanadi)
+  name       String
+  price      BigInt
+  qty        Int
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+/// Kassa smenasi: klubda bir vaqtda bittadan ortiq ochiq smena bo'lmaydi (qisman unique indeks).
+model CashShift {
+  id           String    @id @default(uuid()) @db.Uuid
+  clubId       String    @db.Uuid
+  openedById   String    @db.Uuid
+  openedAt     DateTime  @default(now())
+  /// Smena boshidagi kassadagi naqd (tiyin)
+  openingCash  BigInt    @default(0)
+  closedById   String?   @db.Uuid
+  closedAt     DateTime?
+  /// Yopilganda: openingCash + naqd sessiyalar + naqd buyurtmalar + naqd to'ldirishlar
+  expectedCash BigInt?
+  /// Yopilganda xodim sanagan naqd
+  countedCash  BigInt?
+  note         String?
+
+  club     Club      @relation(fields: [clubId], references: [id])
+  openedBy User      @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedBy User?     @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  sessions Session[]
+  orders   Order[]
+  payments Payment[]
+
+  @@index([clubId, openedAt])
 }

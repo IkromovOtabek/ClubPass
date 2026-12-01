@@ -35,6 +35,7 @@ public sealed class AgentCore
     private AgentPin? _adminPin;
     private bool _maintenance;
     private DateTimeOffset? _paidUntil;
+    private DateTimeOffset? _startedAt;
 
     /// <summary>Texnik rejimdan chiqqanda qaytiladigan rejim aniqlanadi (sessiya/maintenance bo'yicha)</summary>
     private bool _techMode;
@@ -99,13 +100,20 @@ public sealed class AgentCore
         _clock.Sync(p.ServerTime);
         if (!Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
         _paidUntil = p.PaidUntil;
+        _startedAt = p.StartedAt;
         _adminUnlocked = false;
+        var cash = p.PayMode == PayMode.Cash;
+        var sameSession = _view.SessionId == p.SessionId;
         _view = _view with
         {
             SessionId = p.SessionId,
-            BalanceTiyin = Money.ParseTiyin(p.Balance),
+            PayMode = p.PayMode,
+            BalanceTiyin = cash ? null : Money.ParseTiyin(p.Balance),
             PricePerMinuteTiyin = Money.ParseTiyin(p.PricePerMinute),
-            WarningMinutesLeft = null,
+            TotalChargedTiyin = Money.ParseTiyin(p.TotalCharged),
+            PrepaidMinutes = p.PrepaidMinutes,
+            WarningMinutesLeft = sameSession ? _view.WarningMinutesLeft : null,
+            Orders = sameSession ? _view.Orders : [],
             LastEndReason = null,
             QrUrl = null,
         };
@@ -117,7 +125,11 @@ public sealed class AgentCore
         _clock.Sync(p.ServerTime);
         if (p.SessionId != _view.SessionId || !Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
         _paidUntil = p.PaidUntil;
-        _view = _view with { BalanceTiyin = Money.ParseTiyin(p.Balance) };
+        _view = _view with
+        {
+            BalanceTiyin = _view.PayMode == PayMode.Cash ? null : Money.ParseTiyin(p.Balance),
+            TotalChargedTiyin = Money.ParseTiyin(p.TotalCharged),
+        };
         Recompute();
     });
 
@@ -136,6 +148,16 @@ public sealed class AgentCore
         if (_view.SessionId is not null && p.SessionId != _view.SessionId) return;
         CloseSessionLocally(p.Reason);
         Recompute();
+    });
+
+    /// <summary>Buyurtma yaratildi yoki holati o'zgardi (faqat joriy sessiyaniki ko'rsatiladi)</summary>
+    public void OnOrderUpdated(OrderView order) => Mutate(() =>
+    {
+        if (order.SessionId is null || order.SessionId != _view.SessionId) return;
+        var list = _view.Orders.Where(o => o.Id != order.Id).Append(order)
+            .OrderByDescending(o => o.CreatedAt)
+            .ToList();
+        _view = _view with { Orders = list };
     });
 
     /// <summary>Heartbeat javobidagi server vaqti</summary>
@@ -204,9 +226,15 @@ public sealed class AgentCore
     {
         var wasOpen = _view.Mode is ShellMode.InSession or ShellMode.AdminUnlocked;
         _paidUntil = null;
+        _startedAt = null;
         _view = _view with
         {
             SessionId = null,
+            PayMode = null,
+            UsedSeconds = null,
+            TotalChargedTiyin = null,
+            PrepaidMinutes = null,
+            Orders = [],
             PaidSecondsLeft = null,
             MinutesLeft = null,
             WarningMinutesLeft = null,
@@ -243,12 +271,33 @@ public sealed class AgentCore
         else if (_maintenance) mode = ShellMode.Maintenance;
         else mode = ShellMode.Locked;
 
-        int? minutesLeft = null;
-        if (mode == ShellMode.InSession && _view.PricePerMinuteTiyin is > 0 and { } price)
+        int? usedSeconds = null;
+        if (_view.SessionId is not null && _startedAt is { } started && now is { } t)
         {
-            minutesLeft = (int)((_view.BalanceTiyin ?? 0) / price + (secondsLeft ?? 0) / 60);
+            usedSeconds = Math.Max(0, (int)(t - started).TotalSeconds);
         }
-        _view = _view with { Mode = mode, PaidSecondsLeft = secondsLeft, MinutesLeft = minutesLeft };
+
+        int? minutesLeft = null;
+        if (mode == ShellMode.InSession)
+        {
+            if (_view.PayMode == PayMode.Cash)
+            {
+                // Naqd: faqat oldindan kelishilgan vaqt bo'lsa qolgani bor; aks holda "Chiqish"gacha
+                if (_view.PrepaidMinutes is { } prepaid && usedSeconds is { } used)
+                    minutesLeft = Math.Max(0, (prepaid * 60 - used) / 60);
+            }
+            else if (_view.PricePerMinuteTiyin is > 0 and { } price)
+            {
+                minutesLeft = (int)((_view.BalanceTiyin ?? 0) / price + (secondsLeft ?? 0) / 60);
+            }
+        }
+        _view = _view with
+        {
+            Mode = mode,
+            PaidSecondsLeft = secondsLeft,
+            MinutesLeft = minutesLeft,
+            UsedSeconds = usedSeconds,
+        };
     }
 
     private void Mutate(Action change)

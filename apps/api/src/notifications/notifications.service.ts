@@ -34,7 +34,8 @@ export class NotificationsService {
           user: { select: { telegramId: true, wallet: { select: { balance: true } } } },
         },
       });
-      if (!s?.user.telegramId) return;
+      // Naqd sessiyada mijoz akkaunti yo'q
+      if (!s?.user?.telegramId) return;
       await this.bot.send(
         s.user.telegramId,
         botText.sessionEnded({

@@ -7,7 +7,8 @@ namespace ClubPass.Shell;
 
 /// <summary>
 /// Shell: xizmatdan kelgan <see cref="ShellView"/>ni ko'rsatadi. Qulf holatida to'liq ekranli
-/// <see cref="LockWindow"/> va klaviatura hook'i; ochiq holatda burchakdagi <see cref="SessionWindow"/>.
+/// <see cref="LockWindow"/> va klaviatura hook'i; ochiq holatda o'yin ish stoli (<see cref="LauncherWindow"/>)
+/// va o'ng burchakdagi doimiy panel (<see cref="SessionWindow"/>: vaqt, summa, buyurtma, chiqish).
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Resurslar ilova bilan birga yashaydi va OnExit'da bo'shatiladi")]
 public partial class App : Application
@@ -17,6 +18,7 @@ public partial class App : Application
     private KeyboardHook? _hook;
     private LockWindow? _lock;
     private SessionWindow? _session;
+    private LauncherWindow? _launcher;
     private ShellView _view = new();
     private bool _serviceConnected;
     private PinWindow? _pin;
@@ -41,6 +43,8 @@ public partial class App : Application
         _session = new SessionWindow();
         _session.EndRequested += () => _ = _link?.SendAsync(ShellMessage.EndSession);
         _session.TechExitRequested += () => _ = _link?.SendAsync(ShellMessage.TechModeExit);
+        _session.OrderRequested += order => _ = _link?.SendAsync(ShellMessage.OrderCreate, order);
+        _launcher = new LauncherWindow();
 
         _hook = new KeyboardHook(() => _blockKeys);
 
@@ -52,6 +56,12 @@ public partial class App : Application
         {
             if (!r.Ok) MessageBox.Show(Texts.Get("session.endFailed"), Texts.Get("confirm.title"));
         });
+        _link.CatalogReceived += c => Dispatcher.BeginInvoke(() =>
+        {
+            _launcher.SetCatalog(c);
+            _session.SetCatalog(c);
+        });
+        _link.OrderResult += r => Dispatcher.BeginInvoke(() => _session.ShowOrderResult(r));
         _link.Start();
 
         Render(_view, connected: false);
@@ -75,10 +85,12 @@ public partial class App : Application
 
         _lock!.Render(view, connected);
         _session!.Render(view);
+        _launcher!.Render(view);
 
         if (locked)
         {
             _session.Hide();
+            _launcher.Hide();
             if (!_lock.IsVisible) _lock.Show();
             _lock.BringToFront();
         }
@@ -86,6 +98,12 @@ public partial class App : Application
         {
             _pin?.Close();
             _lock.Hide();
+            // Ish stoli o'rnida: boshqa oynalar (o'yinlar) ustiga chiqmaydi
+            if (!_launcher.IsVisible)
+            {
+                _launcher.Cover();
+                _launcher.Show();
+            }
             if (!_session.IsVisible) _session.Show();
             _session.PlaceInCorner();
         }

@@ -1,0 +1,26 @@
+<Window x:Class="ClubPass.Shell.LauncherWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{StaticResource Bg}" WindowStartupLocation="Manual">
+  <!-- Ochiq rejimdagi ish stoli: Windows ish stoli o'rniga faqat klub katalogidagi o'yinlar -->
+  <Grid Margin="48,40,380,40">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <StackPanel Grid.Row="0">
+      <TextBlock x:Name="ClubText" FontSize="18" Foreground="{StaticResource Muted}" />
+      <TextBlock x:Name="TitleText" FontSize="34" FontWeight="Bold" Margin="0,2,0,24" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <WrapPanel x:Name="Tiles" />
+    </ScrollViewer>
+    <TextBlock x:Name="EmptyText" Grid.Row="1" FontSize="18" Foreground="{StaticResource Muted}"
+               HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <StackPanel Grid.Row="2" Orientation="Horizontal" x:Name="TechBar" Visibility="Collapsed" Margin="0,16,0,0">
+      <Button x:Name="ExplorerButton" Style="{StaticResource ActionButton}" Background="#3A3F4A" Click="OnExplorer" />
+    </StackPanel>
+  </Grid>
+</Window>

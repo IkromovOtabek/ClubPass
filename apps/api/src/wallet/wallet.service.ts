@@ -32,7 +32,11 @@ export class InsufficientFundsException extends HttpException {
 }
 
 const CREDIT_TYPES: LedgerType[] = [LedgerType.TOPUP, LedgerType.REFUND, LedgerType.MANUAL];
-const DEBIT_TYPES: LedgerType[] = [LedgerType.SESSION_CHARGE, LedgerType.MANUAL];
+const DEBIT_TYPES: LedgerType[] = [
+  LedgerType.SESSION_CHARGE,
+  LedgerType.ORDER_CHARGE,
+  LedgerType.MANUAL,
+];
 
 /**
  * Hamyon balansi FAQAT shu servis orqali o'zgaradi: har bir o'zgarish tranzaksiya ichida,
@@ -51,8 +55,11 @@ export class WalletService {
   /** Balansni kamaytiradi. Balans yetmasa InsufficientFundsException. */
   async debit(op: LedgerOp, tx?: Tx): Promise<LedgerEntry> {
     if (!DEBIT_TYPES.includes(op.type)) throw new Error('debit: ruxsat etilmagan tur ' + op.type);
-    if (op.type === LedgerType.SESSION_CHARGE && !op.clubId) {
-      throw new Error('debit: SESSION_CHARGE uchun clubId majburiy');
+    if (
+      (op.type === LedgerType.SESSION_CHARGE || op.type === LedgerType.ORDER_CHARGE) &&
+      !op.clubId
+    ) {
+      throw new Error('debit: ' + op.type + ' uchun clubId majburiy');
     }
     return this.run((t) => this.apply(t, op, -op.amount), tx);
   }

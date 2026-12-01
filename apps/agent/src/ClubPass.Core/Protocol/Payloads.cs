@@ -19,12 +19,24 @@ public sealed record AgentReadyPayload(
 
 public sealed record QrTokenPayload(string Token, string Url, DateTimeOffset ExpiresAt);
 
+public static class PayMode
+{
+    /// <summary>QR orqali — hamyondan daqiqalik</summary>
+    public const string Wallet = "WALLET";
+
+    /// <summary>Admin ochgan — naqd (summa kassaga)</summary>
+    public const string Cash = "CASH";
+}
+
 public sealed record SessionStartPayload(
     string SessionId,
     DateTimeOffset StartedAt,
     DateTimeOffset PaidUntil,
     string Balance,
     string PricePerMinute,
+    string PayMode,
+    string TotalCharged,
+    int? PrepaidMinutes,
     string Signature,
     DateTimeOffset ServerTime);
 
@@ -32,8 +44,45 @@ public sealed record SessionTickPayload(
     string SessionId,
     DateTimeOffset PaidUntil,
     string Balance,
+    string TotalCharged,
     string Signature,
     DateTimeOffset ServerTime);
+
+public sealed record CatalogGame(string Id, string Name, string ExePath, string? Args, string? IconUrl);
+
+public sealed record CatalogMenuItem(string Id, string Name, string Price, string? PhotoUrl);
+
+public sealed record CatalogMenuCategory(string Id, string Name, IReadOnlyList<CatalogMenuItem> Items);
+
+/// <summary>Launcher o'yinlari va bar menyusi (`catalog.get` ack)</summary>
+public sealed record CatalogPayload(IReadOnlyList<CatalogGame> Games, IReadOnlyList<CatalogMenuCategory> Menu)
+{
+    public static readonly CatalogPayload Empty = new([], []);
+}
+
+public sealed record CatalogAck(bool Ok, CatalogPayload? Catalog);
+
+public sealed record OrderLine(string Name, string Price, int Qty);
+
+public sealed record OrderView(
+    string Id,
+    string PcId,
+    int PcNumber,
+    string? SessionId,
+    string Status,
+    string PayMethod,
+    string Total,
+    bool Paid,
+    string? Note,
+    string? CancelReason,
+    IReadOnlyList<OrderLine> Items,
+    DateTimeOffset CreatedAt);
+
+public sealed record OrderItemInput(string MenuItemId, int Qty);
+
+public sealed record OrderCreatePayload(string SessionId, string PayMethod, IReadOnlyList<OrderItemInput> Items, string? Note);
+
+public sealed record OrderAck(bool Ok, OrderView? Order, string? Error, int? Status);
 
 public sealed record SessionWarningPayload(string SessionId, int MinutesLeft, string Balance);
 
@@ -65,6 +114,7 @@ public static class EndReason
     public const string NoBalance = "NO_BALANCE";
     public const string AgentOffline = "AGENT_OFFLINE";
     public const string Admin = "ADMIN";
+    public const string PrepaidOver = "PREPAID_OVER";
 
     /// <summary>Lokal: aloqa yo'q va to'langan vaqt tugadi</summary>
     public const string PaidTimeOver = "PAID_TIME_OVER";

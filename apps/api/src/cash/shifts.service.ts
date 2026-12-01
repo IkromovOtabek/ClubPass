@@ -1,0 +1,215 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  OrderPayMethod,
+  OrderStatus,
+  PaymentProvider,
+  PaymentStatus,
+  Prisma,
+  SessionPayMode,
+  SessionStatus,
+  type CashShift,
+} from '@prisma/client';
+import { ClockService } from '../infra/infra.module';
+import { PrismaService } from '../prisma/prisma.service';
+
+export interface ShiftSummary {
+  shift: CashShift;
+  /** Yopilgan naqd sessiyalar summasi */
+  cashSessions: bigint;
+  cashSessionCount: number;
+  /** Hali ochiq naqd sessiyalar (smena yopilishiga to'sqinlik qiladi) */
+  activeCashSessions: number;
+  /** To'langan naqd buyurtmalar */
+  cashOrders: bigint;
+  cashOrderCount: number;
+  /** Yetkazilgan, lekin hali to'lanmagan naqd buyurtmalar */
+  unpaidCashOrders: number;
+  /** Kassir orqali naqd balans to'ldirishlar */
+  cashTopups: bigint;
+  /** Ma'lumot uchun: hamyondan to'langan buyurtmalar (kassaga kirmaydi) */
+  walletOrders: bigint;
+  expectedCash: bigint;
+}
+
+/**
+ * Kassa smenasi. Smena davomidagi barcha naqd tushumlar (naqd sessiyalar, naqd buyurtmalar,
+ * kassir to'ldirishlari) shu smenaga bog'lanadi; yopilganda kutilgan naqd hisoblanadi.
+ */
+@Injectable()
+export class ShiftsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly clock: ClockService,
+  ) {}
+
+  current(clubId: string) {
+    return this.prisma.cashShift.findFirst({ where: { clubId, closedAt: null } });
+  }
+
+  async requireOpen(clubId: string): Promise<CashShift> {
+    const shift = await this.current(clubId);
+    if (!shift) throw new ConflictException('Kassa smenasi ochilmagan — avval smenani oching');
+    return shift;
+  }
+
+  async open(clubId: string, staffUserId: string, openingCash: bigint) {
+    try {
+      return await this.prisma.cashShift.create({
+        data: { clubId, openedById: staffUserId, openingCash, openedAt: this.clock.now() },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Klubda ochiq smena allaqachon bor');
+      }
+      throw err;
+    }
+  }
+
+  async summary(shift: CashShift): Promise<ShiftSummary> {
+    const [sessions, active, orders, unpaid, topups, walletOrders] = await Promise.all([
+      this.prisma.session.aggregate({
+        where: {
+          shiftId: shift.id,
+          payMode: SessionPayMode.CASH,
+          status: { not: SessionStatus.ACTIVE },
+        },
+        _sum: { totalCharged: true },
+        _count: true,
+      }),
+      this.prisma.session.count({ where: { shiftId: shift.id, status: SessionStatus.ACTIVE } }),
+      this.prisma.order.aggregate({
+        where: {
+          shiftId: shift.id,
+          payMethod: OrderPayMethod.CASH,
+          paidAt: { not: null },
+          status: { not: OrderStatus.CANCELLED },
+        },
+        _sum: { total: true },
+        _count: true,
+      }),
+      this.prisma.order.count({
+        where: {
+          clubId: shift.clubId,
+          payMethod: OrderPayMethod.CASH,
+          paidAt: null,
+          status: { in: [OrderStatus.NEW, OrderStatus.ACCEPTED, OrderStatus.DELIVERED] },
+        },
+      }),
+      this.prisma.payment.aggregate({
+        where: {
+          shiftId: shift.id,
+          provider: PaymentProvider.CASH,
+          status: PaymentStatus.COMPLETED,
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.order.aggregate({
+        where: {
+          clubId: shift.clubId,
+          payMethod: OrderPayMethod.WALLET,
+          status: { not: OrderStatus.CANCELLED },
+          createdAt: { gte: shift.openedAt, ...(shift.closedAt && { lte: shift.closedAt }) },
+        },
+        _sum: { total: true },
+      }),
+    ]);
+    const cashSessions = sessions._sum.totalCharged ?? 0n;
+    const cashOrders = orders._sum.total ?? 0n;
+    const cashTopups = topups._sum.amount ?? 0n;
+    return {
+      shift,
+      cashSessions,
+      cashSessionCount: sessions._count,
+      activeCashSessions: active,
+      cashOrders,
+      cashOrderCount: orders._count,
+      unpaidCashOrders: unpaid,
+      cashTopups,
+      walletOrders: walletOrders._sum.total ?? 0n,
+      expectedCash: shift.openingCash + cashSessions + cashOrders + cashTopups,
+    };
+  }
+
+  /**
+   * Smenani yopadi. Ochiq naqd sessiya yoki to'lanmagan naqd buyurtma bo'lsa — yopilmaydi
+   * (aks holda ularning puli hech qaysi smenaga tushmay qoladi).
+   */
+  async close(
+    clubId: string,
+    shiftId: string,
+    staffUserId: string,
+    countedCash: bigint,
+    note?: string,
+  ) {
+    const shift = await this.prisma.cashShift.findFirst({ where: { id: shiftId, clubId } });
+    if (!shift) throw new NotFoundException('Smena topilmadi');
+    if (shift.closedAt) throw new ConflictException('Smena allaqachon yopilgan');
+
+    const s = await this.summary(shift);
+    if (s.activeCashSessions > 0) {
+      throw new ConflictException(
+        'Ochiq naqd sessiyalar bor (' + s.activeCashSessions + ') — avval ularni yoping',
+      );
+    }
+    if (s.unpaidCashOrders > 0) {
+      throw new ConflictException(
+        "To'lanmagan naqd buyurtmalar bor (" + s.unpaidCashOrders + ") — to'lang yoki bekor qiling",
+      );
+    }
+    const closed = await this.prisma.cashShift.updateMany({
+      where: { id: shiftId, closedAt: null },
+      data: {
+        closedAt: this.clock.now(),
+        closedById: staffUserId,
+        expectedCash: s.expectedCash,
+        countedCash,
+        note: note ?? null,
+      },
+    });
+    if (closed.count !== 1) throw new ConflictException('Smena allaqachon yopilgan');
+    return this.summary(await this.prisma.cashShift.findUniqueOrThrow({ where: { id: shiftId } }));
+  }
+
+  list(clubId: string, limit: number) {
+    return this.prisma.cashShift.findMany({
+      where: { clubId },
+      orderBy: { openedAt: 'desc' },
+      take: limit,
+    });
+  }
+
+  async get(clubId: string, shiftId: string) {
+    const shift = await this.prisma.cashShift.findFirst({ where: { id: shiftId, clubId } });
+    if (!shift) throw new NotFoundException('Smena topilmadi');
+    return shift;
+  }
+}
+
+/** API javobi: pul — satr, farq — sanalgan − kutilgan. */
+export function shiftDto(s: ShiftSummary) {
+  const { shift } = s;
+  return {
+    id: shift.id,
+    clubId: shift.clubId,
+    openedById: shift.openedById,
+    openedAt: shift.openedAt,
+    closedById: shift.closedById,
+    closedAt: shift.closedAt,
+    note: shift.note,
+    openingCash: shift.openingCash,
+    cashSessions: s.cashSessions,
+    cashSessionCount: s.cashSessionCount,
+    activeCashSessions: s.activeCashSessions,
+    cashOrders: s.cashOrders,
+    cashOrderCount: s.cashOrderCount,
+    unpaidCashOrders: s.unpaidCashOrders,
+    cashTopups: s.cashTopups,
+    walletOrders: s.walletOrders,
+    expectedCash: shift.expectedCash ?? s.expectedCash,
+    countedCash: shift.countedCash,
+    difference:
+      shift.countedCash === null
+        ? null
+        : shift.countedCash - (shift.expectedCash ?? s.expectedCash),
+  };
+}

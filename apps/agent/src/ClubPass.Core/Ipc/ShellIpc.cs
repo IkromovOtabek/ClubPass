@@ -27,6 +27,12 @@ public static class ServiceMessage
 
     /// <summary>data: <see cref="EndResultData"/></summary>
     public const string EndResult = "endResult";
+
+    /// <summary>data: <see cref="Protocol.CatalogPayload"/> (launcher o'yinlari, menyu)</summary>
+    public const string Catalog = "catalog";
+
+    /// <summary>data: <see cref="OrderResultData"/></summary>
+    public const string OrderResult = "orderResult";
 }
 
 /// <summary>Shell → Service</summary>
@@ -39,6 +45,9 @@ public static class ShellMessage
     public const string TechModeEnter = "techModeEnter";
 
     public const string TechModeExit = "techModeExit";
+
+    /// <summary>data: <see cref="OrderRequestData"/></summary>
+    public const string OrderCreate = "orderCreate";
 }
 
 public sealed record IpcEnvelope(string Type, JsonElement? Data);
@@ -48,6 +57,11 @@ public sealed record PinResultData(bool Ok, string Result);
 public sealed record EndResultData(bool Ok);
 
 public sealed record TechModeEnterData(string Pin);
+
+/// <summary>Shell'dan buyurtma: sessionId'ni xizmat o'zi qo'yadi</summary>
+public sealed record OrderRequestData(string PayMethod, IReadOnlyList<Protocol.OrderItemInput> Items, string? Note);
+
+public sealed record OrderResultData(bool Ok, string? Error);
 
 /// <summary>Bitta ulanish (pipe yoki boshqa oqim) ustida xabar almashish.</summary>
 public sealed class IpcChannel : IAsyncDisposable

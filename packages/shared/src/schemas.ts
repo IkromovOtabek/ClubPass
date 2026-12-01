@@ -123,3 +123,101 @@ export const agentPairSchema = z.object({
   hostname: z.string().trim().max(128).optional(),
 });
 export type AgentPairInput = z.infer<typeof agentPairSchema>;
+
+// --- Naqd sessiya va kassa smenasi ---
+/** Admin PC'ni naqd to'laydigan mijoz uchun ochadi */
+export const openCashSessionSchema = z.object({
+  /** Oldindan kelishilgan daqiqalar (tugagach qulf); bo'sh — "Chiqish"gacha */
+  prepaidMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60)
+    .optional(),
+});
+export type OpenCashSessionInput = z.infer<typeof openCashSessionSchema>;
+
+/** Nolga ham ruxsat: naqd summa (tiyin) satri */
+const cashTiyinSchema = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,15})$/, "Summa butun son (tiyin) satri bo'lishi kerak")
+  .transform((v) => BigInt(v));
+
+export const openShiftSchema = z.object({
+  openingCash: cashTiyinSchema.default(0n),
+});
+export type OpenShiftInput = z.infer<typeof openShiftSchema>;
+
+export const closeShiftSchema = z.object({
+  countedCash: cashTiyinSchema,
+  note: z.string().trim().max(500).optional(),
+});
+export type CloseShiftInput = z.infer<typeof closeShiftSchema>;
+
+// --- O'yinlar katalogi ---
+const gameFields = z.object({
+  name: z.string().trim().min(1).max(80),
+  /** Windows'dagi to'liq yo'l: C:\Games\...\game.exe */
+  exePath: z
+    .string()
+    .trim()
+    .min(4)
+    .max(260)
+    .regex(/^[A-Za-z]:\\.+\.exe$/i, "To'liq .exe yo'li kerak, masalan C:\\Games\\cs2.exe"),
+  args: z.string().trim().max(500).nullable().optional(),
+  iconUrl: z.url().max(500).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+  isActive: z.boolean().optional(),
+});
+export const createGameSchema = gameFields;
+export type CreateGameInput = z.infer<typeof createGameSchema>;
+export const updateGameSchema = gameFields
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+export type UpdateGameInput = z.infer<typeof updateGameSchema>;
+
+// --- Menyu ---
+const menuCategoryFields = z.object({
+  name: z.string().trim().min(1).max(64),
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+  isActive: z.boolean().optional(),
+});
+export const createMenuCategorySchema = menuCategoryFields;
+export type CreateMenuCategoryInput = z.infer<typeof createMenuCategorySchema>;
+export const updateMenuCategorySchema = menuCategoryFields
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+export type UpdateMenuCategoryInput = z.infer<typeof updateMenuCategorySchema>;
+
+const menuItemFields = z.object({
+  categoryId: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  price: positiveTiyinSchema,
+  photoUrl: z.url().max(500).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+  isActive: z.boolean().optional(),
+});
+export const createMenuItemSchema = menuItemFields;
+export type CreateMenuItemInput = z.infer<typeof createMenuItemSchema>;
+export const updateMenuItemSchema = menuItemFields
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+export type UpdateMenuItemInput = z.infer<typeof updateMenuItemSchema>;
+
+// --- Buyurtmalar ---
+export const OrderStatusValues = ['NEW', 'ACCEPTED', 'DELIVERED', 'CANCELLED'] as const;
+export const OrderPayMethodValues = ['WALLET', 'CASH'] as const;
+
+export const ordersQuerySchema = z.object({
+  status: z.enum(OrderStatusValues).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type OrdersQuery = z.infer<typeof ordersQuerySchema>;
+
+export const OrderActionValues = ['accept', 'deliver', 'pay', 'cancel'] as const;
+export const orderActionSchema = z.object({
+  action: z.enum(OrderActionValues),
+  /** cancel uchun */
+  reason: z.string().trim().max(200).optional(),
+});
+export type OrderActionInput = z.infer<typeof orderActionSchema>;

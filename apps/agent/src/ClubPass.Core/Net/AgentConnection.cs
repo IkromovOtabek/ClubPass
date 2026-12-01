@@ -31,6 +31,9 @@ public sealed class AgentConnection
         _version = version;
     }
 
+    /// <summary>Launcher o'yinlari va menyu keldi (ulanganda va `catalog.updated`da)</summary>
+    public event Action<CatalogPayload>? CatalogReceived;
+
     /// <summary>To'xtatilguncha ishlaydi.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -100,6 +103,39 @@ public sealed class AgentConnection
         return await ack.Task.WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
     }
 
+    /// <summary>Mijoz kompyuterdan buyurtma berdi.</summary>
+    public async Task<OrderAck> CreateOrderAsync(OrderCreatePayload order, CancellationToken ct = default)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return new OrderAck(false, null, "Server bilan aloqa yo'q", null);
+        var ack = new TaskCompletionSource<OrderAck>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.EmitAsync(
+            AgentToServer.OrderCreate,
+            res => ack.TrySetResult(res.GetValue<OrderAck>(0) ?? new OrderAck(false, null, "Bo'sh javob", null)),
+            order).ConfigureAwait(false);
+        var result = await ack.Task.WaitAsync(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+        if (result is { Ok: true, Order: { } created }) _core.OnOrderUpdated(created);
+        return result;
+    }
+
+    private async Task FetchCatalogAsync(SocketIOClient.SocketIO client)
+    {
+        try
+        {
+            await client.EmitAsync(
+                AgentToServer.CatalogGet,
+                res =>
+                {
+                    if (res.GetValue<CatalogAck>(0) is { Ok: true, Catalog: { } catalog }) CatalogReceived?.Invoke(catalog);
+                },
+                new { }).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Katalog olinmadi: {Message}", e.Message);
+        }
+    }
+
     private SocketIOClient.SocketIO CreateClient(TaskCompletionSource<string> disconnected)
     {
         var client = new SocketIOClient.SocketIO(
@@ -120,7 +156,10 @@ public sealed class AgentConnection
         {
             _log.LogInformation("PC #{Number} ({Club}), holat {Status}", p.Number, p.ClubName, p.Status);
             _core.OnReady(p);
+            _ = FetchCatalogAsync(client);
         });
+        client.On(ServerToAgent.CatalogUpdated, _ => FetchCatalogAsync(client));
+        Handle<OrderView>(client, ServerToAgent.OrderUpdated, _core.OnOrderUpdated);
         Handle<AgentConfigPayload>(client, ServerToAgent.Config, _core.OnConfig);
         Handle<QrTokenPayload>(client, ServerToAgent.QrToken, _core.OnQrToken);
         Handle<SessionStartPayload>(client, ServerToAgent.SessionStart, _core.OnSessionStart);

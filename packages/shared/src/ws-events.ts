@@ -19,17 +19,26 @@ export const ServerToAgentEvent = {
   PcLock: 'pc.lock',
   PcUnlock: 'pc.unlock',
   PcReboot: 'pc.reboot',
+  /** O'yinlar yoki menyu o'zgardi — agent `catalog.get` bilan qayta oladi */
+  CatalogUpdated: 'catalog.updated',
+  /** Shu PC'dagi buyurtma holati o'zgardi */
+  OrderUpdated: 'order.updated',
 } as const;
 
 export const AgentToServerEvent = {
   Hello: 'agent.hello',
   Heartbeat: 'agent.heartbeat',
   SessionEndRequest: 'session.endRequest',
+  /** ack: CatalogPayload */
+  CatalogGet: 'catalog.get',
+  /** ack: { ok: true, order } | { ok: false, error } */
+  OrderCreate: 'order.create',
 } as const;
 
 export const ServerToAdminEvent = {
   PcStatus: 'pc.status',
   SessionUpdated: 'session.updated',
+  OrderUpdated: 'order.updated',
 } as const;
 
 export type ServerToAgentEventName = (typeof ServerToAgentEvent)[keyof typeof ServerToAgentEvent];
@@ -46,6 +55,8 @@ export const SessionEndReason = {
   UserRequest: 'USER_REQUEST',
   AgentRequest: 'AGENT_REQUEST',
   NoBalance: 'NO_BALANCE',
+  /** Naqd sessiyaning oldindan kelishilgan vaqti tugadi */
+  PrepaidOver: 'PREPAID_OVER',
   AgentOffline: 'AGENT_OFFLINE',
   Admin: 'ADMIN',
 } as const;
@@ -94,12 +105,20 @@ export type QrTokenPayload = z.infer<typeof qrTokenSchema>;
  * paidUntil imzosi: HMAC_SHA256(key = sha256(agentKey) hex, `${pcId}|${sessionId}|${paidUntilMs}`) hex.
  * Agent kalitini biladi, server faqat uning hash'ini saqlaydi — ikkalasi ham imzoni hisoblay oladi.
  */
+export const SessionPayModeValues = ['WALLET', 'CASH'] as const;
+
 export const sessionStartSchema = z.object({
   sessionId: z.uuid(),
   startedAt: isoDate,
   paidUntil: isoDate,
+  /** WALLET — hamyon balansi; CASH — "0" */
   balance: money,
   pricePerMinute: money,
+  /** QR — hamyondan, admin ochgan — naqd */
+  payMode: z.enum(SessionPayModeValues),
+  /** Shu paytgacha hisoblangan (naqdda — to'lanadigan) summa */
+  totalCharged: money,
+  prepaidMinutes: z.number().int().positive().nullable(),
   signature: z.string(),
   /** Agent soat farqini hisoblashi uchun */
   serverTime: isoDate,
@@ -110,6 +129,7 @@ export const sessionTickSchema = z.object({
   sessionId: z.uuid(),
   paidUntil: isoDate,
   balance: money,
+  totalCharged: money,
   signature: z.string(),
   serverTime: isoDate,
 });
@@ -132,6 +152,51 @@ export type SessionEndPayload = z.infer<typeof sessionEndSchema>;
 export const pcLockSchema = z.object({ maintenance: z.boolean() });
 export type PcLockPayload = z.infer<typeof pcLockSchema>;
 
+/** Launcher va buyurtma oynasi uchun klub katalogi (`catalog.get` ack) */
+export const catalogSchema = z.object({
+  games: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      exePath: z.string(),
+      args: z.string().nullable(),
+      iconUrl: z.string().nullable(),
+    }),
+  ),
+  menu: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      items: z.array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          price: money,
+          photoUrl: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+export type CatalogPayload = z.infer<typeof catalogSchema>;
+
+export const orderViewSchema = z.object({
+  id: z.uuid(),
+  pcId: z.uuid(),
+  pcNumber: z.number().int(),
+  clubId: z.uuid(),
+  sessionId: z.uuid().nullable(),
+  status: z.enum(['NEW', 'ACCEPTED', 'DELIVERED', 'CANCELLED']),
+  payMethod: z.enum(['WALLET', 'CASH']),
+  total: money,
+  paid: z.boolean(),
+  note: z.string().nullable(),
+  cancelReason: z.string().nullable(),
+  items: z.array(z.object({ name: z.string(), price: money, qty: z.number().int() })),
+  createdAt: isoDate,
+});
+export type OrderView = z.infer<typeof orderViewSchema>;
+
 // --- Agent → Server ---
 export const agentHelloSchema = z.object({
   version: z.string().max(32),
@@ -141,6 +206,18 @@ export type AgentHelloPayload = z.infer<typeof agentHelloSchema>;
 
 export const sessionEndRequestSchema = z.object({ sessionId: z.uuid() });
 export type SessionEndRequestPayload = z.infer<typeof sessionEndRequestSchema>;
+
+export const orderCreateSchema = z.object({
+  sessionId: z.uuid(),
+  payMethod: z.enum(['WALLET', 'CASH']),
+  items: z
+    .array(z.object({ menuItemId: z.uuid(), qty: z.number().int().min(1).max(20) }))
+    .min(1)
+    .max(30),
+  /** .NET agent bo'sh izohni null qilib yuboradi */
+  note: z.string().trim().max(200).nullish(),
+});
+export type OrderCreatePayload = z.infer<typeof orderCreateSchema>;
 
 // --- Server → Admin ---
 export const pcStatusSchema = z.object({
@@ -155,7 +232,9 @@ export const sessionUpdatedSchema = z.object({
   sessionId: z.uuid(),
   pcId: z.uuid(),
   clubId: z.uuid(),
-  userId: z.uuid(),
+  /** Naqd sessiyada null */
+  userId: z.uuid().nullable(),
+  payMode: z.enum(SessionPayModeValues),
   status: z.enum(['ACTIVE', 'ENDED', 'FORCE_ENDED']),
   totalCharged: money,
   paidUntil: isoDate,

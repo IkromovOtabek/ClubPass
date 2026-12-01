@@ -13,16 +13,42 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
 {
     private const string PoliciesKey = @"Software\Microsoft\Windows\CurrentVersion\Policies\System";
 
+    private const string WinlogonKey = @"Software\Microsoft\Windows NT\CurrentVersion\Winlogon";
+
     private static readonly string[] UserPolicies = ["DisableTaskMgr", "DisableLockWorkstation", "DisableChangePassword"];
 
     private string? _userSid;
     private bool _techMode;
 
-    /// <summary>Shell ochilganda: shu foydalanuvchi uchun siyosatlarni yoqish.</summary>
-    public void ApplyForUser(string? sid)
+    /// <summary>
+    /// Shell ochilganda. Oddiy (mijoz) foydalanuvchi uchun: siyosatlar yoqiladi va keyingi kirishdan
+    /// boshlab Windows ish stoli (explorer) o'rniga ClubPass Shell ochiladi. Administrator uchun —
+    /// hech narsa o'zgarmaydi (oldin qo'yilgan bo'lsa olib tashlanadi).
+    /// </summary>
+    public void ApplyForUser(string? sid, bool isAdministrator, string shellPath)
     {
+        if (sid is null) return;
+        if (isAdministrator)
+        {
+            if (_userSid == sid) _userSid = null;
+            RemoveForSid(sid);
+            return;
+        }
         _userSid = sid;
         SetUserPolicies(enabled: !_techMode);
+        try
+        {
+            using var key = Registry.Users.CreateSubKey(sid + "\\" + WinlogonKey, writable: true);
+            if (!string.Equals(key.GetValue("Shell") as string, shellPath, StringComparison.OrdinalIgnoreCase))
+            {
+                key.SetValue("Shell", shellPath, RegistryValueKind.String);
+                log.LogInformation("Mijoz akkaunti ({Sid}) uchun ish stoli ClubPass Shell'ga almashtirildi", sid);
+            }
+        }
+        catch (Exception e)
+        {
+            log.LogError("Ish stolini almashtirib bo'lmadi ({Sid}): {Message}", sid, e.Message);
+        }
     }
 
     /// <summary>Texnik rejimda Task Manager kerak bo'lishi mumkin — vaqtincha ruxsat beriladi.</summary>
@@ -51,21 +77,36 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         }
     }
 
-    /// <summary>O'chirishda (uninstall): yuklangan barcha foydalanuvchi profillaridan siyosatlarni olib tashlash.</summary>
+    /// <summary>O'chirishda (uninstall): yuklangan barcha foydalanuvchi profillaridan siyosat va ish stoli almashtirishni olib tashlash.</summary>
     public static void RemoveAllUserPolicies()
     {
-        foreach (var sid in Registry.Users.GetSubKeyNames())
+        foreach (var sid in Registry.Users.GetSubKeyNames()) RemoveForSid(sid);
+    }
+
+    private static void RemoveForSid(string sid)
+    {
+        try
         {
-            try
+            using (var key = Registry.Users.OpenSubKey(sid + "\\" + PoliciesKey, writable: true))
             {
-                using var key = Registry.Users.OpenSubKey(sid + "\\" + PoliciesKey, writable: true);
-                if (key is null) continue;
-                foreach (var name in UserPolicies) key.DeleteValue(name, throwOnMissingValue: false);
+                if (key is not null)
+                {
+                    foreach (var name in UserPolicies) key.DeleteValue(name, throwOnMissingValue: false);
+                }
             }
-            catch (UnauthorizedAccessException)
+            using var winlogon = Registry.Users.OpenSubKey(sid + "\\" + WinlogonKey, writable: true);
+            if (winlogon?.GetValue("Shell") is string shell
+                && shell.EndsWith("ClubPass.Shell.exe", StringComparison.OrdinalIgnoreCase))
             {
-                // tizim profillari
+                winlogon.DeleteValue("Shell", throwOnMissingValue: false);
             }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // tizim profillari
+        }
+        catch (System.Security.SecurityException)
+        {
         }
     }
 

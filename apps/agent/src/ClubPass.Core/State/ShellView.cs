@@ -32,8 +32,24 @@ public sealed record ShellView
     public string? ZoneName { get; init; }
     public string? QrUrl { get; init; }
     public string? SessionId { get; init; }
+    /// <summary>WALLET — hamyon balansi; CASH sessiyada null</summary>
     public long? BalanceTiyin { get; init; }
     public long? PricePerMinuteTiyin { get; init; }
+
+    /// <summary><see cref="Protocol.PayMode"/> (faqat sessiyada)</summary>
+    public string? PayMode { get; init; }
+
+    /// <summary>Sessiya boshidan o'tgan vaqt (soniya)</summary>
+    public int? UsedSeconds { get; init; }
+
+    /// <summary>Hisoblangan summa: hamyondan yechilgan yoki naqd to'lanadigan</summary>
+    public long? TotalChargedTiyin { get; init; }
+
+    /// <summary>Naqd sessiya: oldindan kelishilgan daqiqalar</summary>
+    public int? PrepaidMinutes { get; init; }
+
+    /// <summary>Joriy sessiyadagi buyurtmalar (yangisi birinchi)</summary>
+    public IReadOnlyList<Protocol.OrderView> Orders { get; init; } = [];
 
     /// <summary>To'langan vaqtdan qolgani (soniya, butun) — faqat InSession</summary>
     public int? PaidSecondsLeft { get; init; }

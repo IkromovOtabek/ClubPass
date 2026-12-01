@@ -51,4 +51,5 @@ const endTitle: Record<SessionEndReasonValue, string> = {
   [SessionEndReason.NoBalance]: '⛔ Balans tugadi — sessiya yopildi',
   [SessionEndReason.AgentOffline]: '⚠️ Kompyuter bilan aloqa uzildi — sessiya yopildi',
   [SessionEndReason.Admin]: 'Sessiya administrator tomonidan yopildi',
+  [SessionEndReason.PrepaidOver]: "⏱ Oldindan to'langan vaqt tugadi",
 };

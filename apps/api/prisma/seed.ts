@@ -89,6 +89,55 @@ async function main(): Promise<void> {
     }
   }
 
+  // Dev: launcher o'yinlari va bar menyusi (namunaviy)
+  const games: [string, string][] = [
+    [
+      'Counter-Strike 2',
+      'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe',
+    ],
+    [
+      'Dota 2',
+      'C:\\Program Files (x86)\\Steam\\steamapps\\common\\dota 2 beta\\game\\bin\\win64\\dota2.exe',
+    ],
+    ['Bloknot (sinov)', 'C:\\Windows\\System32\\notepad.exe'],
+  ];
+  for (const [i, [name, exePath]] of games.entries()) {
+    await prisma.game.upsert({
+      where: { clubId_name: { clubId: club.id, name } },
+      update: {},
+      create: { clubId: club.id, name, exePath, sortOrder: i },
+    });
+  }
+  const menu: Record<string, [string, bigint][]> = {
+    Ichimliklar: [
+      ['Coca-Cola 0.5', 1_200_000n],
+      ['Suv 0.5', 500_000n],
+      ['Energetik', 1_800_000n],
+    ],
+    Gazaklar: [
+      ['Chips', 800_000n],
+      ['Hot-dog', 2_000_000n],
+    ],
+  };
+  for (const [ci, [catName, items]] of Object.entries(menu).entries()) {
+    const cat = await prisma.menuCategory.upsert({
+      where: { clubId_name: { clubId: club.id, name: catName } },
+      update: {},
+      create: { clubId: club.id, name: catName, sortOrder: ci },
+    });
+    if ((await prisma.menuItem.count({ where: { categoryId: cat.id } })) === 0) {
+      await prisma.menuItem.createMany({
+        data: items.map(([name, price], i) => ({
+          clubId: club.id,
+          categoryId: cat.id,
+          name,
+          price,
+          sortOrder: i,
+        })),
+      });
+    }
+  }
+
   console.log("Seed tayyor: klub '" + club.name + "', egasi login: " + login);
   console.log('Soxta agent kalitlari: dev-agent-pc-1 ... dev-agent-pc-5');
 }

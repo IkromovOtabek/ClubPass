@@ -16,16 +16,19 @@ import {
   SessionEndReason,
   WsNamespace,
   agentHelloSchema,
+  orderCreateSchema,
   sessionEndRequestSchema,
   type AgentReadyPayload,
-  type SessionStartPayload,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
-import { hashAgentKey, signPaidUntil } from '../realtime/agent-key';
+import { hashAgentKey } from '../realtime/agent-key';
+import { HttpException } from '@nestjs/common';
+import { CatalogService } from '../catalog/catalog.service';
 import { parseAgentPin } from '../clubs/agent-pin';
+import { OrdersService } from '../orders/orders.service';
 import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
 import { SessionsService } from './sessions.service';
 
@@ -49,6 +52,8 @@ export class AgentGateway
     private readonly sessions: SessionsService,
     private readonly clock: ClockService,
     private readonly config: ConfigService<Env, true>,
+    private readonly catalog: CatalogService,
+    private readonly orders: OrdersService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -110,18 +115,10 @@ export class AgentGateway
 
       if (active) {
         // Qayta ulanish: agentga joriy sessiya holati (paidUntil o'tgan bo'lsa agent qulflanadi)
-        const wallet = await this.prisma.wallet.findUniqueOrThrow({
-          where: { userId: active.userId },
-        });
-        const resync: SessionStartPayload = {
-          sessionId: active.id,
-          startedAt: active.startedAt.toISOString(),
-          paidUntil: active.paidUntil.toISOString(),
-          balance: wallet.balance.toString(),
-          pricePerMinute: active.pricePerMinute.toString(),
-          signature: signPaidUntil(pc.agentKeyHash ?? '', pc.id, active.id, active.paidUntil),
-          serverTime: this.clock.now().toISOString(),
-        };
+        const wallet = active.userId
+          ? await this.prisma.wallet.findUnique({ where: { userId: active.userId } })
+          : null;
+        const resync = this.sessions.startPayload(active, wallet?.balance ?? 0n, pc.agentKeyHash);
         socket.emit(ServerToAgentEvent.SessionStart, resync);
       } else if (status === PcStatus.IDLE) {
         await this.sessions.reissueQr(pc.id);
@@ -186,6 +183,32 @@ export class AgentGateway
     if (!session) return { ok: false };
     await this.sessions.end(session.id, SessionEndReason.AgentRequest);
     return { ok: true };
+  }
+
+  /** Launcher o'yinlari va bar menyusi */
+  @SubscribeMessage(AgentToServerEvent.CatalogGet)
+  async catalogGet(@ConnectedSocket() socket: AgentSocket) {
+    if (!socket.data.clubId) return { ok: false };
+    return { ok: true, catalog: await this.catalog.forAgent(socket.data.clubId) };
+  }
+
+  /** Mijoz kompyuterdan buyurtma berdi */
+  @SubscribeMessage(AgentToServerEvent.OrderCreate)
+  async orderCreate(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = orderCreateSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false, error: "So'rov noto'g'ri" };
+    try {
+      return { ok: true, order: await this.orders.createFromAgent(socket.data.pcId, parsed.data) };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        const res = err.getResponse();
+        const message =
+          typeof res === 'object' && res && 'message' in res ? res.message : err.message;
+        return { ok: false, status: err.getStatus(), error: String(message) };
+      }
+      this.logger.error('Buyurtma yaratilmadi: ' + String(err));
+      return { ok: false, error: 'Server xatosi' };
+    }
   }
 
   private async rotateIdleQr(): Promise<void> {

@@ -16,6 +16,8 @@ public static class ServerToAgent
     public const string PcLock = "pc.lock";
     public const string PcUnlock = "pc.unlock";
     public const string PcReboot = "pc.reboot";
+    public const string CatalogUpdated = "catalog.updated";
+    public const string OrderUpdated = "order.updated";
 }
 
 public static class AgentToServer
@@ -23,6 +25,8 @@ public static class AgentToServer
     public const string Hello = "agent.hello";
     public const string Heartbeat = "agent.heartbeat";
     public const string SessionEndRequest = "session.endRequest";
+    public const string CatalogGet = "catalog.get";
+    public const string OrderCreate = "order.create";
 }
 
 public static class AgentProtocol

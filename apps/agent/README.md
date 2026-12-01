@@ -4,14 +4,14 @@ Klub kompyuterini qulflaydi, QR ko'rsatadi, server buyrug'i bilan ochadi/yopadi.
 
 ## Tuzilma
 
-| Loyiha                      | Platforma                     | Vazifasi                                                                                           |
-| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama              |
-| `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot |
-| `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Qulf ekrani (QR), ochiq rejimdagi kichik oyna, klaviatura hook'i, PIN oynasi                       |
-| `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                           |
-| `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                   |
-| `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                              |
+| Loyiha                      | Platforma                     | Vazifasi                                                                                                          |
+| --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama                             |
+| `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot                |
+| `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Qulf ekrani (QR), o'yin ish stoli (launcher), o'ng panel (vaqt, summa, buyurtma, chiqish), klaviatura hook'i, PIN |
+| `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                                          |
+| `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                                  |
+| `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                                             |
 
 WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `ProtocolParityTests` tekshiradi.
 
@@ -28,6 +28,11 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
 - Agent kaliti `C:\ProgramData\ClubPass\agent.json`da DPAPI (LocalMachine) bilan shifrlangan; papka — faqat SYSTEM va adminlar.
 - Texnik rejim: qulf ekranida **Ctrl+Shift+F12** → klub PIN'i (admin panel/`PATCH /clubs/:id {agentPin}`).
   PIN hash'i (PBKDF2) agentga keladi — offline ham ishlaydi; 5 xato → 5 daqiqa blok.
+- **O'yin ish stoli:** mijoz (oddiy) akkauntida xizmat `HKU\<sid>\...\Winlogon\Shell`ni ClubPass Shell'ga qo'yadi —
+  keyingi kirishdan boshlab Windows ish stoli/taskbar o'rniga faqat katalogdagi o'yinlar (admin `POST /clubs/:id/games`).
+  Administrator akkauntiga tegilmaydi. Texnik rejimda "Windows ish stoli (Explorer)" tugmasi bor.
+- **O'ng panel** (ochiq rejimda doim ko'rinadi): foydalanilgan vaqt, hisobdagi summa (QR — hamyon balansi, admin
+  ochgan — naqd to'lanadigan summa), "Buyurtma" (menyu, hisobdan/naqd), buyurtmalarim holati, "Chiqish".
 - Sessiya tugagach foydalanuvchi sessiyasidagi jarayonlar yopiladi (Windows qobig'i va `KeepProcesses` ro'yxatidan tashqari).
 
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
@@ -75,6 +80,9 @@ Tekshiruv ro'yxati:
 - [ ] Admin buyruqlari: lock / unlock / reboot / texnik xizmat
 - [ ] Ctrl+Shift+F12 + PIN → texnik rejim, "Chiqish" → qulf
 - [ ] Sessiya tugagach ochiq o'yin/brauzer yopiladi
+- [ ] Mijoz akkauntida qayta kirgach Windows ish stoli o'rniga ClubPass launcher; faqat katalogdagi o'yinlar ochiladi
+- [ ] Admin naqd sessiya ochadi (`POST .../pcs/:pcId/cash-session`) → panelda "To'lanadi (naqd)"; "Chiqish" → summa smenaga
+- [ ] Paneldan buyurtma (hisobdan va naqd) → admin `GET /clubs/:id/orders`da ko'radi; holat panelda yangilanadi
 
 Loglar: Event Viewer → Windows Logs → Application, manba `ClubPass`.
 

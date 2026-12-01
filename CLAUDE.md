@@ -28,6 +28,9 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Agent ro'yxatdan o'tishi: `POST clubs/:clubId/pcs/:pcId/pairing-code` (Redis, `AGENT_PAIRING_TTL_SEC`, bir martalik) → `POST agent/pair` yangi kalit beradi.
 - PC buyruqlari `POST clubs/:clubId/pcs/:pcId/command`: `lock` (faol sessiyani ADMIN bilan yopadi), `unlock` (sessiyasiz ochish → MAINTENANCE), `reboot`. `PATCH ... {maintenance}` agentga `pc.lock {maintenance}` yuboradi.
 - Texnik rejim PIN'i: `Club.agentPinHash` (PBKDF2, `clubs/agent-pin.ts`), agentga `agent.ready.config` va `agent.config` bilan boradi (offline tekshirish uchun). Javobda faqat `hasAgentPin`.
+- Naqd sessiya: `POST clubs/:clubId/pcs/:pcId/cash-session {prepaidMinutes?}` — ochiq kassa smenasi shart; `Session.payMode=CASH`, `userId=null`, daqiqalar hamyonsiz hisoblanadi (billing o'sha `chargeNextMinute`), `prepaidMinutes` tugasa `PREPAID_OVER`. Yopish: `POST .../pcs/:pcId/session/end` yoki agentdagi "Chiqish".
+- Kassa smenasi (`cash/shifts.service.ts`): klubda bitta ochiq smena (qisman unique indeks). Yopilganda kutilgan naqd = boshlang'ich + naqd sessiyalar + to'langan naqd buyurtmalar + naqd to'ldirishlar; ochiq naqd sessiya yoki to'lanmagan naqd buyurtma bo'lsa yopilmaydi.
+- Bar: `catalog/` (o'yinlar `games`, menyu `menu`; o'zgarsa agentlarga `catalog.updated`), `orders/` (agent `order.create` → WALLET darhol `ORDER_CHARGE`, bekorda `REFUND`; CASH — admin `pay` qiladi, smenaga). Narx/nom `OrderItem`ga nusxalanadi.
 - .NET agent WS nomlari `ClubPass.Core/Protocol/AgentEvents.cs`da `ws-events.ts` nusxasi — `ProtocolParityTests` mosligini tekshiradi; hodisa qo'shsangiz ikkalasini ham yangilang.
 
 ## Qoidalar

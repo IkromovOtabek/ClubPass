@@ -49,6 +49,12 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
         }
     }
 
+    private void ApplyPolicy(IntPtr userToken)
+    {
+        using var identity = new WindowsIdentity(userToken);
+        policy.ApplyForUser(identity.User?.Value, Native.IsAdministrator(userToken, identity), ShellPath);
+    }
+
     private void EnsureRunning()
     {
         var token = Native.ActiveUserToken(out var session);
@@ -60,6 +66,17 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
         try
         {
             if (_shell is { HasExited: false } && _shellSession == session) return;
+
+            // Mijoz akkauntida Shell Windows qobig'i sifatida (Winlogon) o'zi ochilgan bo'lishi mumkin — o'shani kuzatamiz
+            var existing = Process.GetProcessesByName("ClubPass.Shell").FirstOrDefault(p => p.SessionId == (int)session);
+            if (existing is not null)
+            {
+                _shell = existing;
+                _shellSession = session;
+                ApplyPolicy(userToken);
+                log.LogInformation("Ishlab turgan Shell kuzatuvga olindi: PID {Pid}", existing.Id);
+                return;
+            }
             if (_shell is { HasExited: false })
             {
                 // Foydalanuvchi almashdi: eski sessiyadagi Shell yopiladi
@@ -70,10 +87,7 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
                 log.LogWarning("Shell yopildi (kod {Code}) — qayta ochilmoqda", _shell.ExitCode);
             }
 
-            using (var identity = new WindowsIdentity(userToken))
-            {
-                policy.ApplyForUser(identity.User?.Value);
-            }
+            ApplyPolicy(userToken);
 
             var pid = Native.StartAsUser(userToken, ShellPath, null);
             _shell = Process.GetProcessById(pid);

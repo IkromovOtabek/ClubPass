@@ -62,6 +62,29 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returnLength);
+
+    private const int TokenElevationType = 18;
+    private const int TokenElevationTypeLimited = 3;
+    private const int TokenElevationTypeFull = 2;
+
+    /// <summary>
+    /// Foydalanuvchi administratormi (UAC bilan cheklangan token ham hisobga olinadi). Admin akkauntida
+    /// ish stoli almashtirilmaydi va siyosatlar qo'llanmaydi — klub xodimi kompyuterni boshqara olishi uchun.
+    /// </summary>
+    public static bool IsAdministrator(IntPtr token, System.Security.Principal.WindowsIdentity identity)
+    {
+        if (GetTokenInformation(token, TokenElevationType, out var type, sizeof(int), out _)
+            && type is TokenElevationTypeLimited or TokenElevationTypeFull)
+        {
+            return true;
+        }
+        return new System.Security.Principal.WindowsPrincipal(identity)
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
 #pragma warning restore SYSLIB1054
 
     /// <summary>Faol konsol sessiyasidagi foydalanuvchi tokeni (hech kim kirmagan bo'lsa null).</summary>

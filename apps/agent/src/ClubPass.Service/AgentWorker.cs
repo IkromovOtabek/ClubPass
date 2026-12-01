@@ -1,6 +1,7 @@
 using ClubPass.Core.Config;
 using ClubPass.Core.Ipc;
 using ClubPass.Core.Net;
+using ClubPass.Core.Protocol;
 using ClubPass.Core.Security;
 using ClubPass.Core.State;
 using ClubPass.Core.Time;
@@ -56,6 +57,7 @@ internal sealed class AgentWorker(
                     break;
             }
         };
+        connection.CatalogReceived += pipe.PublishCatalog;
         pipe.CommandReceived += (channel, msg) => HandleShellCommandAsync(core, connection, channel, msg, ct);
         pipe.Publish(core.View);
 
@@ -118,6 +120,30 @@ internal sealed class AgentWorker(
                 break;
             case ShellMessage.TechModeExit:
                 core.ExitTechMode();
+                break;
+            case ShellMessage.OrderCreate:
+                var request = IpcChannel.Read<OrderRequestData>(msg);
+                var orderSessionId = core.View.SessionId;
+                OrderResultData orderResult;
+                if (request is null || orderSessionId is null)
+                {
+                    orderResult = new OrderResultData(false, "Faol sessiya yo'q");
+                }
+                else
+                {
+                    try
+                    {
+                        var ack = await connection.CreateOrderAsync(
+                            new OrderCreatePayload(orderSessionId, request.PayMethod, request.Items, request.Note), ct);
+                        orderResult = new OrderResultData(ack.Ok, ack.Error);
+                    }
+                    catch (Exception e)
+                    {
+                        log.LogWarning("Buyurtma yuborilmadi: {Message}", e.Message);
+                        orderResult = new OrderResultData(false, "Server javob bermadi");
+                    }
+                }
+                await channel.SendAsync(ServiceMessage.OrderResult, orderResult, ct);
                 break;
         }
     }

@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using ClubPass.Core.Ipc;
+using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
 
 namespace ClubPass.Service;
@@ -15,6 +16,7 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
 {
     private readonly ConcurrentDictionary<IpcChannel, byte> _clients = new();
     private ShellView _current = new();
+    private CatalogPayload _catalog = CatalogPayload.Empty;
 
     /// <summary>(kanal, xabar) — javob kerak bo'lsa shu kanalga yuboriladi</summary>
     public event Func<IpcChannel, IpcEnvelope, Task>? CommandReceived;
@@ -65,12 +67,19 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
         foreach (var client in _clients.Keys) _ = SafeSend(client, ServiceMessage.View, view);
     }
 
+    public void PublishCatalog(CatalogPayload catalog)
+    {
+        _catalog = catalog;
+        foreach (var client in _clients.Keys) _ = SafeSend(client, ServiceMessage.Catalog, catalog);
+    }
+
     private async Task ServeAsync(IpcChannel channel, CancellationToken ct)
     {
         _clients[channel] = 0;
         try
         {
             await channel.SendAsync(ServiceMessage.View, _current, ct);
+            await channel.SendAsync(ServiceMessage.Catalog, _catalog, ct);
             while (await channel.ReceiveAsync(ct) is { } msg)
             {
                 if (CommandReceived is { } handler) await handler(channel, msg);

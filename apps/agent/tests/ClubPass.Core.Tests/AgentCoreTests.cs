@@ -183,4 +183,53 @@ public class AgentCoreTests
         Assert.Single(views);
         Assert.Equal([AgentEffect.Reboot], _effects);
     }
+
+    [Fact]
+    public void naqd_sessiya_hamyonsiz_foydalanilgan_vaqt_va_summa_korinadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.StartCash(perMinute: 100));
+        var v = _core.View;
+        Assert.Equal(ShellMode.InSession, v.Mode);
+        Assert.Equal(PayMode.Cash, v.PayMode);
+        Assert.Null(v.BalanceTiyin);
+        Assert.Null(v.MinutesLeft); // "Chiqish"gacha
+        Assert.Equal(100, v.TotalChargedTiyin);
+
+        Wait(TimeSpan.FromSeconds(55));
+        _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromSeconds(65), 0, totalCharged: 200));
+        Wait(TimeSpan.FromSeconds(10));
+        Assert.Equal(65, _core.View.UsedSeconds);
+        Assert.Equal(200, _core.View.TotalChargedTiyin);
+        Assert.Null(_core.View.BalanceTiyin);
+    }
+
+    [Fact]
+    public void naqd_oldindan_tolangan_vaqtdan_qolgani_hisoblanadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.StartCash(prepaidMinutes: 30));
+        Wait(TimeSpan.FromSeconds(30));
+        Assert.Equal(29, _core.View.MinutesLeft);
+    }
+
+    [Fact]
+    public void buyurtmalar_faqat_joriy_sessiyaniki_va_sessiya_tugasa_tozalanadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(5)));
+        _core.OnOrderUpdated(FakeServer.Order("o1", "NEW", minute: 1));
+        _core.OnOrderUpdated(FakeServer.Order("o2", "NEW", minute: 2));
+        _core.OnOrderUpdated(FakeServer.Order("o1", "DELIVERED", minute: 1));
+        _core.OnOrderUpdated(FakeServer.Order("x", "NEW", sessionId: "boshqa"));
+        Assert.Equal(["o2", "o1"], _core.View.Orders.Select(o => o.Id));
+        Assert.Equal("DELIVERED", _core.View.Orders[1].Status);
+
+        // Qayta ulanish (resync) buyurtmalarni o'chirmaydi
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(5)));
+        Assert.Equal(2, _core.View.Orders.Count);
+
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.UserRequest));
+        Assert.Empty(_core.View.Orders);
+    }
 }

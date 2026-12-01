@@ -18,6 +18,9 @@ import {
   sessionTickSchema,
   sessionWarningSchema,
   type AgentConfigPayload,
+  type CatalogPayload,
+  type OrderCreatePayload,
+  type OrderView,
   type AgentReadyPayload,
   type QrTokenPayload,
 } from '@clubpass/shared';
@@ -111,6 +114,16 @@ export class FakeAgent extends EventEmitter {
         this.emit('pc.reboot');
       });
 
+      socket.on(ServerToAgentEvent.CatalogUpdated, () => {
+        this.record('catalog.updated', "katalog o'zgardi");
+        this.emit('catalog.updated');
+      });
+      socket.on(ServerToAgentEvent.OrderUpdated, (raw: unknown) => {
+        const o = raw as OrderView;
+        this.record('order.updated', o.id + ' ' + o.status + (o.paid ? " (to'langan)" : ''));
+        this.emit('order.updated', o);
+      });
+
       socket.on(ServerToAgentEvent.QrToken, (raw: unknown) => {
         this.qr = qrTokenSchema.parse(raw);
         this.record('qr', this.qr.url);
@@ -164,6 +177,23 @@ export class FakeAgent extends EventEmitter {
       sessionId: this.sessionId,
     })) as { ok: boolean };
     return res.ok;
+  }
+
+  async catalog(): Promise<CatalogPayload | undefined> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.CatalogGet, {})) as
+      { ok: boolean; catalog?: CatalogPayload } | undefined;
+    return res?.catalog;
+  }
+
+  /** Mijoz kompyuterdan buyurtma beradi (sessionId — joriy sessiya). */
+  async order(
+    input: Omit<OrderCreatePayload, 'sessionId'> & { sessionId?: string },
+  ): Promise<{ ok: boolean; order?: OrderView; error?: string; status?: number }> {
+    if (!this.socket) return { ok: false, error: 'ulanmagan' };
+    return (await this.socket.emitWithAck(AgentToServerEvent.OrderCreate, {
+      sessionId: this.sessionId,
+      ...input,
+    })) as { ok: boolean; order?: OrderView; error?: string; status?: number };
   }
 
   async heartbeat(): Promise<void> {
