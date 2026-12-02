@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  CalendarClock,
   Gamepad2,
   Monitor,
   MoreVertical,
@@ -16,6 +17,7 @@ import { useClub } from '@/lib/club';
 import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/money';
 import {
   useActiveSessions,
+  useBookings,
   useClubMutation,
   usePackages,
   usePcs,
@@ -23,7 +25,8 @@ import {
   useZones,
 } from '@/lib/queries';
 import { packageLength } from '@/lib/packages';
-import type { AdminSession, Pc } from '@/lib/types';
+import type { AdminSession, Booking, Pc } from '@/lib/types';
+import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { pcIssues } from '@clubpass/shared';
@@ -112,6 +115,13 @@ export default function HallPage() {
     () => new Map((sessions.data ?? []).map((s) => [s.pc.id, s])),
     [sessions.data],
   );
+  // Har PC uchun eng yaqin kutilayotgan bron (yaqin 24 soat, ro'yxat vaqt bo'yicha saralangan)
+  const bookings = useBookings();
+  const bookingByPc = useMemo(() => {
+    const m = new Map<string, Booking>();
+    for (const b of bookings.data ?? []) if (!m.has(b.pcId)) m.set(b.pcId, b);
+    return m;
+  }, [bookings.data]);
 
   if (pcs.isPending || zones.isPending) return <Spinner />;
   if (pcs.isError) return <ErrorBox error={pcs.error} onRetry={() => void pcs.refetch()} />;
@@ -169,6 +179,7 @@ export default function HallPage() {
                       key={pc.id}
                       pc={pc}
                       session={byPc.get(pc.id)}
+                      booking={bookingByPc.get(pc.id)}
                       now={now}
                       hasShift={!!shift.data}
                       onOpenCash={() => setCashFor(pc)}
@@ -183,7 +194,13 @@ export default function HallPage() {
         ]}
       />
 
-      {cashFor && <OpenCashDialog pc={cashFor} onClose={() => setCashFor(null)} />}
+      {cashFor && (
+        <OpenCashDialog
+          pc={cashFor}
+          booking={reservedNow(bookingByPc.get(cashFor.id), now)}
+          onClose={() => setCashFor(null)}
+        />
+      )}
 
       <Dialog
         open={!!ended}
@@ -232,9 +249,17 @@ export default function HallPage() {
   );
 }
 
+/** Bron ushlab turish oynasida (boshlanishiga ±15 daqiqa) bo'lsa — o'sha bron */
+const HOLD_MS = 15 * 60_000;
+function reservedNow(b: Booking | undefined, now: number): Booking | undefined {
+  if (!b) return undefined;
+  return Math.abs(Date.parse(b.startsAt) - now) <= HOLD_MS ? b : undefined;
+}
+
 function PcCard({
   pc,
   session,
+  booking,
   now,
   hasShift,
   onOpenCash,
@@ -243,15 +268,17 @@ function PcCard({
 }: {
   pc: Pc;
   session?: AdminSession;
+  booking?: Booking;
   now: number;
   hasShift: boolean;
   onOpenCash: () => void;
   onEnded: (s: AdminSession) => void;
   onConfirm: (c: Confirm) => void;
 }) {
-  const { isManager } = useClub();
+  const { isManager, club } = useClub();
   const [menu, setMenu] = useState(false);
   const n = pc.number;
+  const reserved = reservedNow(booking, now);
 
   const command = useClubMutation<'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake'>(
     (action) => ({ path: `/pcs/${pc.id}/command`, body: { action } }),
@@ -388,6 +415,24 @@ function PcCard({
         </div>
       )}
 
+      {booking && (
+        <div
+          className={cn(
+            'flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium',
+            reserved
+              ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+              : 'bg-muted text-muted-foreground',
+          )}
+        >
+          <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {t(reserved ? 'hall.reserved' : 'hall.bookedAt', {
+              time: clubHm(booking.startsAt, club.timezone),
+              name: booking.user?.firstName ?? booking.customerName ?? '',
+            })}
+          </span>
+        </div>
+      )}
       {session ? (
         <div className="flex flex-col gap-1 text-sm">
           <div className="flex items-center justify-between">
@@ -494,7 +539,15 @@ function PcCard({
 
 type CashMode = 'amount' | 'minutes' | 'package' | 'open';
 
-function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
+function OpenCashDialog({
+  pc,
+  booking,
+  onClose,
+}: {
+  pc: Pc;
+  booking?: Booking;
+  onClose: () => void;
+}) {
   const [mode, setMode] = useState<CashMode>('amount');
   const [minutes, setMinutes] = useState('');
   const [amount, setAmount] = useState('');
@@ -517,17 +570,20 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
   const open = useClubMutation<void, { pending?: boolean }>(
     () => ({
       path: `/pcs/${pc.id}/cash-session`,
-      body:
-        mode === 'minutes'
+      body: {
+        ...(mode === 'minutes'
           ? { prepaidMinutes: minuteValue }
           : mode === 'amount'
             ? { prepaidAmount: amountTiyin }
             : mode === 'package'
               ? { packageId }
-              : {},
+              : {}),
+        // Band qilingan PC faqat shu bron bo'yicha ochiladi
+        ...(booking && { bookingId: booking.id }),
+      },
     }),
     {
-      invalidate: ['pcs', 'activeSessions', 'sessions'],
+      invalidate: ['pcs', 'activeSessions', 'sessions', 'bookings'],
       success: (r) => (r.pending ? t('hall.wakingOpen', { n: pc.number }) : t('hall.done')),
       onSuccess: onClose,
     },
@@ -549,6 +605,13 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4">
+        {booking && (
+          <div className="rounded-lg bg-violet-500/12 px-3 py-2 text-sm text-violet-700 dark:text-violet-300">
+            {t('hall.openForBooking', {
+              name: booking.user?.firstName ?? booking.customerName ?? '',
+            })}
+          </div>
+        )}
         <div className="border-border grid grid-cols-4 gap-1 rounded-xl border p-1">
           {(['amount', 'minutes', 'package', 'open'] as const).map((m) => (
             <button

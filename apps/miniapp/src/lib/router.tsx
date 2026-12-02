@@ -10,7 +10,12 @@ import {
 import { getWebApp } from './telegram';
 
 export type Route =
-  { name: 'home' } | { name: 'start'; token: string } | { name: 'wallet' } | { name: 'history' };
+  | { name: 'home' }
+  | { name: 'start'; token: string }
+  | { name: 'wallet' }
+  | { name: 'history' }
+  | { name: 'bookings' }
+  | { name: 'book' };
 
 interface RouterValue {
   route: Route;

@@ -6,7 +6,8 @@ import { QrIcon } from '../components/QrIcon';
 import { t } from '../i18n';
 import { endpoints, type SessionDto } from '../lib/api';
 import { formatDuration, formatSum, minutesLeft } from '../lib/format';
-import { qk, useActiveSession, useMe, useNow } from '../lib/queries';
+import { qk, useActiveSession, useMe, useMyBookings, useNow } from '../lib/queries';
+import { BookingCard } from './BookingsPage';
 import { useRouter } from '../lib/router';
 import { tokenFromQrText } from '../lib/start-param';
 import { tg } from '../lib/telegram';
@@ -14,7 +15,12 @@ import { tg } from '../lib/telegram';
 export function HomePage() {
   const me = useMe();
   const active = useActiveSession();
+  const bookings = useMyBookings();
   const { navigate } = useRouter();
+  // Eng yaqin kutilayotgan bron bosh sahifada ko'rinadi
+  const upcoming = (bookings.data ?? [])
+    .filter((b) => b.status === 'BOOKED')
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
 
   if (me.isPending || active.isPending) return <Loading />;
   if (me.isError) return <ErrorBox error={me.error} onRetry={() => void me.refetch()} />;
@@ -55,7 +61,12 @@ export function HomePage() {
         </>
       )}
 
+      {upcoming && <BookingCard booking={upcoming} />}
+
       <nav className="menu">
+        <button className="menu-item" onClick={() => navigate({ name: 'bookings' })}>
+          {t('nav.bookings')} <span>›</span>
+        </button>
         <button className="menu-item" onClick={() => navigate({ name: 'wallet' })}>
           {t('nav.wallet')} <span>›</span>
         </button>

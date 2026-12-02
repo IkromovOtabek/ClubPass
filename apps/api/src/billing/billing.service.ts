@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SessionStatus } from '@prisma/client';
+import { BookingsService } from '../bookings/bookings.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { CHARGE_LEAD_MS, SessionsService, type ChargeResult } from '../sessions/sessions.service';
@@ -15,6 +16,7 @@ export class BillingService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionsService,
     private readonly clock: ClockService,
+    private readonly bookings: BookingsService,
   ) {}
 
   /** Vaqti kelgan barcha sessiyalarni qayta ishlaydi. Har bir sessiya alohida tranzaksiyada. */
@@ -33,6 +35,12 @@ export class BillingService {
       } catch (err) {
         this.logger.error('Sessiya ' + id + ' billing xatosi: ' + String(err));
       }
+    }
+    // Ushlab turish oynasi o'tgan bronlar — "kelmadi"
+    try {
+      await this.bookings.expireDue();
+    } catch (err) {
+      this.logger.error('Bronlar muddati tekshirilmadi: ' + String(err));
     }
     return stats;
   }

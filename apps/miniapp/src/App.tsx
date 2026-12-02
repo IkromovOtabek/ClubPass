@@ -3,6 +3,7 @@ import { t, useLocale } from './i18n';
 import { isDevBrowser } from './lib/api';
 import { RouterProvider, useRouter, type Route } from './lib/router';
 import { getWebApp } from './lib/telegram';
+import { BookPage, BookingsPage } from './pages/BookingsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
 import { StartPage } from './pages/StartPage';
@@ -41,5 +42,9 @@ function ScreenRoute() {
       return <WalletPage />;
     case 'history':
       return <HistoryPage />;
+    case 'bookings':
+      return <BookingsPage />;
+    case 'book':
+      return <BookPage />;
   }
 }

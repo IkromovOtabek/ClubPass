@@ -25,7 +25,8 @@ import {
   type SessionTickPayload,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
-import type { Package } from '@prisma/client';
+import type { Booking, Package } from '@prisma/client';
+import { BookingsService } from '../bookings/bookings.service';
 import { isPackageAvailable, packageMinutes } from './package-timing';
 import { ClockService } from '../infra/infra.module';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -60,7 +61,41 @@ export class SessionsService {
     private readonly realtime: RealtimeService,
     private readonly clock: ClockService,
     private readonly notifications: NotificationsService,
+    private readonly bookings: BookingsService,
   ) {}
+
+  /**
+   * Bron tekshiruvi: PC ushlab turish oynasida bo'lsa — faqat bron egasi (Mini App bronida
+   * `userId`, admin bronida `bookingId` bilan xodim) ochadi. Mos bron qaytariladi yoki null.
+   */
+  private async checkReservation(
+    pcId: string,
+    who: { userId?: string; bookingId?: string },
+    timeZone: string,
+  ): Promise<Booking | null> {
+    const reservation = await this.bookings.reservationFor(pcId, this.clock.now());
+    if (!reservation) {
+      if (who.bookingId) throw new ConflictException('Bron topilmadi yoki vaqti emas');
+      return null;
+    }
+    const mine =
+      (who.userId !== undefined && reservation.userId === who.userId) ||
+      (who.bookingId !== undefined && reservation.id === who.bookingId);
+    if (!mine) {
+      throw new ConflictException(
+        'Kompyuter ' + this.clubTime(reservation.startsAt, timeZone) + ' ga band qilingan',
+      );
+    }
+    return reservation;
+  }
+
+  private clubTime(d: Date, timeZone: string): string {
+    return new Intl.DateTimeFormat('ru-RU', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d);
+  }
 
   // ---------------------------------------------------------------- Mini App
 
@@ -77,9 +112,19 @@ export class SessionsService {
       where: { userId, status: SessionStatus.ACTIVE },
       select: { id: true },
     });
+    const reservation = await this.bookings.reservationFor(pcId, this.clock.now());
+    const reservedForOther = reservation !== null && reservation.userId !== userId;
+    // O'z broni bo'lsa depozit sessiya boshlanganda qaytadi — balansga qo'shib hisoblanadi
+    const balance = wallet.balance + (reservation && !reservedForOther ? reservation.deposit : 0n);
+    const next = reservation ? null : await this.bookings.nextBooking(pcId, 180);
     return {
       pc: { id: ctx.pc.id, number: ctx.pc.number, status: ctx.pc.status, online: ctx.online },
-      club: { id: ctx.pc.club.id, name: ctx.pc.club.name, address: ctx.pc.club.address },
+      club: {
+        id: ctx.pc.club.id,
+        name: ctx.pc.club.name,
+        address: ctx.pc.club.address,
+        timezone: ctx.pc.club.timezone,
+      },
       zone: { id: ctx.pc.zone.id, name: ctx.pc.zone.name },
       tariff: ctx.tariff && {
         id: ctx.tariff.id,
@@ -87,22 +132,32 @@ export class SessionsService {
         pricePerHour: ctx.tariff.pricePerHour,
         pricePerMinute: ctx.perMinute,
       },
-      balance: wallet.balance,
+      balance,
       minRequired,
       packages: ctx.packages.map((p) => ({
         id: p.id,
         name: p.name,
         price: p.price,
         minutes: p.minutes,
-        affordable: wallet.balance >= p.price,
+        affordable: balance >= p.price,
       })),
       hasActiveSession: Boolean(active),
+      /** PC boshqa mijozga band qilingan (ushlab turish oynasi) */
+      reservedUntil: reservedForOther ? reservation.startsAt : null,
+      /** O'z broni: depozit qaytariladi */
+      myBooking:
+        reservation && !reservedForOther
+          ? { id: reservation.id, deposit: reservation.deposit }
+          : null,
+      /** Yaqin 3 soatda shu PC'ga bron bor — sessiya o'sha vaqtgacha bo'lishi kerak */
+      nextBookingAt: next?.startsAt ?? null,
       canStart:
         ctx.online &&
         ctx.pc.status === PcStatus.IDLE &&
         ctx.tariff !== null &&
         !active &&
-        wallet.balance >= minRequired,
+        !reservedForOther &&
+        balance >= minRequired,
     };
   }
 
@@ -127,9 +182,11 @@ export class SessionsService {
     });
     if (active) throw new ConflictException('Sizda allaqachon faol sessiya bor');
 
+    const reservation = await this.checkReservation(pcId, { userId }, ctx.pc.club.timezone);
     const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
-    if (wallet.balance < (pkg ? pkg.price : ctx.perMinute * MIN_START_MINUTES)) {
+    const available = wallet.balance + (reservation?.deposit ?? 0n);
+    if (available < (pkg ? pkg.price : ctx.perMinute * MIN_START_MINUTES)) {
       throw new InsufficientFundsException();
     }
     // Birinchi yechim: paket narxi yoki birinchi daqiqa
@@ -168,6 +225,8 @@ export class SessionsService {
             ...(pkg && { packageId: pkg.id, packageName: pkg.name, packagePrice: pkg.price }),
           },
         });
+        // Bron egasi keldi: bron yopiladi, depozit hamyonga qaytadi (keyin odatdagi yechim)
+        if (reservation) await this.bookings.consumeForSession(tx, reservation, sessionId);
         const entry = await this.wallets.debit(
           {
             walletId: wallet.id,
@@ -209,9 +268,19 @@ export class SessionsService {
     pcId: string,
     staffUserId: string,
     shiftId: string,
-    prepaid: { prepaidMinutes?: number; prepaidAmount?: bigint; packageId?: string } = {},
+    prepaid: {
+      prepaidMinutes?: number;
+      prepaidAmount?: bigint;
+      packageId?: string;
+      bookingId?: string;
+    } = {},
   ) {
     const ctx = await this.loadStartContext(pcId);
+    const reservation = await this.checkReservation(
+      pcId,
+      { bookingId: prepaid.bookingId },
+      ctx.pc.club.timezone,
+    );
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
       throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
     }
@@ -237,7 +306,7 @@ export class SessionsService {
         data: { status: PcStatus.IN_USE },
       });
       if (locked.count !== 1) throw new ConflictException('Kompyuter hozir band');
-      return tx.session.create({
+      const created = await tx.session.create({
         data: {
           pcId,
           payMode: SessionPayMode.CASH,
@@ -255,6 +324,9 @@ export class SessionsService {
           ...(pkg && { packageId: pkg.id, packageName: pkg.name, packagePrice: pkg.price }),
         },
       });
+      // Admin bron bo'yicha ochdi (Mini App bronining depoziti mijoz hamyoniga qaytadi)
+      if (reservation) await this.bookings.consumeForSession(tx, reservation, created.id);
+      return created;
     });
     // Ekrandagi QR endi kerak emas
     await this.qr.revokeForPc(pcId);

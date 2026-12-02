@@ -58,3 +58,43 @@ export function sumInputToTiyin(input: string): string | null {
 export function formatSum(tiyin: bigint | string, unit?: string): string {
   return formatSumBase(tiyin, unit ?? t('common.currency'));
 }
+
+/** Vaqt mintaqasining berilgan UTC paytdagi farqi, ms */
+function tzOffsetMs(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+  return asUtc - Math.floor(utcMs / 60_000) * 60_000;
+}
+
+/** Klub vaqtidagi kun (YYYY-MM-DD) va sutka daqiqasi → ISO */
+export function zonedToIso(ymd: string, minuteOfDay: number, timeZone: string): string {
+  const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
+  const guess = Date.UTC(y, m - 1, d, Math.floor(minuteOfDay / 60), minuteOfDay % 60);
+  return new Date(guess - tzOffsetMs(guess, timeZone)).toISOString();
+}
+
+/** Klub vaqtida YYYY-MM-DD (bugundan `days` kun keyin) */
+export function zonedDay(timeZone: string, days = 0): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(
+    new Date(Date.now() + days * 86_400_000),
+  );
+}
+
+/** Klub vaqtida "02.12 18:00" yoki faqat "18:00" */
+export function zonedTime(iso: string, timeZone: string, withDate = false): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone,
+    ...(withDate && { day: '2-digit', month: '2-digit' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}

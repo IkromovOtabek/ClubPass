@@ -10,6 +10,7 @@ import {
   Bell,
   BellOff,
   Building2,
+  CalendarClock,
   Clock,
   Gamepad2,
   Globe,
@@ -44,6 +45,7 @@ import { Logo } from '@/components/logo';
 const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: StaffRole[] }[] = [
   { href: '/hall', label: 'nav.hall', icon: LayoutGrid },
   { href: '/orders', label: 'nav.orders', icon: ShoppingBag },
+  { href: '/bookings', label: 'nav.bookings', icon: CalendarClock },
   { href: '/cash', label: 'nav.cash', icon: Wallet },
   { href: '/sessions', label: 'nav.sessions', icon: History },
   { href: '/reports', label: 'nav.reports', icon: BarChart3, roles: ['OWNER', 'ADMIN'] },

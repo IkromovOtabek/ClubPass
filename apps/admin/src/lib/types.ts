@@ -22,6 +22,8 @@ export interface Club {
   hasAgentPin: boolean;
   /** Kompyuter ekrani foni: tayyor fon kaliti yoki https havola; null — standart */
   pcBackground: string | null;
+  /** Mini App broni depoziti, daqiqa */
+  bookingDepositMinutes: number;
   role: StaffRole;
   status: ClubStatus;
   trialEndsAt: string | null;
@@ -242,4 +244,25 @@ export interface Report {
     minutes: number;
     total: string;
   }[];
+}
+
+export type BookingStatus = 'BOOKED' | 'STARTED' | 'CANCELLED' | 'NO_SHOW';
+
+export interface Booking {
+  id: string;
+  clubId: string;
+  pcId: string;
+  userId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: BookingStatus;
+  /** tiyin */
+  deposit: string;
+  sessionId: string | null;
+  cancelReason: string | null;
+  pc: { id: string; number: number; zone: { id: string; name: string } };
+  user?: { id: string; firstName: string | null; phone: string | null } | null;
+  createdBy?: { login: string | null } | null;
 }

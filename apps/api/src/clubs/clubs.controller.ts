@@ -38,6 +38,7 @@ const clubSelect = {
   commissionBps: true,
   agentPinHash: true,
   pcBackground: true,
+  bookingDepositMinutes: true,
   status: true,
   trialEndsAt: true,
   createdAt: true,

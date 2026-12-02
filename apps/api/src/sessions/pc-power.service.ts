@@ -19,6 +19,7 @@ interface PendingCashStart {
   /** tiyin, satr */
   prepaidAmount?: string;
   packageId?: string;
+  bookingId?: string;
 }
 
 const pendingKey = (pcId: string) => 'pc:pending-cash:' + pcId;
@@ -76,6 +77,7 @@ export class PcPowerService {
       prepaidMinutes?: number;
       prepaidAmount?: bigint;
       packageId?: string;
+      bookingId?: string;
     },
   ) {
     const res = await this.wake(pcId);
@@ -85,6 +87,7 @@ export class PcPowerService {
       prepaidMinutes: start.prepaidMinutes,
       prepaidAmount: start.prepaidAmount?.toString(),
       packageId: start.packageId,
+      bookingId: start.bookingId,
     };
     await this.redis.set(pendingKey(pcId), JSON.stringify(pending), 'EX', PENDING_START_TTL_SEC);
     return {
@@ -105,6 +108,7 @@ export class PcPowerService {
         prepaidMinutes: p.prepaidMinutes,
         prepaidAmount: p.prepaidAmount !== undefined ? BigInt(p.prepaidAmount) : undefined,
         packageId: p.packageId,
+        bookingId: p.bookingId,
       });
     } catch (err) {
       this.logger.warn('Yoqib ochish bajarilmadi: ' + (err as Error).message);

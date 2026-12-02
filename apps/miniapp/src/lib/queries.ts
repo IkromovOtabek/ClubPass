@@ -8,7 +8,16 @@ export const qk = {
   history: ['me', 'sessions'] as const,
   ledger: ['me', 'ledger'] as const,
   paymentOptions: ['me', 'payments', 'options'] as const,
+  bookings: ['me', 'bookings'] as const,
 };
+
+export function useMyBookings() {
+  return useQuery({
+    queryKey: qk.bookings,
+    queryFn: endpoints.myBookings,
+    refetchInterval: 30_000,
+  });
+}
 
 export function useMe() {
   return useQuery({ queryKey: qk.me, queryFn: endpoints.me, refetchInterval: 10_000 });

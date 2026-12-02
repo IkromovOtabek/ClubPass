@@ -22,6 +22,8 @@ export const updateClubSchema = z
       .nullable(),
     /** Kompyuter ekrani foni; null — standart */
     pcBackground: pcBackgroundSchema.nullable(),
+    /** Mini App broni depoziti: necha daqiqalik narx (0 — depozitsiz) */
+    bookingDepositMinutes: z.number().int().min(0).max(240),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
@@ -190,6 +192,8 @@ export const openCashSessionSchema = z
     prepaidAmount: positiveTiyinSchema.optional(),
     /** Paket: narxi naqd olinadi, paket tugagach qulf */
     packageId: z.uuid().optional(),
+    /** Band qilingan PC'ni shu bron egasi uchun ochish */
+    bookingId: z.uuid().optional(),
   })
   .refine(
     (v) =>

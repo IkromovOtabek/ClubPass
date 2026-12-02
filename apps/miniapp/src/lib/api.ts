@@ -76,7 +76,7 @@ export interface SessionDto {
 
 export interface QrPreview {
   pc: { id: string; number: number; status: string; online: boolean };
-  club: { id: string; name: string; address: string | null };
+  club: { id: string; name: string; address: string | null; timezone: string };
   zone: { id: string; name: string };
   tariff: { id: string; name: string; pricePerHour: string; pricePerMinute: string } | null;
   balance: string;
@@ -84,13 +84,19 @@ export interface QrPreview {
   /** Hozir boshlash mumkin bo'lgan paketlar */
   packages: { id: string; name: string; price: string; minutes: number; affordable: boolean }[];
   hasActiveSession: boolean;
+  /** PC boshqa mijozga band qilingan */
+  reservedUntil: string | null;
+  /** O'z broni — depozit sessiya boshlanganda qaytadi */
+  myBooking: { id: string; deposit: string } | null;
+  /** Yaqin 3 soatdagi bron (sessiya shu vaqtgacha) */
+  nextBookingAt: string | null;
   canStart: boolean;
 }
 
 export interface LedgerEntryDto {
   id: string;
   amount: string;
-  type: 'TOPUP' | 'SESSION_CHARGE' | 'REFUND' | 'MANUAL';
+  type: 'TOPUP' | 'SESSION_CHARGE' | 'REFUND' | 'MANUAL' | 'BOOKING_DEPOSIT' | 'BOOKING_REFUND';
   balanceAfter: string;
   createdAt: string;
 }
@@ -110,6 +116,32 @@ export interface PaymentOptions {
   providers: OnlineProvider[];
   min: string;
   max: string;
+}
+
+export interface BookingClub {
+  id: string;
+  name: string;
+  address: string | null;
+  timezone: string;
+  bookingDepositMinutes: number;
+  zones: { id: string; name: string; pcCount: number; pricePerHour: string | null }[];
+}
+
+export interface BookingDto {
+  id: string;
+  status: 'BOOKED' | 'STARTED' | 'CANCELLED' | 'NO_SHOW';
+  startsAt: string;
+  endsAt: string;
+  deposit: string;
+  pc: { number: number; zone: { name: string } };
+  club: { name: string; address: string | null; timezone: string };
+}
+
+export interface BookingSlot {
+  clubId: string;
+  zoneId: string;
+  startsAt: string;
+  durationMin: number;
 }
 
 export const endpoints = {
@@ -134,6 +166,16 @@ export const endpoints = {
       body: { provider, amount },
     }),
   payment: (id: string) => api<PaymentDto>('/me/payments/' + id),
+  bookingClubs: () => api<BookingClub[]>('/me/bookings/clubs'),
+  bookingAvailability: (q: BookingSlot) =>
+    api<{ available: boolean; freePcs: number; deposit: string }>(
+      '/me/bookings/availability?' +
+        new URLSearchParams({ ...q, durationMin: String(q.durationMin) }).toString(),
+    ),
+  createBooking: (q: BookingSlot) => api<BookingDto>('/me/bookings', { method: 'POST', body: q }),
+  myBookings: () => api<BookingDto[]>('/me/bookings'),
+  cancelBooking: (id: string) =>
+    api<BookingDto>('/me/bookings/' + id + '/cancel', { method: 'POST' }),
   submitPhone: (response: string) =>
     api<{ phone: string }>('/me/phone', { method: 'POST', body: { response } }),
 };

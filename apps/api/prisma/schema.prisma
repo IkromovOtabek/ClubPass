@@ -19,6 +19,18 @@ enum LedgerType {
   MANUAL
   /// Onlayn to'ldirish provayder tomonidan bekor qilindi (Payme CancelTransaction bajarilgandan keyin)
   TOPUP_REVERSAL
+  /// Bron depoziti hamyondan ushlandi (kelmasa yoki kech bekor qilsa — klubda qoladi)
+  BOOKING_DEPOSIT
+  /// Bron depoziti qaytarildi (kelib sessiya boshlaganda yoki o'z vaqtida bekor qilganda)
+  BOOKING_REFUND
+}
+
+/// Bron holati: BOOKED — kutilmoqda; STARTED — mijoz kelib sessiya ochildi; NO_SHOW — kelmadi
+enum BookingStatus {
+  BOOKED
+  STARTED
+  CANCELLED
+  NO_SHOW
 }
 
 /// Sessiya to'lovi: QR orqali — hamyondan daqiqalik; admin ochgan — naqd (kassa smenasiga)
@@ -95,15 +107,17 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  wallet         Wallet?
-  staff          Staff[]
-  sessions       Session[]
-  payments       Payment[]
-  ownedClubs     Club[]
-  openedSessions Session[]   @relation("SessionOpenedBy")
-  orders         Order[]
-  openedShifts   CashShift[] @relation("ShiftOpenedBy")
-  closedShifts   CashShift[] @relation("ShiftClosedBy")
+  wallet          Wallet?
+  staff           Staff[]
+  sessions        Session[]
+  payments        Payment[]
+  ownedClubs      Club[]
+  openedSessions  Session[]   @relation("SessionOpenedBy")
+  orders          Order[]
+  openedShifts    CashShift[] @relation("ShiftOpenedBy")
+  closedShifts    CashShift[] @relation("ShiftClosedBy")
+  bookings        Booking[]
+  createdBookings Booking[]   @relation("BookingCreatedBy")
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
@@ -179,27 +193,29 @@ model Payment {
 }
 
 model Club {
-  id            String     @id @default(uuid()) @db.Uuid
-  name          String
-  address       String?
-  ownerId       String     @db.Uuid
-  timezone      String     @default("Asia/Tashkent")
+  id                    String     @id @default(uuid()) @db.Uuid
+  name                  String
+  address               String?
+  ownerId               String     @db.Uuid
+  timezone              String     @default("Asia/Tashkent")
   /// ClubPass komissiyasi, bazis punktda (100 = 1%)
-  commissionBps Int        @default(0)
+  commissionBps         Int        @default(0)
   /// Agent texnik rejimi PIN'i: "pbkdf2-sha256$<iter>$<salt hex>$<hash hex>" (agentga yuboriladi)
-  agentPinHash  String?
+  agentPinHash          String?
   /// Kompyuter ekrani foni: tayyor fon kaliti (neon, aurora, ...) yoki https rasm havolasi; null — standart (neon)
-  pcBackground  String?
+  pcBackground          String?
   /// Platforma holati; mavjud klublar ACTIVE, o'zi ro'yxatdan o'tgani TRIAL
-  status        ClubStatus @default(ACTIVE)
+  status                ClubStatus @default(ACTIVE)
   /// Sinov muddati tugashi (TRIAL'da); o'tgach klub bloklanadi
-  trialEndsAt   DateTime?
+  trialEndsAt           DateTime?
   /// Klub bilan bog'lanish telefoni (egasi ro'yxatdan o'tganda)
-  contactPhone  String?
+  contactPhone          String?
   /// Super admin izohi (to'xtatish sababi va h.k.)
-  platformNote  String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  platformNote          String?
+  /// Mini App broni depoziti: shuncha daqiqalik tarif narxi (0 — depozitsiz)
+  bookingDepositMinutes Int        @default(60)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
   owner          User           @relation(fields: [ownerId], references: [id])
   zones          Zone[]
@@ -214,6 +230,7 @@ model Club {
   assets         ClubAsset[]
   orders         Order[]
   shifts         CashShift[]
+  bookings       Booking[]
 }
 
 model Zone {
@@ -291,6 +308,7 @@ model Pc {
   zone     Zone      @relation(fields: [zoneId], references: [id])
   sessions Session[]
   orders   Order[]
+  bookings Booking[]
 
   @@unique([clubId, number])
 }
@@ -338,6 +356,7 @@ model Session {
   package  Package?   @relation(fields: [packageId], references: [id])
   club     Club       @relation(fields: [clubId], references: [id])
   orders   Order[]
+  booking  Booking?
 
   @@index([clubId, startedAt])
   @@index([userId, startedAt])
@@ -496,4 +515,39 @@ model ClubAsset {
   club Club @relation(fields: [clubId], references: [id])
 
   @@index([clubId])
+}
+
+/// Kompyuterni oldindan band qilish. Mini App'dan — depozit bilan (hamyondan), admin'dan — depozitsiz.
+/// `startsAt` atrofida ushlab turish oynasida PC faqat bron egasi uchun ochiladi.
+model Booking {
+  id            String        @id @default(uuid()) @db.Uuid
+  clubId        String        @db.Uuid
+  pcId          String        @db.Uuid
+  /// Mini App foydalanuvchisi; admin kiritgan bronda null
+  userId        String?       @db.Uuid
+  /// Admin kiritgan bron: mijoz ismi va telefoni
+  customerName  String?
+  customerPhone String?
+  createdById   String?       @db.Uuid
+  startsAt      DateTime
+  endsAt        DateTime
+  status        BookingStatus @default(BOOKED)
+  /// Ushlangan depozit, tiyin (0 — depozitsiz)
+  deposit       BigInt        @default(0)
+  /// Kelganda ochilgan sessiya
+  sessionId     String?       @unique @db.Uuid
+  cancelReason  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  club      Club     @relation(fields: [clubId], references: [id])
+  pc        Pc       @relation(fields: [pcId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+  createdBy User?    @relation("BookingCreatedBy", fields: [createdById], references: [id])
+  session   Session? @relation(fields: [sessionId], references: [id])
+
+  @@index([pcId, startsAt])
+  @@index([clubId, startsAt])
+  @@index([userId, status])
+  @@index([status, startsAt])
 }

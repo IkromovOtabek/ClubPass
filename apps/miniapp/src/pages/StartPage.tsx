@@ -4,7 +4,7 @@ import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
 import { t } from '../i18n';
 import { ApiError, endpoints, type QrPreview } from '../lib/api';
-import { formatMinutes, formatSum } from '../lib/format';
+import { formatMinutes, formatSum, zonedTime } from '../lib/format';
 import { qk } from '../lib/queries';
 import { useRouter } from '../lib/router';
 import { tokenFromQrText } from '../lib/start-param';
@@ -62,7 +62,12 @@ export function StartPage({ token }: { token: string }) {
   const p = preview.data;
   const pkg = p.packages.find((x) => x.id === packageId) ?? null;
   // Paket tanlansa — daqiqalik minimal balans emas, paket narxi tekshiriladi
-  const baseOk = p.pc.online && p.pc.status === 'IDLE' && p.tariff !== null && !p.hasActiveSession;
+  const baseOk =
+    p.pc.online &&
+    p.pc.status === 'IDLE' &&
+    p.tariff !== null &&
+    !p.hasActiveSession &&
+    !p.reservedUntil;
   const canStart = pkg ? baseOk && pkg.affordable : p.canStart;
   const blocker = pkg
     ? baseOk
@@ -90,6 +95,21 @@ export function StartPage({ token }: { token: string }) {
         <Row label={t('start.balance')} value={<strong>{formatSum(p.balance)}</strong>} />
         {!pkg && <Row label={t('start.minRequired')} value={formatSum(p.minRequired)} />}
       </Card>
+
+      {p.myBooking && (
+        <Card className="info">
+          <p>
+            {p.myBooking.deposit === '0'
+              ? t('start.myBooking')
+              : t('start.myBookingDeposit', { sum: formatSum(p.myBooking.deposit) })}
+          </p>
+        </Card>
+      )}
+      {p.nextBookingAt && !p.reservedUntil && (
+        <Card className="warning">
+          <p>{t('start.nextBooking', { time: zonedTime(p.nextBookingAt, p.club.timezone) })}</p>
+        </Card>
+      )}
 
       {p.packages.length > 0 && (
         <>
@@ -163,6 +183,7 @@ export function StartPage({ token }: { token: string }) {
 function blockReason(p: QrPreview): string | null {
   if (p.canStart) return null;
   if (p.hasActiveSession) return t('start.reasons.hasActive');
+  if (p.reservedUntil) return t('start.reasons.reserved');
   if (!p.pc.online) return t('start.reasons.offline');
   if (p.pc.status !== 'IDLE') return t('start.reasons.busy');
   if (!p.tariff) return t('start.reasons.noTariff');

@@ -610,6 +610,43 @@ export const uz = {
   'hall.noPackages': "Bu zonada paket yo'q. Sozlamalar → Paketlar bo'limida qo'shing.",
   'hall.packageHint': 'Paket narxi naqd olinadi; paket tugagach kompyuter qulflanadi.',
   'hall.packageSession': 'Paket: {name}',
+
+  'nav.bookings': 'Bronlar',
+  'bookings.title': 'Bronlar',
+  'bookings.add': "Bron qo'shish",
+  'bookings.created': "Bron qo'shildi",
+  'bookings.cancelled': 'Bron bekor qilindi',
+  'bookings.cancel': 'Bronni bekor qilish',
+  'bookings.cancelConfirm': 'PC #{n}, {time} broni bekor qilinsinmi?',
+  'bookings.cancelConfirmDeposit':
+    'PC #{n}, {time} broni bekor qilinsinmi? Mijozning depoziti hamyoniga qaytariladi.',
+  'bookings.empty': "Bu kunga bron yo'q",
+  'bookings.today': 'Bugun',
+  'bookings.prevDay': 'Oldingi kun',
+  'bookings.nextDay': 'Keyingi kun',
+  'bookings.miniApp': 'Mini App orqali',
+  'bookings.deposit': 'depozit {sum}',
+  'bookings.status.BOOKED': 'Kutilmoqda',
+  'bookings.status.STARTED': 'Keldi',
+  'bookings.status.CANCELLED': 'Bekor',
+  'bookings.status.NO_SHOW': 'Kelmadi',
+  'bookings.pc': 'Kompyuter',
+  'bookings.anyPc': "Avtomatik (bo'shi)",
+  'bookings.date': 'Sana',
+  'bookings.time': 'Vaqt',
+  'bookings.duration': 'Davomiyligi',
+  'bookings.hours': '{h} soat',
+  'bookings.customerName': 'Mijoz ismi',
+  'bookings.customerPhone': 'Telefon (ixtiyoriy)',
+  'bookings.adminHint':
+    'Telefon orqali bron — depozitsiz. Boshlanishidan 15 daqiqa oldin PC band bo\'ladi, mijoz kelganda zalda "Naqd ochish" bron bo\'yicha ochadi.',
+  'hall.bookedAt': 'Bron {time} · {name}',
+  'hall.reserved': 'Band: {time} · {name}',
+  'hall.openForBooking': "{name} broni bo'yicha ochiladi",
+  'settings.bookingDeposit': 'Bron depoziti, daqiqa',
+  'settings.bookingDepositHint':
+    'Mini App broni uchun hamyondan ushlanadi (shuncha daqiqalik narx). Kelsa qaytadi, kelmasa klubda qoladi. 0 — depozitsiz.',
+  'settings.bookingDepositInvalid': '0 dan 240 gacha',
 } as const;
 
 export type TextKey = keyof typeof uz;

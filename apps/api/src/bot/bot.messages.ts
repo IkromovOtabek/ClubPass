@@ -52,6 +52,43 @@ export const botText = {
     formatSum(p.total) +
     '\nBalans: ' +
     formatSum(p.balance),
+  booking: (p: {
+    kind: 'created' | 'cancelled' | 'noShow';
+    clubName: string;
+    pcNumber: number;
+    /** Klub vaqtida "02.12 19:00–21:00" */
+    when: string;
+    deposit: string;
+    refunded: boolean;
+  }) => {
+    const place = p.clubName + ', PC #' + p.pcNumber + '\n' + p.when;
+    if (p.kind === 'created') {
+      return (
+        '📅 Bron qabul qilindi\n\n' +
+        place +
+        (p.deposit !== '0'
+          ? '\nDepozit: ' + formatSum(p.deposit) + ' (kelganingizda qaytadi)'
+          : '') +
+        '\n\nKompyuter boshlanishdan 15 daqiqa oldin faqat siz uchun ochiladi — QR kodni skanerlang.'
+      );
+    }
+    if (p.kind === 'cancelled') {
+      return (
+        '❌ Bron bekor qilindi\n\n' +
+        place +
+        (p.deposit !== '0'
+          ? p.refunded
+            ? '\nDepozit qaytarildi: ' + formatSum(p.deposit)
+            : '\nDepozit qaytarilmadi (kech bekor qilindi)'
+          : '')
+      );
+    }
+    return (
+      '⌛ Bron muddati o‘tdi — kelmadingiz\n\n' +
+      place +
+      (p.deposit !== '0' ? '\nDepozit klubda qoldi: ' + formatSum(p.deposit) : '')
+    );
+  },
 };
 
 const endTitle: Record<SessionEndReasonValue, string> = {

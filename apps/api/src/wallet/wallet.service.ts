@@ -31,12 +31,18 @@ export class InsufficientFundsException extends HttpException {
   }
 }
 
-const CREDIT_TYPES: LedgerType[] = [LedgerType.TOPUP, LedgerType.REFUND, LedgerType.MANUAL];
+const CREDIT_TYPES: LedgerType[] = [
+  LedgerType.TOPUP,
+  LedgerType.REFUND,
+  LedgerType.MANUAL,
+  LedgerType.BOOKING_REFUND,
+];
 const DEBIT_TYPES: LedgerType[] = [
   LedgerType.SESSION_CHARGE,
   LedgerType.ORDER_CHARGE,
   LedgerType.MANUAL,
   LedgerType.TOPUP_REVERSAL,
+  LedgerType.BOOKING_DEPOSIT,
 ];
 
 /**
@@ -57,7 +63,9 @@ export class WalletService {
   async debit(op: LedgerOp, tx?: Tx): Promise<LedgerEntry> {
     if (!DEBIT_TYPES.includes(op.type)) throw new Error('debit: ruxsat etilmagan tur ' + op.type);
     if (
-      (op.type === LedgerType.SESSION_CHARGE || op.type === LedgerType.ORDER_CHARGE) &&
+      (op.type === LedgerType.SESSION_CHARGE ||
+        op.type === LedgerType.ORDER_CHARGE ||
+        op.type === LedgerType.BOOKING_DEPOSIT) &&
       !op.clubId
     ) {
       throw new Error('debit: ' + op.type + ' uchun clubId majburiy');

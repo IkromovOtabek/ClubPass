@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { BookingsModule } from '../bookings/bookings.module';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
 import { AdminGateway } from './admin.gateway';
@@ -10,7 +11,7 @@ import { SessionsService } from './sessions.service';
 
 @Global()
 @Module({
-  imports: [WalletModule],
+  imports: [WalletModule, BookingsModule],
   controllers: [SessionsController],
   providers: [
     RealtimeService,

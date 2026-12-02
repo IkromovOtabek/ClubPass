@@ -6,6 +6,7 @@ import { api, errorText } from './api';
 import { clubKey, useClub } from './club';
 import type {
   AdminSession,
+  Booking,
   Game,
   MenuCategory,
   OrderView,
@@ -34,6 +35,16 @@ export function useTariffs() {
   return useQuery({
     queryKey: clubKey(club.id, 'tariffs'),
     queryFn: () => api<Tariff[]>(base + '/tariffs'),
+  });
+}
+
+/** Bronlar: `date` (klub kuni) yoki — berilmasa — yaqin 24 soatdagi kutilayotganlar */
+export function useBookings(date?: string) {
+  const { club, base } = useClub();
+  return useQuery({
+    queryKey: clubKey(club.id, 'bookings', date ?? 'upcoming'),
+    queryFn: () => api<Booking[]>(base + '/bookings', { query: { date } }),
+    refetchInterval: 30_000,
   });
 }
 

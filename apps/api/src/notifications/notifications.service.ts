@@ -69,6 +69,43 @@ export class NotificationsService {
     });
   }
 
+  /** Bron yaratildi / bekor qilindi / kelmadi (faqat Mini App bronlari — Telegram foydalanuvchisi bor). */
+  async booking(
+    bookingId: string,
+    kind: 'created' | 'cancelled' | 'noShow',
+    refunded = false,
+  ): Promise<void> {
+    await this.safe(async () => {
+      const b = await this.prisma.booking.findUnique({
+        where: { id: bookingId },
+        include: {
+          pc: { select: { number: true } },
+          club: { select: { name: true, timezone: true } },
+          user: { select: { telegramId: true } },
+        },
+      });
+      if (!b?.user?.telegramId) return;
+      const fmt = (d: Date, withDate: boolean) =>
+        new Intl.DateTimeFormat('ru-RU', {
+          timeZone: b.club.timezone,
+          ...(withDate && { day: '2-digit', month: '2-digit' }),
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(d);
+      await this.bot.send(
+        b.user.telegramId,
+        botText.booking({
+          kind,
+          clubName: b.club.name,
+          pcNumber: b.pc.number,
+          when: fmt(b.startsAt, true) + '–' + fmt(b.endsAt, false),
+          deposit: b.deposit.toString(),
+          refunded,
+        }),
+      );
+    });
+  }
+
   private async safe(fn: () => Promise<void>): Promise<void> {
     try {
       await fn();

@@ -287,6 +287,9 @@ function ClubCard() {
   const [name, setName] = useState(club.name);
   const [address, setAddress] = useState(club.address ?? '');
   const [timezone, setTimezone] = useState(club.timezone);
+  const [deposit, setDeposit] = useState(String(club.bookingDepositMinutes ?? 60));
+  const depositMin = Number(deposit);
+  const depositOk = /^\d{1,3}$/.test(deposit) && depositMin <= 240;
   const [pin, setPin] = useState('');
   const onSaved = () => void qc.invalidateQueries({ queryKey: ['clubs'] });
 
@@ -294,7 +297,12 @@ function ClubCard() {
     () => ({
       path: '',
       method: 'PATCH',
-      body: { name: name.trim(), address: address.trim() || null, timezone: timezone.trim() },
+      body: {
+        name: name.trim(),
+        address: address.trim() || null,
+        timezone: timezone.trim(),
+        bookingDepositMinutes: depositMin,
+      },
     }),
     { success: t('common.saved'), onSuccess: onSaved },
   );
@@ -335,10 +343,22 @@ function ClubCard() {
         <Field label={t('settings.timezone')}>
           <Input value={timezone} disabled={!owner} onChange={(e) => setTimezone(e.target.value)} />
         </Field>
+        <Field
+          label={t('settings.bookingDeposit')}
+          hint={t('settings.bookingDepositHint')}
+          error={!depositOk ? t('settings.bookingDepositInvalid') : null}
+        >
+          <Input
+            inputMode="numeric"
+            value={deposit}
+            disabled={!owner}
+            onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))}
+          />
+        </Field>
         {owner && (
           <Button
             className="self-start"
-            disabled={name.trim().length < 2 || !timezone.trim()}
+            disabled={name.trim().length < 2 || !timezone.trim() || !depositOk}
             loading={save.isPending}
             onClick={() => save.mutate()}
           >
