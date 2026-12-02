@@ -104,6 +104,7 @@ function ActiveSession({ session, balance }: { session: SessionDto; balance: big
         <div className="timer">{formatDuration(elapsedSec)}</div>
         <Row label={t('home.remaining')} value={t('home.remainingValue', { min: left })} />
         <Row label={t('home.spent')} value={formatSum(session.totalCharged)} />
+        {session.packageName && <Row label={t('home.package')} value={session.packageName} />}
         <Row
           label={t('home.price')}
           value={t('home.perMinute', { price: formatSum(session.pricePerMinute) })}

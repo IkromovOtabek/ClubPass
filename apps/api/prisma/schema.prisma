@@ -179,13 +179,13 @@ model Payment {
 }
 
 model Club {
-  id            String   @id @default(uuid()) @db.Uuid
+  id            String     @id @default(uuid()) @db.Uuid
   name          String
   address       String?
-  ownerId       String   @db.Uuid
-  timezone      String   @default("Asia/Tashkent")
+  ownerId       String     @db.Uuid
+  timezone      String     @default("Asia/Tashkent")
   /// ClubPass komissiyasi, bazis punktda (100 = 1%)
-  commissionBps Int      @default(0)
+  commissionBps Int        @default(0)
   /// Agent texnik rejimi PIN'i: "pbkdf2-sha256$<iter>$<salt hex>$<hash hex>" (agentga yuboriladi)
   agentPinHash  String?
   /// Kompyuter ekrani foni: tayyor fon kaliti (neon, aurora, ...) yoki https rasm havolasi; null — standart (neon)
@@ -198,8 +198,8 @@ model Club {
   contactPhone  String?
   /// Super admin izohi (to'xtatish sababi va h.k.)
   platformNote  String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   owner          User           @relation(fields: [ownerId], references: [id])
   zones          Zone[]
@@ -222,27 +222,49 @@ model Zone {
   name      String
   createdAt DateTime @default(now())
 
-  club    Club     @relation(fields: [clubId], references: [id])
-  tariffs Tariff[]
-  pcs     Pc[]
+  club     Club      @relation(fields: [clubId], references: [id])
+  tariffs  Tariff[]
+  packages Package[]
+  pcs      Pc[]
 
   @@unique([clubId, name])
 }
 
 model Tariff {
-  id                String   @id @default(uuid()) @db.Uuid
-  zoneId            String   @db.Uuid
-  name              String
+  id            String   @id @default(uuid()) @db.Uuid
+  zoneId        String   @db.Uuid
+  name          String
   /// tiyin / soat
-  pricePerHour      BigInt
+  pricePerHour  BigInt
   /// Amal qilish oynasi, sutka boshidan daqiqalarda (0..1439). Ikkalasi null = kun bo'yi.
-  activeFromMin     Int?
-  activeToMin       Int?
-  /// Tungi paket narxi (ixtiyoriy, mantiqi keyingi bosqichda)
-  nightPackagePrice BigInt?
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  activeFromMin Int?
+  activeToMin   Int?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  zone     Zone      @relation(fields: [zoneId], references: [id])
+  sessions Session[]
+}
+
+/// Oldindan to'lanadigan vaqt paketi ("3 soat", "Tungi 22:00–08:00"). Narx startda bir martada olinadi.
+/// Davomiyligi: `durationMin` (daqiqa) yoki `endsAtMin` (sutkadagi aniq tugash vaqti) — bittasi.
+model Package {
+  id               String   @id @default(uuid()) @db.Uuid
+  zoneId           String   @db.Uuid
+  name             String
+  /// tiyin
+  price            BigInt
+  durationMin      Int?
+  /// Klub vaqtida tugash daqiqasi (0..1439), masalan 480 = 08:00
+  endsAtMin        Int?
+  /// Qachon boshlash mumkin (0..1439); ikkalasi null — istalgan vaqt
+  availableFromMin Int?
+  availableToMin   Int?
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   zone     Zone      @relation(fields: [zoneId], references: [id])
   sessions Session[]
@@ -288,6 +310,10 @@ model Session {
   /// Naqd sessiya qaysi kassa smenasiga tegishli
   shiftId        String?        @db.Uuid
   tariffId       String         @db.Uuid
+  /// Paket bilan ochilgan bo'lsa: paket va uning nomi/narxi nusxasi
+  packageId      String?        @db.Uuid
+  packageName    String?
+  packagePrice   BigInt?
   /// Hisobot va settlement uchun (Pc.clubId nusxasi)
   clubId         String         @db.Uuid
   startedAt      DateTime       @default(now())
@@ -309,6 +335,7 @@ model Session {
   openedBy User?      @relation("SessionOpenedBy", fields: [openedById], references: [id])
   shift    CashShift? @relation(fields: [shiftId], references: [id])
   tariff   Tariff     @relation(fields: [tariffId], references: [id])
+  package  Package?   @relation(fields: [packageId], references: [id])
   club     Club       @relation(fields: [clubId], references: [id])
   orders   Order[]
 

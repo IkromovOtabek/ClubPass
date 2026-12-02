@@ -98,8 +98,21 @@ export interface Tariff {
   pricePerHour: string;
   activeFromMin: number | null;
   activeToMin: number | null;
-  nightPackagePrice: string | null;
   isActive: boolean;
+}
+
+export interface Package {
+  id: string;
+  zoneId: string;
+  name: string;
+  /** tiyin */
+  price: string;
+  durationMin: number | null;
+  endsAtMin: number | null;
+  availableFromMin: number | null;
+  availableToMin: number | null;
+  isActive: boolean;
+  sortOrder: number;
 }
 
 export interface Pc {
@@ -128,6 +141,7 @@ export interface AdminSession {
   pricePerMinute: string;
   prepaidMinutes: number | null;
   prepaidAmount: string | null;
+  packageName: string | null;
   pc: { id: string; number: number };
   tariff: { name: string };
   user: { id: string; firstName: string | null; phone: string | null } | null;

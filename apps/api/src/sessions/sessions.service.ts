@@ -25,6 +25,8 @@ import {
   type SessionTickPayload,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
+import type { Package } from '@prisma/client';
+import { isPackageAvailable, packageMinutes } from './package-timing';
 import { ClockService } from '../infra/infra.module';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -87,6 +89,13 @@ export class SessionsService {
       },
       balance: wallet.balance,
       minRequired,
+      packages: ctx.packages.map((p) => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        minutes: p.minutes,
+        affordable: wallet.balance >= p.price,
+      })),
       hasActiveSession: Boolean(active),
       canStart:
         ctx.online &&
@@ -97,8 +106,12 @@ export class SessionsService {
     };
   }
 
-  /** QR token bilan sessiyani boshlaydi: birinchi daqiqa darhol yechiladi. */
-  async start(userId: string, token: string) {
+  /**
+   * QR token bilan sessiyani boshlaydi: birinchi daqiqa darhol yechiladi. Paket tanlansa — paket
+   * narxi bir martada yechiladi, `paidUntil` paket oxiriga qo'yiladi; paket tugagach sessiya
+   * daqiqalik tarifda davom etadi (balans yetmasa — NO_BALANCE).
+   */
+  async start(userId: string, token: string, packageId?: string) {
     const pcId = await this.claimQr(token, userId);
 
     const ctx = await this.loadStartContext(pcId);
@@ -114,8 +127,14 @@ export class SessionsService {
     });
     if (active) throw new ConflictException('Sizda allaqachon faol sessiya bor');
 
+    const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
-    if (wallet.balance < ctx.perMinute * MIN_START_MINUTES) throw new InsufficientFundsException();
+    if (wallet.balance < (pkg ? pkg.price : ctx.perMinute * MIN_START_MINUTES)) {
+      throw new InsufficientFundsException();
+    }
+    // Birinchi yechim: paket narxi yoki birinchi daqiqa
+    const firstCharge = pkg ? pkg.price : ctx.perMinute;
+    const firstMinutes = pkg ? pkg.minutes : 1;
 
     // Token shu yerda iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
     if ((await this.qr.consumeClaim(token, userId)) !== pcId) {
@@ -143,19 +162,20 @@ export class SessionsService {
             clubId: ctx.pc.clubId,
             startedAt: now,
             pricePerMinute: ctx.perMinute,
-            chargedMinutes: 1,
-            totalCharged: ctx.perMinute,
-            paidUntil: new Date(now.getTime() + MINUTE_MS),
+            chargedMinutes: firstMinutes,
+            totalCharged: firstCharge,
+            paidUntil: new Date(now.getTime() + firstMinutes * MINUTE_MS),
+            ...(pkg && { packageId: pkg.id, packageName: pkg.name, packagePrice: pkg.price }),
           },
         });
         const entry = await this.wallets.debit(
           {
             walletId: wallet.id,
-            amount: ctx.perMinute,
+            amount: firstCharge,
             type: LedgerType.SESSION_CHARGE,
             refId: sessionId,
             clubId: ctx.pc.clubId,
-            idempotencyKey: 'session:' + sessionId + ':min:1',
+            idempotencyKey: 'session:' + sessionId + (pkg ? ':package' : ':min:1'),
           },
           tx,
         );
@@ -189,7 +209,7 @@ export class SessionsService {
     pcId: string,
     staffUserId: string,
     shiftId: string,
-    prepaid: { prepaidMinutes?: number; prepaidAmount?: bigint } = {},
+    prepaid: { prepaidMinutes?: number; prepaidAmount?: bigint; packageId?: string } = {},
   ) {
     const ctx = await this.loadStartContext(pcId);
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
@@ -205,6 +225,11 @@ export class SessionsService {
       if (minutes > 24n * 60n) throw new BadRequestException('Bir sessiya 24 soatdan oshmasin');
       prepaidMinutes = Number(minutes);
     }
+    // Paket: narxi naqd olinadi (smenaga), paket tugagach qulf
+    const pkg = prepaid.packageId ? this.pickPackage(ctx, prepaid.packageId) : null;
+    if (pkg) prepaidMinutes = pkg.minutes;
+    const firstCharge = pkg ? pkg.price : ctx.perMinute;
+    const firstMinutes = pkg ? pkg.minutes : 1;
 
     const session = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.pc.updateMany({
@@ -219,14 +244,15 @@ export class SessionsService {
           openedById: staffUserId,
           shiftId,
           prepaidMinutes,
-          prepaidAmount: prepaid.prepaidAmount ?? null,
+          prepaidAmount: pkg ? pkg.price : (prepaid.prepaidAmount ?? null),
           tariffId: tariff.id,
           clubId: ctx.pc.clubId,
           startedAt: now,
           pricePerMinute: ctx.perMinute,
-          chargedMinutes: 1,
-          totalCharged: ctx.perMinute,
-          paidUntil: new Date(now.getTime() + MINUTE_MS),
+          chargedMinutes: firstMinutes,
+          totalCharged: firstCharge,
+          paidUntil: new Date(now.getTime() + firstMinutes * MINUTE_MS),
+          ...(pkg && { packageId: pkg.id, packageName: pkg.name, packagePrice: pkg.price }),
         },
       });
     });
@@ -464,7 +490,15 @@ export class SessionsService {
             trialEndsAt: true,
           },
         },
-        zone: { include: { tariffs: { where: { isActive: true } } } },
+        zone: {
+          include: {
+            tariffs: { where: { isActive: true } },
+            packages: {
+              where: { isActive: true },
+              orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }],
+            },
+          },
+        },
       },
     });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');
@@ -473,12 +507,27 @@ export class SessionsService {
       throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
     }
     const tariff = selectTariff(pc.zone.tariffs, this.clock.now(), pc.club.timezone);
+    const now = this.clock.now();
     return {
       pc,
       tariff,
       perMinute: tariff ? pricePerMinute(tariff.pricePerHour) : 0n,
       online: this.realtime.isAgentOnline(pcId),
+      /** Hozir boshlash mumkin bo'lgan paketlar va ularning davomiyligi */
+      packages: pc.zone.packages
+        .filter((p) => isPackageAvailable(p, now, pc.club.timezone))
+        .map((p) => ({ ...p, minutes: packageMinutes(p, now, pc.club.timezone) })),
     };
+  }
+
+  /** Tanlangan paket shu PC zonasida hozir mavjudmi; daqiqalari bilan. */
+  private pickPackage(
+    ctx: { packages: (Package & { minutes: number })[] },
+    packageId: string,
+  ): Package & { minutes: number } {
+    const pkg = ctx.packages.find((p) => p.id === packageId);
+    if (!pkg) throw new ConflictException('Bu paket hozir mavjud emas');
+    return pkg;
   }
 
   /** Tokenni foydalanuvchiga band qiladi; yangi band qilinsa agent ekraniga yangi QR. */
@@ -517,6 +566,7 @@ export class SessionsService {
       totalCharged: session.totalCharged.toString(),
       prepaidMinutes: session.prepaidMinutes,
       prepaidAmount: session.prepaidAmount?.toString() ?? null,
+      packageName: session.packageName,
       signature: signPaidUntil(agentKeyHash ?? '', session.pcId, session.id, session.paidUntil),
       serverTime: this.clock.now().toISOString(),
     };

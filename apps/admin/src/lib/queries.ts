@@ -4,7 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/toast';
 import { api, errorText } from './api';
 import { clubKey, useClub } from './club';
-import type { AdminSession, Game, MenuCategory, OrderView, Pc, Shift, Tariff, Zone } from './types';
+import type {
+  AdminSession,
+  Game,
+  MenuCategory,
+  OrderView,
+  Package,
+  Pc,
+  Shift,
+  Tariff,
+  Zone,
+} from './types';
 
 export function usePcs() {
   const { club, base } = useClub();
@@ -24,6 +34,14 @@ export function useTariffs() {
   return useQuery({
     queryKey: clubKey(club.id, 'tariffs'),
     queryFn: () => api<Tariff[]>(base + '/tariffs'),
+  });
+}
+
+export function usePackages() {
+  const { club, base } = useClub();
+  return useQuery({
+    queryKey: clubKey(club.id, 'packages'),
+    queryFn: () => api<Package[]>(base + '/packages'),
   });
 }
 

@@ -452,3 +452,46 @@ h2 {
   background: var(--accent);
   color: var(--accent-text);
 }
+
+/* Paket tanlash (start sahifasi) */
+.package-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.package-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.package-option > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.package-option.active {
+  border-color: var(--accent);
+}
+
+.package-price {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.package-note {
+  margin: 0 4px 12px;
+}

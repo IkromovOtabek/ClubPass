@@ -44,7 +44,6 @@ const tariffFields = z.object({
   pricePerHour: positiveTiyinSchema,
   activeFromMin: minuteOfDay.nullable().optional(),
   activeToMin: minuteOfDay.nullable().optional(),
-  nightPackagePrice: positiveTiyinSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -61,6 +60,51 @@ export const updateTariffSchema = tariffFields
   .partial()
   .refine(windowBothOrNone, windowMessage);
 export type UpdateTariffInput = z.infer<typeof updateTariffSchema>;
+
+// --- Paketlar ("3 soat", "Tungi") ---
+const packageFields = z.object({
+  zoneId: z.uuid(),
+  name: z.string().trim().min(1).max(64),
+  price: positiveTiyinSchema,
+  /** Davomiylik, daqiqa (30 daqiqa – 24 soat) */
+  durationMin: z
+    .number()
+    .int()
+    .min(30)
+    .max(24 * 60)
+    .nullable()
+    .optional(),
+  /** Yoki aniq tugash vaqti (klub vaqtida, sutka boshidan daqiqa) */
+  endsAtMin: minuteOfDay.nullable().optional(),
+  /** Qachon boshlash mumkin; ikkalasi bo'sh — istalgan vaqt */
+  availableFromMin: minuteOfDay.nullable().optional(),
+  availableToMin: minuteOfDay.nullable().optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+});
+const packageWindow = (v: { availableFromMin?: number | null; availableToMin?: number | null }) =>
+  (v.availableFromMin == null) === (v.availableToMin == null);
+const packageWindowMessage =
+  "availableFromMin va availableToMin birga berilishi yoki ikkalasi bo'sh bo'lishi kerak";
+
+export const createPackageSchema = packageFields
+  .refine(
+    (v) => (v.durationMin == null) !== (v.endsAtMin == null),
+    'Davomiylik (durationMin) yoki tugash vaqtidan (endsAtMin) aynan bittasini kiriting',
+  )
+  .refine(packageWindow, packageWindowMessage);
+export type CreatePackageInput = z.infer<typeof createPackageSchema>;
+
+export const updatePackageSchema = packageFields
+  .omit({ zoneId: true })
+  .partial()
+  .refine(
+    (v) => !(v.durationMin != null && v.endsAtMin != null),
+    'Davomiylik yoki tugash vaqtidan faqat bittasi',
+  )
+  .refine(packageWindow, packageWindowMessage)
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+export type UpdatePackageInput = z.infer<typeof updatePackageSchema>;
 
 // --- PC ---
 export const createPcSchema = z.object({
@@ -94,6 +138,8 @@ export type LedgerQuery = z.infer<typeof ledgerQuerySchema>;
 export const startSessionSchema = z.object({
   /** QR'dan olingan token (startapp=pc_<token> dagi <token>) */
   token: z.string().min(16).max(64),
+  /** Paket bilan boshlash (narx darhol hamyondan); bo'sh — daqiqalik tarif */
+  packageId: z.uuid().optional(),
 });
 export type StartSessionInput = z.infer<typeof startSessionSchema>;
 
@@ -142,10 +188,13 @@ export const openCashSessionSchema = z
       .optional(),
     /** Mijoz bergan summa (tiyin): daqiqalar tarif bo'yicha hisoblanadi */
     prepaidAmount: positiveTiyinSchema.optional(),
+    /** Paket: narxi naqd olinadi, paket tugagach qulf */
+    packageId: z.uuid().optional(),
   })
   .refine(
-    (v) => v.prepaidMinutes === undefined || v.prepaidAmount === undefined,
-    'Daqiqa yoki summadan faqat bittasini kiriting',
+    (v) =>
+      [v.prepaidMinutes, v.prepaidAmount, v.packageId].filter((x) => x !== undefined).length <= 1,
+    'Daqiqa, summa yoki paketdan faqat bittasini tanlang',
   );
 export type OpenCashSessionInput = z.infer<typeof openCashSessionSchema>;
 

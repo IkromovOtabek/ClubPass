@@ -11,6 +11,14 @@ export function formatDuration(totalSec: number): string {
   return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
 }
 
+/** Daqiqalar: 180 → "3 soat", 570 → "9 soat 30 daq", 45 → "45 daq". */
+export function formatMinutes(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return t('time.m', { m });
+  return m === 0 ? t('time.h', { h }) : t('time.hm', { h, m });
+}
+
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat(getLocale() === 'ru' ? 'ru-RU' : 'uz-UZ', {
     day: '2-digit',

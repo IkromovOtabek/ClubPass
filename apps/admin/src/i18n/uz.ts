@@ -585,6 +585,31 @@ export const uz = {
   'platform.updated': 'Klub yangilandi',
   'platform.forbidden': "Bu bo'lim faqat platforma super admini uchun",
   'platform.registered': "Ro'yxatdan o'tgan: {date}",
+
+  'settings.packages': 'Paketlar',
+  'settings.packagesHint':
+    "Oldindan to'lanadigan vaqt: narx boshlashda bir martada olinadi. Hamyon paketi tugasa sessiya daqiqalik davom etadi, naqd paket tugasa — qulf.",
+  'settings.addPackage': "Paket qo'shish",
+  'settings.editPackage': 'Paketni tahrirlash',
+  'settings.packageNamePlaceholder': '3 soat yoki Tungi',
+  'settings.packageKind': 'Davomiylik',
+  'settings.packageKind.duration': 'Soat bilan (masalan, 3 soat)',
+  'settings.packageKind.until': 'Aniq vaqtgacha (masalan, 08:00 gacha)',
+  'settings.packageDuration': 'Necha soat',
+  'settings.packageDurationHint': '0,5 dan 24 soatgacha',
+  'settings.packageUntil': 'Tugash vaqti',
+  'settings.packageUntilHint': 'Klub vaqti bilan, masalan 08:00',
+  'settings.packageWindow': 'Faqat shu vaqtda sotiladi',
+  'settings.packageAnytime': 'Istalgan vaqtda sotiladi',
+  'settings.packageHours': '{h} soat',
+  'settings.packageUntilValue': '{time} gacha',
+  'settings.packageWindowValue': 'sotuv {from}–{to}',
+  'settings.deletePackage':
+    "{name} paketi o'chirilsinmi? Sessiyalarda ishlatilgan bo'lsa — nofaol qilinadi.",
+  'hall.cashMode.package': 'Paket',
+  'hall.noPackages': "Bu zonada paket yo'q. Sozlamalar → Paketlar bo'limida qo'shing.",
+  'hall.packageHint': 'Paket narxi naqd olinadi; paket tugagach kompyuter qulflanadi.',
+  'hall.packageSession': 'Paket: {name}',
 } as const;
 
 export type TextKey = keyof typeof uz;

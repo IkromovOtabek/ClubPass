@@ -98,7 +98,32 @@ async function main(): Promise<void> {
             pricePerHour: sumToTiyin(Math.round(z.price * 0.7)),
             activeFromMin: 22 * 60,
             activeToMin: 8 * 60,
-            nightPackagePrice: sumToTiyin(z.price * 5),
+          },
+        ],
+      });
+    }
+
+    const hasPackage = await prisma.package.count({ where: { zoneId: zone.id } });
+    if (hasPackage === 0) {
+      await prisma.package.createMany({
+        data: [
+          // 3 soat — 2,5 soat narxida
+          {
+            zoneId: zone.id,
+            name: '3 soat',
+            price: sumToTiyin(Math.round(z.price * 2.5)),
+            durationMin: 180,
+            sortOrder: 1,
+          },
+          // Tungi: 22:00–02:00 orasida boshlanadi, 08:00 da tugaydi
+          {
+            zoneId: zone.id,
+            name: 'Tungi (08:00 gacha)',
+            price: sumToTiyin(z.price * 5),
+            endsAtMin: 8 * 60,
+            availableFromMin: 22 * 60,
+            availableToMin: 2 * 60,
+            sortOrder: 2,
           },
         ],
       });

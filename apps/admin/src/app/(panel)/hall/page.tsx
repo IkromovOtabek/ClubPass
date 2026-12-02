@@ -14,7 +14,15 @@ import {
 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/money';
-import { useActiveSessions, useClubMutation, usePcs, useShift, useZones } from '@/lib/queries';
+import {
+  useActiveSessions,
+  useClubMutation,
+  usePackages,
+  usePcs,
+  useShift,
+  useZones,
+} from '@/lib/queries';
+import { packageLength } from '@/lib/packages';
 import type { AdminSession, Pc } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
@@ -396,17 +404,23 @@ function PcCard({
             </span>
             <span className="tabular font-semibold">{formatSum(session.totalCharged)}</span>
           </div>
-          {session.payMode === 'CASH' && (
-            <div className="text-muted-foreground text-xs">
-              {session.prepaidAmount
-                ? t('hall.prepaidAmount', {
-                    sum: formatSum(session.prepaidAmount),
-                    m: formatMinutes(session.prepaidMinutes ?? 0),
-                  })
-                : session.prepaidMinutes
-                  ? t('hall.prepaid', { m: formatMinutes(session.prepaidMinutes) })
-                  : t('hall.untilExit')}
+          {session.packageName ? (
+            <div className="text-xs font-medium text-violet-600 dark:text-violet-400">
+              {t('hall.packageSession', { name: session.packageName })}
             </div>
+          ) : (
+            session.payMode === 'CASH' && (
+              <div className="text-muted-foreground text-xs">
+                {session.prepaidAmount
+                  ? t('hall.prepaidAmount', {
+                      sum: formatSum(session.prepaidAmount),
+                      m: formatMinutes(session.prepaidMinutes ?? 0),
+                    })
+                  : session.prepaidMinutes
+                    ? t('hall.prepaid', { m: formatMinutes(session.prepaidMinutes) })
+                    : t('hall.untilExit')}
+              </div>
+            )
           )}
         </div>
       ) : (
@@ -478,12 +492,15 @@ function PcCard({
   );
 }
 
-type CashMode = 'amount' | 'minutes' | 'open';
+type CashMode = 'amount' | 'minutes' | 'package' | 'open';
 
 function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
   const [mode, setMode] = useState<CashMode>('amount');
   const [minutes, setMinutes] = useState('');
   const [amount, setAmount] = useState('');
+  const packages = usePackages();
+  const zonePackages = (packages.data ?? []).filter((p) => p.zoneId === pc.zoneId && p.isActive);
+  const [packageId, setPackageId] = useState<string | null>(null);
   const minuteValue = minutes.trim() === '' ? undefined : Number(minutes);
   const amountTiyin = amount.trim() === '' ? null : sumInputToTiyin(amount);
   const invalid =
@@ -494,7 +511,9 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
         minuteValue > 1440
       : mode === 'amount'
         ? amountTiyin === null || BigInt(amountTiyin) <= 0n
-        : false;
+        : mode === 'package'
+          ? packageId === null
+          : false;
   const open = useClubMutation<void, { pending?: boolean }>(
     () => ({
       path: `/pcs/${pc.id}/cash-session`,
@@ -503,7 +522,9 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
           ? { prepaidMinutes: minuteValue }
           : mode === 'amount'
             ? { prepaidAmount: amountTiyin }
-            : {},
+            : mode === 'package'
+              ? { packageId }
+              : {},
     }),
     {
       invalidate: ['pcs', 'activeSessions', 'sessions'],
@@ -528,14 +549,14 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="border-border grid grid-cols-3 gap-1 rounded-xl border p-1">
-          {(['amount', 'minutes', 'open'] as const).map((m) => (
+        <div className="border-border grid grid-cols-4 gap-1 rounded-xl border p-1">
+          {(['amount', 'minutes', 'package', 'open'] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setMode(m)}
               className={cn(
-                'rounded-lg py-1.5 text-sm font-semibold transition-colors',
+                'truncate rounded-lg px-1 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                 mode === m
                   ? 'bg-primary text-white'
                   : 'text-muted-foreground hover:text-foreground',
@@ -567,6 +588,33 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
             />
           </Field>
         )}
+        {mode === 'package' &&
+          (zonePackages.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t('hall.noPackages')}</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {zonePackages.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPackageId(p.id)}
+                  className={cn(
+                    'flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition-colors',
+                    packageId === p.id
+                      ? 'border-primary bg-primary/8'
+                      : 'border-border hover:bg-muted',
+                  )}
+                >
+                  <span>
+                    <span className="block font-semibold">{p.name}</span>
+                    <span className="text-muted-foreground text-xs">{packageLength(p)}</span>
+                  </span>
+                  <span className="tabular font-bold">{formatSum(p.price)}</span>
+                </button>
+              ))}
+              <p className="text-muted-foreground text-xs">{t('hall.packageHint')}</p>
+            </div>
+          ))}
         {mode === 'open' && <p className="text-muted-foreground text-sm">{t('hall.untilExit')}</p>}
       </div>
     </Dialog>

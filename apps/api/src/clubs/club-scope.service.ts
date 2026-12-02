@@ -20,6 +20,14 @@ export class ClubScopeService {
     return tariff;
   }
 
+  async package(clubId: string, packageId: string) {
+    const pkg = await this.prisma.package.findFirst({
+      where: { id: packageId, zone: { clubId } },
+    });
+    if (!pkg) throw new NotFoundException('Paket topilmadi');
+    return pkg;
+  }
+
   async pc(clubId: string, pcId: string) {
     const pc = await this.prisma.pc.findFirst({ where: { id: pcId, clubId } });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');

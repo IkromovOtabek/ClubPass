@@ -23,6 +23,8 @@ import { PC_BACKGROUND_PRESETS, isPreset, pcBackgroundStyle } from '@/lib/pc-bac
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { StaffCard } from './staff-card';
+import { PackagesCard } from './packages-card';
+import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
 import { t } from '@/i18n';
 import {
@@ -65,6 +67,12 @@ export default function SettingsPage() {
             title: t('settings.tariffs'),
             span: 6,
             node: <TariffsCard onConfirm={setConfirm} />,
+          },
+          {
+            id: 'packages',
+            title: t('settings.packages'),
+            span: 6,
+            node: <PackagesCard onConfirm={setConfirm} />,
           },
           {
             id: 'pcs',
@@ -488,16 +496,6 @@ function ZoneDialog({ zone, onClose }: { zone: Zone | null; onClose: () => void 
 }
 
 // --- Tariflar ---
-
-function minToHhmm(m: number | null): string {
-  if (m === null) return '';
-  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-}
-
-function hhmmToMin(v: string): number | null {
-  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(v.trim());
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
 
 function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
   const { isManager } = useClub();

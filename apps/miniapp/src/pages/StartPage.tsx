@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
 import { t } from '../i18n';
 import { ApiError, endpoints, type QrPreview } from '../lib/api';
-import { formatSum } from '../lib/format';
+import { formatMinutes, formatSum } from '../lib/format';
 import { qk } from '../lib/queries';
 import { useRouter } from '../lib/router';
 import { tokenFromQrText } from '../lib/start-param';
@@ -18,8 +19,10 @@ export function StartPage({ token }: { token: string }) {
     queryFn: () => endpoints.qrPreview(token),
     staleTime: 0,
   });
+  /** null — daqiqalik tarif */
+  const [packageId, setPackageId] = useState<string | null>(null);
   const start = useMutation({
-    mutationFn: () => endpoints.start(token),
+    mutationFn: () => endpoints.start(token, packageId ?? undefined),
     onSuccess: async () => {
       tg.haptic('success');
       await qc.invalidateQueries({ queryKey: qk.me });
@@ -57,7 +60,17 @@ export function StartPage({ token }: { token: string }) {
   }
 
   const p = preview.data;
-  const blocker = blockReason(p);
+  const pkg = p.packages.find((x) => x.id === packageId) ?? null;
+  // Paket tanlansa — daqiqalik minimal balans emas, paket narxi tekshiriladi
+  const baseOk = p.pc.online && p.pc.status === 'IDLE' && p.tariff !== null && !p.hasActiveSession;
+  const canStart = pkg ? baseOk && pkg.affordable : p.canStart;
+  const blocker = pkg
+    ? baseOk
+      ? pkg.affordable
+        ? null
+        : t('start.reasons.lowBalance', { sum: formatSum(pkg.price) })
+      : blockReason(p)
+    : blockReason(p);
   return (
     <Page title={t('start.title')}>
       <Card className="pc-card">
@@ -75,8 +88,46 @@ export function StartPage({ token }: { token: string }) {
           </>
         )}
         <Row label={t('start.balance')} value={<strong>{formatSum(p.balance)}</strong>} />
-        <Row label={t('start.minRequired')} value={formatSum(p.minRequired)} />
+        {!pkg && <Row label={t('start.minRequired')} value={formatSum(p.minRequired)} />}
       </Card>
+
+      {p.packages.length > 0 && (
+        <>
+          <h2>{t('start.packages')}</h2>
+          <div className="package-list">
+            <button
+              type="button"
+              className={'package-option' + (pkg === null ? ' active' : '')}
+              onClick={() => setPackageId(null)}
+            >
+              <span>
+                <strong>{t('start.perMinute')}</strong>
+                <span className="muted small">{t('start.perMinuteHint')}</span>
+              </span>
+              {p.tariff && (
+                <span className="package-price">
+                  {formatSum(p.tariff.pricePerHour)}/{t('start.hourShort')}
+                </span>
+              )}
+            </button>
+            {p.packages.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className={'package-option' + (packageId === x.id ? ' active' : '')}
+                onClick={() => setPackageId(x.id)}
+              >
+                <span>
+                  <strong>{x.name}</strong>
+                  <span className="muted small">{formatMinutes(x.minutes)}</span>
+                </span>
+                <span className="package-price">{formatSum(x.price)}</span>
+              </button>
+            ))}
+          </div>
+          {pkg && <p className="muted small package-note">{t('start.packageNote')}</p>}
+        </>
+      )}
 
       {blocker && (
         <Card className="warning">
@@ -86,7 +137,7 @@ export function StartPage({ token }: { token: string }) {
               {t('start.toActive')}
             </button>
           ) : (
-            BigInt(p.balance) < BigInt(p.minRequired) && (
+            BigInt(p.balance) < BigInt(pkg ? pkg.price : p.minRequired) && (
               <button className="btn" onClick={() => navigate({ name: 'wallet' })}>
                 {t('start.topUp')}
               </button>
@@ -96,9 +147,11 @@ export function StartPage({ token }: { token: string }) {
       )}
       {start.isError && <ErrorBox error={start.error} />}
 
-      {p.canStart && (
+      {canStart && (
         <MainAction
-          text={t('start.startButton')}
+          text={
+            pkg ? t('start.startPackage', { sum: formatSum(pkg.price) }) : t('start.startButton')
+          }
           onClick={() => start.mutate()}
           loading={start.isPending}
         />

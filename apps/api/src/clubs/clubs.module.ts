@@ -7,6 +7,7 @@ import { ClubScopeService } from './club-scope.service';
 import { ClubsController } from './clubs.controller';
 import { PcsController } from './pcs.controller';
 import { StaffController } from './staff.controller';
+import { PackagesController } from './packages.controller';
 import { TariffsController } from './tariffs.controller';
 import { ZonesController } from './zones.controller';
 
@@ -17,6 +18,7 @@ import { ZonesController } from './zones.controller';
     ClubsController,
     ZonesController,
     TariffsController,
+    PackagesController,
     PcsController,
     AgentPairingController,
     StaffController,

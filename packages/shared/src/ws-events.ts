@@ -153,6 +153,8 @@ export const sessionStartSchema = z.object({
   prepaidMinutes: z.number().int().positive().nullable(),
   /** Naqd, summa bilan ochilgan: mijoz bergan summa (tiyin) */
   prepaidAmount: money.nullable().optional(),
+  /** Paket bilan ochilgan bo'lsa — paket nomi (ekranda ko'rsatiladi) */
+  packageName: z.string().nullable().optional(),
   signature: z.string(),
   /** Agent soat farqini hisoblashi uchun */
   serverTime: isoDate,

@@ -40,7 +40,7 @@ export class SessionsController {
     @CurrentTgUser() user: User,
     @Body(new ZodValidationPipe(startSessionSchema)) body: StartSessionInput,
   ) {
-    return this.sessions.start(user.id, body.token);
+    return this.sessions.start(user.id, body.token, body.packageId);
   }
 
   @Post('sessions/:sessionId/end')

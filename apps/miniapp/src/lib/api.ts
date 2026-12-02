@@ -68,6 +68,8 @@ export interface SessionDto {
   chargedMinutes: number;
   totalCharged: string;
   endReason: string | null;
+  /** Paket bilan boshlangan bo'lsa */
+  packageName?: string | null;
   pc: { number: number };
   club: { name: string };
 }
@@ -79,6 +81,8 @@ export interface QrPreview {
   tariff: { id: string; name: string; pricePerHour: string; pricePerMinute: string } | null;
   balance: string;
   minRequired: string;
+  /** Hozir boshlash mumkin bo'lgan paketlar */
+  packages: { id: string; name: string; price: string; minutes: number; affordable: boolean }[];
   hasActiveSession: boolean;
   canStart: boolean;
 }
@@ -117,7 +121,11 @@ export const endpoints = {
       '/me/wallet/ledger?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
     ),
   qrPreview: (token: string) => api<QrPreview>('/sessions/qr/' + encodeURIComponent(token)),
-  start: (token: string) => api<SessionDto>('/sessions/start', { method: 'POST', body: { token } }),
+  start: (token: string, packageId?: string) =>
+    api<SessionDto>('/sessions/start', {
+      method: 'POST',
+      body: packageId ? { token, packageId } : { token },
+    }),
   end: (id: string) => api<SessionDto>('/sessions/' + id + '/end', { method: 'POST' }),
   paymentOptions: () => api<PaymentOptions>('/me/payments/options'),
   createPayment: (provider: OnlineProvider, amount: string) =>
