@@ -39,9 +39,9 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm p-6">
+      <Card className="w-full max-w-sm p-7 shadow-lg shadow-primary/5">
         <div className="mb-6">
-          <div className="text-primary text-2xl font-bold">{t('app.name')}</div>
+          <div className="text-2xl font-extrabold tracking-tight">{t('app.name')}</div>
           <h1 className="text-muted-foreground mt-1 text-sm">{t('login.title')}</h1>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">

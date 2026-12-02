@@ -6,6 +6,7 @@ import { ApiError } from './lib/api';
 import { parsePcStartParam } from './lib/start-param';
 import { getWebApp } from './lib/telegram';
 import type { Route } from './lib/router';
+import '@fontsource-variable/manrope';
 import './styles.css';
 
 const wa = getWebApp();

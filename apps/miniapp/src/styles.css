@@ -3,18 +3,18 @@
  * va tema o'zgarganda yangilaydi. Brauzerda (dev) — zaxira ranglar.
  */
 :root {
-  --bg: var(--tg-theme-secondary-bg-color, #f1f1f4);
+  --bg: var(--tg-theme-secondary-bg-color, #f3f5fa);
   --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
-  --text: var(--tg-theme-text-color, #111111);
-  --hint: var(--tg-theme-hint-color, #8a8a8e);
-  --link: var(--tg-theme-link-color, #2481cc);
-  --accent: var(--tg-theme-button-color, #2481cc);
+  --text: var(--tg-theme-text-color, #0b1220);
+  --hint: var(--tg-theme-hint-color, #6b7487);
+  --link: var(--tg-theme-link-color, #4f5bff);
+  --accent: var(--tg-theme-button-color, #4f5bff);
   --accent-text: var(--tg-theme-button-text-color, #ffffff);
-  --destructive: var(--tg-theme-destructive-text-color, #e53935);
+  --destructive: var(--tg-theme-destructive-text-color, #f04438);
   --section-header: var(--tg-theme-section-header-text-color, var(--hint));
   --separator: var(--tg-theme-section-separator-color, rgba(0, 0, 0, 0.08));
-  --ok: #2e9e5b;
-  --radius: 14px;
+  --ok: #12b76a;
+  --radius: 18px;
   color-scheme: light dark;
 }
 
@@ -28,7 +28,12 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    'Manrope Variable',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
@@ -45,14 +50,17 @@ button {
 }
 
 .page-header h1 {
-  font-size: 22px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   margin: 4px 0 16px;
 }
 
 h2 {
   font-size: 13px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--section-header);
   margin: 24px 4px 8px;
 }
@@ -91,12 +99,27 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding: 20px;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #000));
+  color: var(--accent-text);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.balance-card .muted,
+.balance-card .row span:first-child {
+  color: color-mix(in srgb, var(--accent-text) 75%, transparent);
+}
+
+.balance-card .row {
+  margin-top: 8px;
+  border-top-color: color-mix(in srgb, var(--accent-text) 20%, transparent);
 }
 
 .balance {
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .hint {
@@ -105,10 +128,16 @@ h2 {
 }
 
 .qr-icon {
-  font-size: 56px;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 4px auto 12px;
+  border-radius: 20px;
+  font-size: 40px;
   line-height: 1;
   color: var(--accent);
-  margin-bottom: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .session-card {
@@ -144,7 +173,8 @@ h2 {
 
 .timer {
   font-size: 48px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   margin: 12px 0 16px;
 }
@@ -222,7 +252,7 @@ h2 {
 }
 
 .amount {
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -258,7 +288,7 @@ h2 {
   margin-top: 8px;
   padding: 10px 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
@@ -322,7 +352,8 @@ h2 {
 }
 
 .chip {
-  padding: 8px 14px;
+  padding: 8px 16px;
+  font-weight: 600;
   border: 1px solid var(--separator);
   border-radius: 999px;
   background: none;
@@ -341,7 +372,7 @@ h2 {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--separator);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--bg);
   color: var(--text);
   font-size: 16px;

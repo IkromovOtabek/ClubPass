@@ -251,8 +251,8 @@ function PcCard({
     <Card
       className={cn(
         'flex flex-col gap-3 p-4',
-        pc.status === 'IN_USE' && 'border-primary/40',
-        pc.status === 'OFFLINE' && 'opacity-70',
+        pc.status === 'IN_USE' && 'border-primary/50 ring-primary/10 ring-4',
+        pc.status === 'OFFLINE' && 'bg-muted/40',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -299,7 +299,7 @@ function PcCard({
             <Button
               size="sm"
               className="flex-1"
-              variant={primary.danger ? 'danger' : pc.status === 'IN_USE' ? 'outline' : 'default'}
+              variant={primary.danger ? 'danger' : pc.status === 'IDLE' ? 'default' : 'outline'}
               disabled={busy || (primary.label === t('hall.openCash') && !hasShift)}
               loading={busy}
               onClick={primary.run}

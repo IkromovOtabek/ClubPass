@@ -94,15 +94,16 @@ function Shell({ children }: { children: ReactNode }) {
   const nav = NAV.filter((n) => !n.roles || n.roles.includes(club.role));
 
   const sidebar = (
-    <aside className="bg-sidebar flex h-full w-60 flex-col text-slate-300">
+    <aside className="bg-sidebar border-border text-muted-foreground flex h-full w-60 flex-col border-r">
       <div className="px-5 pt-5 pb-4">
-        <div className="text-lg font-bold text-white">{t('app.name')}</div>
+        <div className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground">
+          <span className="bg-primary text-primary-foreground grid h-7 w-7 place-items-center rounded-lg">
+            <Gamepad2 className="h-4 w-4" />
+          </span>
+          {t('app.name')}
+        </div>
         {clubs.length > 1 ? (
-          <Select
-            className="mt-2 border-slate-700 bg-slate-800 text-slate-100"
-            value={club.id}
-            onChange={(e) => setClubId(e.target.value)}
-          >
+          <Select className="mt-3" value={club.id} onChange={(e) => setClubId(e.target.value)}>
             {clubs.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -110,9 +111,9 @@ function Shell({ children }: { children: ReactNode }) {
             ))}
           </Select>
         ) : (
-          <div className="mt-1 truncate text-sm text-slate-400">{club.name}</div>
+          <div className="text-foreground mt-3 truncate text-sm font-semibold">{club.name}</div>
         )}
-        <div className="mt-1 text-xs text-slate-500">{t(`role.${club.role}`)}</div>
+        <div className="mt-0.5 text-xs">{t(`role.${club.role}`)}</div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 px-3">
         {nav.map((n) => {
@@ -123,8 +124,8 @@ function Shell({ children }: { children: ReactNode }) {
               href={n.href}
               onClick={() => setOpen(false)}
               className={cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                active ? 'bg-white/10 text-white' : 'hover:bg-white/5 hover:text-white',
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                active ? 'bg-primary/10 text-primary' : 'hover:bg-muted hover:text-foreground',
               )}
             >
               <n.icon className="h-4 w-4" />
@@ -133,12 +134,10 @@ function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <div className="flex flex-col gap-1 border-t border-white/10 p-3 text-sm">
+      <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
         <div className="flex items-center justify-between px-3 py-1.5">
           <span className="flex items-center gap-2 text-xs">
-            <span
-              className={cn('h-2 w-2 rounded-full', connected ? 'bg-green-500' : 'bg-red-500')}
-            />
+            <span className={cn('h-2 w-2 rounded-full', connected ? 'bg-success' : 'bg-danger')} />
             {connected ? t('nav.live') : t('nav.offline')}
           </span>
           <button
@@ -146,7 +145,7 @@ function Shell({ children }: { children: ReactNode }) {
             onClick={() => setSound(!sound)}
             title={t('orders.sound')}
             aria-label={t('orders.sound')}
-            className="rounded p-1 hover:bg-white/10"
+            className="hover:bg-muted hover:text-foreground rounded p-1"
           >
             {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
           </button>
@@ -154,7 +153,7 @@ function Shell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={logout}
-          className="flex items-center gap-3 rounded-md px-3 py-2 hover:bg-white/5 hover:text-white"
+          className="hover:bg-muted hover:text-foreground flex items-center gap-3 rounded-lg px-3 py-2 font-medium"
         >
           <LogOut className="h-4 w-4" />
           {t('nav.logout')}
@@ -171,7 +170,7 @@ function Shell({ children }: { children: ReactNode }) {
           {sidebar}
           <button
             type="button"
-            className="flex-1 bg-black/40"
+            className="flex-1 bg-black/30"
             onClick={() => setOpen(false)}
             aria-label={t('common.close')}
           />

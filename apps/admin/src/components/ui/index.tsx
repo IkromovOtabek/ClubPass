@@ -16,9 +16,9 @@ import { cn } from '@/lib/cn';
 // shadcn/ui uslubidagi minimal komponentlar (Tailwind)
 
 const buttonVariants = {
-  default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+  default: 'bg-primary text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary/90',
   secondary: 'bg-muted text-foreground hover:bg-muted/70',
-  outline: 'border border-border bg-transparent hover:bg-muted',
+  outline: 'border border-border bg-card hover:bg-muted',
   ghost: 'hover:bg-muted',
   danger: 'bg-danger text-white hover:bg-danger/90',
   success: 'bg-success text-white hover:bg-success/90',
@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors',
         'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
         'disabled:pointer-events-none disabled:opacity-50',
         buttonVariants[variant],
@@ -69,7 +69,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       <input
         ref={ref}
         className={cn(
-          'border-border bg-background h-9 w-full rounded-md border px-3 text-sm',
+          'border-border bg-card h-9 w-full rounded-lg border px-3 text-sm',
           'placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
           'disabled:opacity-50',
           className,
@@ -84,7 +84,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={cn(
-        'border-border bg-background h-9 w-full rounded-md border px-2 text-sm',
+        'border-border bg-card h-9 w-full rounded-lg border px-2 text-sm',
         'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
         className,
       )}
@@ -119,7 +119,10 @@ export function Field({
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('border-border bg-card rounded-lg border shadow-xs', className)}
+      className={cn(
+        'border-border bg-card rounded-xl border shadow-[0_1px_2px_rgb(16_24_40/0.04)]',
+        className,
+      )}
       {...props}
     />
   );
@@ -149,10 +152,10 @@ export function CardHeader({
 
 const badgeTones = {
   neutral: 'bg-muted text-muted-foreground',
-  green: 'bg-success/15 text-success',
+  green: 'bg-success/12 text-success',
   blue: 'bg-primary/15 text-primary',
-  amber: 'bg-warning/20 text-warning-foreground',
-  red: 'bg-danger/15 text-danger',
+  amber: 'bg-warning/15 text-warning-foreground',
+  red: 'bg-danger/12 text-danger',
 } as const;
 
 export function Badge({
@@ -163,7 +166,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
         badgeTones[tone],
         className,
       )}
@@ -203,7 +206,7 @@ export function Dialog({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        'bg-card text-foreground m-auto w-[calc(100%-2rem)] max-w-md rounded-lg p-0 shadow-xl backdrop:bg-black/40',
+        'bg-card text-foreground m-auto w-[calc(100%-2rem)] max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/40',
         className,
       )}
     >
@@ -263,7 +266,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-bold">{title}</h1>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
