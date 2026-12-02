@@ -258,6 +258,8 @@ model Session {
   openedById     String?        @db.Uuid
   /// Naqd: oldindan kelishilgan daqiqalar (tugagach qulf). null — "Chiqish"gacha.
   prepaidMinutes Int?
+  /// Naqd: admin summa bilan ochgan bo'lsa — mijoz bergan summa, tiyin (ekranda ko'rsatiladi)
+  prepaidAmount  BigInt?
   /// Naqd sessiya qaysi kassa smenasiga tegishli
   shiftId        String?        @db.Uuid
   tariffId       String         @db.Uuid
@@ -312,6 +314,8 @@ model Game {
   exePath   String
   args      String?
   iconUrl   String?
+  /// Launcher'dagi guruh (masalan "Shooter", "MOBA"); null — "Boshqa"
+  groupName String?
   sortOrder Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())

@@ -7,6 +7,7 @@ import { useClubMutation, useGames } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { t } from '@/i18n';
 import {
+  Badge,
   Button,
   Card,
   Dialog,
@@ -54,6 +55,7 @@ export default function GamesPage() {
             <thead className="text-muted-foreground border-border border-b text-left text-xs">
               <tr>
                 <th className="px-4 py-2 font-medium">{t('common.name')}</th>
+                <th className="px-4 py-2 font-medium">{t('games.group')}</th>
                 <th className="px-4 py-2 font-medium">{t('games.exePath')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('common.order')}</th>
                 <th className="px-4 py-2 font-medium">{t('common.active')}</th>
@@ -70,6 +72,11 @@ export default function GamesPage() {
                       )}
                       {g.name}
                     </span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <Badge tone={g.groupName ? 'blue' : 'neutral'}>
+                      {g.groupName ?? t('games.noGroup')}
+                    </Badge>
                   </td>
                   <td className="text-muted-foreground px-4 py-2 font-mono text-xs">
                     {g.exePath}
@@ -102,12 +109,29 @@ export default function GamesPage() {
           </table>
         )}
       </Card>
-      {edit && <GameDialog game={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && (
+        <GameDialog
+          game={edit === 'new' ? null : edit}
+          groups={[
+            ...new Set((games.data ?? []).flatMap((g) => (g.groupName ? [g.groupName] : []))),
+          ]}
+          onClose={() => setEdit(null)}
+        />
+      )}
     </>
   );
 }
 
-function GameDialog({ game, onClose }: { game: Game | null; onClose: () => void }) {
+function GameDialog({
+  game,
+  groups,
+  onClose,
+}: {
+  game: Game | null;
+  groups: string[];
+  onClose: () => void;
+}) {
+  const [groupName, setGroupName] = useState(game?.groupName ?? '');
   const [name, setName] = useState(game?.name ?? '');
   const [exePath, setExePath] = useState(game?.exePath ?? '');
   const [args, setArgs] = useState(game?.args ?? '');
@@ -125,6 +149,7 @@ function GameDialog({ game, onClose }: { game: Game | null; onClose: () => void 
         exePath: exePath.trim(),
         args: args.trim() || null,
         iconUrl: iconUrl.trim() || null,
+        groupName: groupName.trim() || null,
         sortOrder: Number(sortOrder) || 0,
       },
     }),
@@ -162,6 +187,19 @@ function GameDialog({ game, onClose }: { game: Game | null; onClose: () => void 
             maxLength={260}
             onChange={(e) => setExePath(e.target.value)}
           />
+        </Field>
+        <Field label={t('games.group')} hint={t('games.groupHint')}>
+          <Input
+            value={groupName}
+            maxLength={40}
+            list="game-groups"
+            onChange={(e) => setGroupName(e.target.value)}
+          />
+          <datalist id="game-groups">
+            {groups.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
         </Field>
         <Field label={t('games.args')}>
           <Input value={args} maxLength={500} onChange={(e) => setArgs(e.target.value)} />

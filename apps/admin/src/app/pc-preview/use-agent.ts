@@ -31,7 +31,10 @@ export interface AgentSession {
   paidUntil: number;
   balance: string;
   totalCharged: string;
+  pricePerMinute: string;
   prepaidMinutes: number | null;
+  /** Naqd, summa bilan ochilgan: mijoz bergan summa (tiyin) */
+  prepaidAmount: string | null;
 }
 
 export interface AgentView {
@@ -128,6 +131,8 @@ export function useAgent(agentKey: string) {
           balance: p.balance,
           totalCharged: p.totalCharged,
           prepaidMinutes: p.prepaidMinutes,
+          pricePerMinute: p.pricePerMinute,
+          prepaidAmount: p.prepaidAmount ?? null,
         },
       });
     });

@@ -134,6 +134,8 @@ export const sessionStartSchema = z.object({
   /** Shu paytgacha hisoblangan (naqdda — to'lanadigan) summa */
   totalCharged: money,
   prepaidMinutes: z.number().int().positive().nullable(),
+  /** Naqd, summa bilan ochilgan: mijoz bergan summa (tiyin) */
+  prepaidAmount: money.nullable().optional(),
   signature: z.string(),
   /** Agent soat farqini hisoblashi uchun */
   serverTime: isoDate,
@@ -176,6 +178,8 @@ export const catalogSchema = z.object({
       exePath: z.string(),
       args: z.string().nullable(),
       iconUrl: z.string().nullable(),
+      /** Launcher guruhi; null — "Boshqa" */
+      group: z.string().nullable().optional(),
     }),
   ),
   menu: z.array(

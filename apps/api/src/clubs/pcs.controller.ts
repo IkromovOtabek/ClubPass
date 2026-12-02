@@ -196,7 +196,7 @@ export class PcsController {
   ) {
     await this.scope.pc(clubId, pcId);
     const shift = await this.shifts.requireOpen(clubId);
-    return this.sessions.startCash(pcId, admin.userId, shift.id, body.prepaidMinutes);
+    return this.sessions.startCash(pcId, admin.userId, shift.id, body);
   }
 
   /** PC'dagi faol sessiyani yopish (naqdda javobdagi totalCharged — olinadigan summa). */

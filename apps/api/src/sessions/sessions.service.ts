@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   GoneException,
   Injectable,
@@ -178,9 +179,15 @@ export class SessionsService {
 
   /**
    * Admin PC'ni naqd to'laydigan mijoz uchun ochadi. Daqiqalar xuddi shu tarif bo'yicha hisoblanadi,
-   * summa joriy kassa smenasiga tushadi. `prepaidMinutes` berilsa — shuncha daqiqadan keyin qulf.
+   * summa joriy kassa smenasiga tushadi. `prepaidMinutes` berilsa — shuncha daqiqadan keyin qulf;
+   * `prepaidAmount` (mijoz bergan summa) berilsa — daqiqalar tarif bo'yicha hisoblanadi.
    */
-  async startCash(pcId: string, staffUserId: string, shiftId: string, prepaidMinutes?: number) {
+  async startCash(
+    pcId: string,
+    staffUserId: string,
+    shiftId: string,
+    prepaid: { prepaidMinutes?: number; prepaidAmount?: bigint } = {},
+  ) {
     const ctx = await this.loadStartContext(pcId);
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
       throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
@@ -188,6 +195,13 @@ export class SessionsService {
     if (!ctx.tariff) throw new ConflictException("Bu zonada hozir amal qiladigan tarif yo'q");
     const tariff = ctx.tariff;
     const now = this.clock.now();
+    let prepaidMinutes = prepaid.prepaidMinutes ?? null;
+    if (prepaid.prepaidAmount !== undefined) {
+      const minutes = prepaid.prepaidAmount / ctx.perMinute;
+      if (minutes < 1n) throw new BadRequestException('Summa bir daqiqaga ham yetmaydi');
+      if (minutes > 24n * 60n) throw new BadRequestException('Bir sessiya 24 soatdan oshmasin');
+      prepaidMinutes = Number(minutes);
+    }
 
     const session = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.pc.updateMany({
@@ -201,7 +215,8 @@ export class SessionsService {
           payMode: SessionPayMode.CASH,
           openedById: staffUserId,
           shiftId,
-          prepaidMinutes: prepaidMinutes ?? null,
+          prepaidMinutes,
+          prepaidAmount: prepaid.prepaidAmount ?? null,
           tariffId: tariff.id,
           clubId: ctx.pc.clubId,
           startedAt: now,
@@ -470,6 +485,7 @@ export class SessionsService {
       payMode: session.payMode,
       totalCharged: session.totalCharged.toString(),
       prepaidMinutes: session.prepaidMinutes,
+      prepaidAmount: session.prepaidAmount?.toString() ?? null,
       signature: signPaidUntil(agentKeyHash ?? '', session.pcId, session.id, session.paidUntil),
       serverTime: this.clock.now().toISOString(),
     };

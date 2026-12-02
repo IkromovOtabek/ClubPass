@@ -7,6 +7,7 @@ import { ServerToAdminEvent, WsNamespace } from '@clubpass/shared';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
+import { announce } from './speech';
 import { clubKey, useClub } from './club';
 import type { OrderView, Pc, PcStatusPayload, SessionUpdatedPayload } from './types';
 
@@ -20,23 +21,12 @@ const RealtimeContext = createContext({
   setSound: (_v: boolean) => {},
 });
 
-/** Yangi buyurtma uchun qisqa signal (fayl kerak emas) */
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.6);
-    osc.onended = () => void ctx.close();
-  } catch {
-    // brauzer ovozga ruxsat bermagan
-  }
+/** Sessiya tugash sababi → ovozli xabar turi (admin yopgani va sinov tozalashlari — jim) */
+function endKind(reason: string | null): 'time' | 'self' | null {
+  if (reason === 'USER_REQUEST' || reason === 'AGENT_REQUEST') return 'self';
+  if (reason === 'NO_BALANCE' || reason === 'PREPAID_OVER' || reason === 'AGENT_OFFLINE')
+    return 'time';
+  return null;
 }
 
 /**
@@ -60,6 +50,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     soundRef.current = sound;
   }, [sound]);
   const seenOrders = useRef(new Set<string>());
+  const seenEnds = useRef(new Set<string>());
 
   useEffect(() => {
     const clubId = club.id;
@@ -90,6 +81,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (s.payMode === 'CASH' && s.status !== 'ACTIVE') {
         void qc.invalidateQueries({ queryKey: clubKey(clubId, 'shift') });
       }
+      // Vaqt tugadi yoki mijoz o'zi yakunladi — ovozli xabar (admin o'zi yopganda emas)
+      const kind = s.status === 'ACTIVE' ? null : endKind(s.endReason);
+      if (kind && !seenEnds.current.has(s.sessionId)) {
+        seenEnds.current.add(s.sessionId);
+        const n = qc
+          .getQueryData<Pc[]>(clubKey(clubId, 'pcs'))
+          ?.find((p) => p.id === s.pcId)?.number;
+        if (n !== undefined) {
+          const text = t(kind === 'self' ? 'voice.selfEnded' : 'voice.timeOver', { n });
+          toast(text, 'info');
+          if (soundRef.current) announce(text);
+        }
+      }
     });
 
     socket.on(ServerToAdminEvent.OrderUpdated, (o: OrderView) => {
@@ -99,7 +103,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (o.status === 'NEW' && !seenOrders.current.has(o.id)) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
-        if (soundRef.current) beep();
+        if (soundRef.current) announce(t('voice.newOrder', { n: o.pcNumber }));
       }
     });
 

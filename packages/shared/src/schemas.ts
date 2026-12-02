@@ -129,15 +129,22 @@ export type AgentPairInput = z.infer<typeof agentPairSchema>;
 
 // --- Naqd sessiya va kassa smenasi ---
 /** Admin PC'ni naqd to'laydigan mijoz uchun ochadi */
-export const openCashSessionSchema = z.object({
-  /** Oldindan kelishilgan daqiqalar (tugagach qulf); bo'sh — "Chiqish"gacha */
-  prepaidMinutes: z
-    .number()
-    .int()
-    .min(1)
-    .max(24 * 60)
-    .optional(),
-});
+export const openCashSessionSchema = z
+  .object({
+    /** Oldindan kelishilgan daqiqalar (tugagach qulf); bo'sh — "Chiqish"gacha */
+    prepaidMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 60)
+      .optional(),
+    /** Mijoz bergan summa (tiyin): daqiqalar tarif bo'yicha hisoblanadi */
+    prepaidAmount: positiveTiyinSchema.optional(),
+  })
+  .refine(
+    (v) => v.prepaidMinutes === undefined || v.prepaidAmount === undefined,
+    'Daqiqa yoki summadan faqat bittasini kiriting',
+  );
 export type OpenCashSessionInput = z.infer<typeof openCashSessionSchema>;
 
 /** Nolga ham ruxsat: naqd summa (tiyin) satri */
@@ -169,6 +176,8 @@ const gameFields = z.object({
     .regex(/^[A-Za-z]:\\.+\.exe$/i, "To'liq .exe yo'li kerak, masalan C:\\Games\\cs2.exe"),
   args: z.string().trim().max(500).nullable().optional(),
   iconUrl: z.url().max(500).nullable().optional(),
+  /** Launcher guruhi (masalan "Shooter"); null — "Boshqa" */
+  groupName: z.string().trim().min(1).max(40).nullable().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   isActive: z.boolean().optional(),
 });

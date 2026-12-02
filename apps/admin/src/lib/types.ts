@@ -55,6 +55,7 @@ export interface AdminSession {
   totalCharged: string;
   pricePerMinute: string;
   prepaidMinutes: number | null;
+  prepaidAmount: string | null;
   pc: { id: string; number: number };
   tariff: { name: string };
   user: { id: string; firstName: string | null; phone: string | null } | null;
@@ -101,6 +102,7 @@ export interface Game {
   exePath: string;
   args: string | null;
   iconUrl: string | null;
+  groupName: string | null;
   sortOrder: number;
   isActive: boolean;
 }

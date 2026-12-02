@@ -13,7 +13,7 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { useClub } from '@/lib/club';
-import { formatElapsed, formatMinutes, formatSum } from '@/lib/money';
+import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/money';
 import { useActiveSessions, useClubMutation, usePcs, useShift, useZones } from '@/lib/queries';
 import type { AdminSession, Pc } from '@/lib/types';
 import { cn } from '@/lib/cn';
@@ -339,9 +339,14 @@ function PcCard({
           </div>
           {session.payMode === 'CASH' && (
             <div className="text-muted-foreground text-xs">
-              {session.prepaidMinutes
-                ? t('hall.prepaid', { m: formatMinutes(session.prepaidMinutes) })
-                : t('hall.untilExit')}
+              {session.prepaidAmount
+                ? t('hall.prepaidAmount', {
+                    sum: formatSum(session.prepaidAmount),
+                    m: formatMinutes(session.prepaidMinutes ?? 0),
+                  })
+                : session.prepaidMinutes
+                  ? t('hall.prepaid', { m: formatMinutes(session.prepaidMinutes) })
+                  : t('hall.untilExit')}
             </div>
           )}
         </div>
@@ -409,14 +414,32 @@ function PcCard({
   );
 }
 
+type CashMode = 'amount' | 'minutes' | 'open';
+
 function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
+  const [mode, setMode] = useState<CashMode>('amount');
   const [minutes, setMinutes] = useState('');
-  const value = minutes.trim() === '' ? undefined : Number(minutes);
-  const invalid = value !== undefined && (!Number.isInteger(value) || value < 1 || value > 1440);
+  const [amount, setAmount] = useState('');
+  const minuteValue = minutes.trim() === '' ? undefined : Number(minutes);
+  const amountTiyin = amount.trim() === '' ? null : sumInputToTiyin(amount);
+  const invalid =
+    mode === 'minutes'
+      ? minuteValue === undefined ||
+        !Number.isInteger(minuteValue) ||
+        minuteValue < 1 ||
+        minuteValue > 1440
+      : mode === 'amount'
+        ? amountTiyin === null || BigInt(amountTiyin) <= 0n
+        : false;
   const open = useClubMutation<void>(
     () => ({
       path: `/pcs/${pc.id}/cash-session`,
-      body: value === undefined ? {} : { prepaidMinutes: value },
+      body:
+        mode === 'minutes'
+          ? { prepaidMinutes: minuteValue }
+          : mode === 'amount'
+            ? { prepaidAmount: amountTiyin }
+            : {},
     }),
     {
       invalidate: ['pcs', 'activeSessions', 'sessions'],
@@ -440,15 +463,48 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
         </>
       }
     >
-      <Field label={t('hall.prepaidLabel')} hint={t('hall.prepaidHint')}>
-        <Input
-          inputMode="numeric"
-          autoFocus
-          value={minutes}
-          onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
-          placeholder="60"
-        />
-      </Field>
+      <div className="flex flex-col gap-4">
+        <div className="border-border grid grid-cols-3 gap-1 rounded-xl border p-1">
+          {(['amount', 'minutes', 'open'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={cn(
+                'rounded-lg py-1.5 text-sm font-semibold transition-colors',
+                mode === m
+                  ? 'bg-primary text-white'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t(`hall.cashMode.${m}`)}
+            </button>
+          ))}
+        </div>
+        {mode === 'amount' && (
+          <Field label={t('hall.prepaidAmountLabel')} hint={t('hall.prepaidAmountHint')}>
+            <Input
+              inputMode="decimal"
+              autoFocus
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="5000"
+            />
+          </Field>
+        )}
+        {mode === 'minutes' && (
+          <Field label={t('hall.prepaidLabel')} hint={t('hall.prepaidHint')}>
+            <Input
+              inputMode="numeric"
+              autoFocus
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
+              placeholder="60"
+            />
+          </Field>
+        )}
+        {mode === 'open' && <p className="text-muted-foreground text-sm">{t('hall.untilExit')}</p>}
+      </div>
     </Dialog>
   );
 }

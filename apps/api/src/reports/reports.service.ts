@@ -75,6 +75,7 @@ export class ReportsService {
         totalCharged: true,
         pricePerMinute: true,
         prepaidMinutes: true,
+        prepaidAmount: true,
         pc: { select: { id: true, number: true } },
         tariff: { select: { name: true } },
         user: { select: { id: true, firstName: true, phone: true } },

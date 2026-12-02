@@ -235,6 +235,42 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
       const s = await prisma.session.findFirstOrThrow({ where: { pcId: pc.id } });
       expect(s.totalCharged).toBe(PER_MIN * 2n);
     });
+
+    it('summa bilan ochilsa daqiqalar tarifdan hisoblanadi va agentga summa boradi', async () => {
+      const { pc, auth, agent, base } = await setup('CASHIER');
+      await http
+        .post(base + '/shifts')
+        .set(auth)
+        .send({})
+        .expect(201);
+      // Bir daqiqaga yetmaydi; daqiqa va summa birga — 400
+      await http
+        .post(base + '/pcs/' + pc.id + '/cash-session')
+        .set(auth)
+        .send({ prepaidAmount: String(PER_MIN - 1n) })
+        .expect(400);
+      await http
+        .post(base + '/pcs/' + pc.id + '/cash-session')
+        .set(auth)
+        .send({ prepaidAmount: '10000', prepaidMinutes: 5 })
+        .expect(400);
+
+      const unlocked = waitFor<{ prepaidMinutes: number; prepaidAmount: string }>(
+        agent,
+        'unlocked',
+      );
+      const s = await http
+        .post(base + '/pcs/' + pc.id + '/cash-session')
+        .set(auth)
+        .send({ prepaidAmount: String(PER_MIN * 3n + 50n) })
+        .expect(201);
+      expect(s.body).toMatchObject({
+        prepaidMinutes: 3,
+        prepaidAmount: String(PER_MIN * 3n + 50n),
+      });
+      const start = await unlocked;
+      expect(start).toMatchObject({ prepaidMinutes: 3, prepaidAmount: String(PER_MIN * 3n + 50n) });
+    });
   });
 
   describe("o'yinlar katalogi va menyu", () => {
@@ -250,7 +286,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
       await http
         .post(base + '/games')
         .set(auth)
-        .send({ name: 'Dota 2', exePath: 'C:\\Games\\dota2.exe' })
+        .send({ name: 'Dota 2', exePath: 'C:\\Games\\dota2.exe', groupName: 'MOBA' })
         .expect(201);
       await http
         .post(base + '/games')
@@ -271,6 +307,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
 
       const catalog = await agent.catalog();
       expect(catalog?.games.map((g) => g.name)).toEqual(['Dota 2']);
+      expect(catalog?.games[0]?.group).toBe('MOBA');
       expect(catalog?.menu[0]).toMatchObject({ name: 'Ichimliklar' });
       expect(catalog?.menu[0]!.items.map((i) => i.name)).toEqual(['Chips', 'Cola 0.5']);
     });

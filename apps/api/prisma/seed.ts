@@ -108,22 +108,29 @@ async function main(): Promise<void> {
   }
 
   // Dev: launcher o'yinlari va bar menyusi (namunaviy)
-  const games: [string, string][] = [
+  const games: [string, string, string][] = [
     [
       'Counter-Strike 2',
       'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe',
+      'Shooter',
     ],
     [
       'Dota 2',
       'C:\\Program Files (x86)\\Steam\\steamapps\\common\\dota 2 beta\\game\\bin\\win64\\dota2.exe',
+      'MOBA',
     ],
-    ['Bloknot (sinov)', 'C:\\Windows\\System32\\notepad.exe'],
+    ['Bloknot (sinov)', 'C:\\Windows\\System32\\notepad.exe', 'Dasturlar'],
   ];
-  for (const [i, [name, exePath]] of games.entries()) {
+  for (const [i, [name, exePath, groupName]] of games.entries()) {
     await prisma.game.upsert({
       where: { clubId_name: { clubId: club.id, name } },
       update: {},
-      create: { clubId: club.id, name, exePath, sortOrder: i },
+      create: { clubId: club.id, name, exePath, groupName, sortOrder: i },
+    });
+    // Oldin guruhsiz yaratilganlarga guruh beriladi (qo'lda o'zgartirilgani tegilmaydi)
+    await prisma.game.updateMany({
+      where: { clubId: club.id, name, groupName: null },
+      data: { groupName },
     });
   }
   const menu: Record<string, [string, bigint][]> = {

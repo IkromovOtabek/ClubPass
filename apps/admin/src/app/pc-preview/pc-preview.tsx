@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  Banknote,
   Clock,
   Gamepad2,
   ListChecks,
@@ -24,6 +25,14 @@ import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
 import { WS_URL, useAgent, type AgentSession, type AgentView } from './use-agent';
+import {
+  DEFAULT_SETTINGS,
+  SettingsBar,
+  TopLeftHud,
+  secondsLeft,
+  useTimeWarnings,
+  type PcSettings,
+} from './pc-hud';
 
 const MINIAPP_URL = process.env.NEXT_PUBLIC_MINIAPP_URL ?? 'http://localhost:5173';
 /** Ilovani yuklab olish: API telefon turiga qarab App Store / Google Play'ga yo'naltiradi */
@@ -32,6 +41,8 @@ const DOWNLOAD_URL = WS_URL + '/app/download';
 const neonText = 'text-cyan-300 [text-shadow:0_0_22px_rgba(34,211,238,0.75)]';
 
 type OrderFn = ReturnType<typeof useAgent>['order'];
+
+const noopSubscribe = () => () => {};
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -63,12 +74,34 @@ export function PcPreview() {
   const now = useNow() + view.clockOffset;
   const s = view.session;
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
+  const [settings, setSettings] = useState<PcSettings>(DEFAULT_SETTINGS);
+  const warn = useTimeWarnings(s, now, { on: settings.sound, volume: settings.volume });
+  // Soat, sana va sessiya faqat brauzerda — serverda chizilmaydi (hydration mos kelmasligi)
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+  if (!mounted) return null;
 
   return (
     <div
       className="fixed inset-0 flex flex-col overflow-hidden text-[#eef1f7]"
-      style={pcBackgroundStyle(view.background)}
+      style={{
+        ...pcBackgroundStyle(view.background),
+        filter: settings.brightness < 100 ? `brightness(${settings.brightness / 100})` : undefined,
+      }}
     >
+      {warn !== null && s && (
+        <div className="pointer-events-none absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-amber-300/60 bg-black/80 px-8 py-4 text-center shadow-[0_0_40px_rgba(251,191,36,0.45)] backdrop-blur">
+          <div className="text-3xl font-black text-amber-300">
+            {t('pcsim.leftMinutes', { m: warn })}
+          </div>
+          <div className="mt-1 text-white/80">
+            {s.payMode === 'CASH' ? t('pcsim.extendCash') : t('pcsim.topUpWallet')}
+          </div>
+        </div>
+      )}
       <div className="relative z-10 flex items-center justify-center gap-4 bg-black/40 px-4 py-1 text-[11px] text-white/50">
         <span>{t('pcsim.devBar', { key })}</span>
         {!unlocked && view.qr && (
@@ -84,9 +117,16 @@ export function PcPreview() {
       </div>
       <div className="relative flex min-h-0 flex-1">
         {unlocked ? (
-          <Desktop view={view} now={now} onEnd={requestEnd} onOrder={order} />
+          <Desktop
+            view={view}
+            now={now}
+            settings={settings}
+            onSettings={setSettings}
+            onEnd={requestEnd}
+            onOrder={order}
+          />
         ) : (
-          <LockScreen view={view} />
+          <LockScreen view={view} now={now} />
         )}
       </div>
     </div>
@@ -118,15 +158,16 @@ function ConnBadge({ view }: { view: AgentView }) {
 
 // ─── Qulf ekrani ────────────────────────────────────────────────────────────
 
-function LockScreen({ view }: { view: AgentView }) {
+function LockScreen({ view, now }: { view: AgentView; now: number }) {
   const [download, setDownload] = useState(false);
   const qrImg = useQrImage(view.qr?.url);
   const appImg = useQrImage(DOWNLOAD_URL);
   const img = download ? appImg : qrImg;
 
   return (
-    <div className="flex flex-1 flex-col px-14 py-10">
-      <div className="flex items-start justify-between gap-6">
+    <div className="flex flex-1 flex-col px-14 py-8">
+      <TopLeftHud now={now} />
+      <div className="mt-6 flex items-start justify-between gap-6">
         <div>
           <div className="text-lg tracking-[0.3em] text-cyan-300/70 uppercase">
             {view.ready?.clubName ?? 'ClubPass'}
@@ -206,37 +247,84 @@ function LockScreen({ view }: { view: AgentView }) {
 function Desktop({
   view,
   now,
+  settings,
+  onSettings,
   onEnd,
   onOrder,
 }: {
   view: AgentView;
   now: number;
+  settings: PcSettings;
+  onSettings: (v: PcSettings) => void;
   onEnd: (sessionId: string) => Promise<void>;
   onOrder: OrderFn;
 }) {
   const [launched, setLaunched] = useState<string | null>(null);
-  const games = view.catalog?.games ?? [];
+  const [filter, setFilter] = useState<string | null>(null);
+  const games = useMemo(() => view.catalog?.games ?? [], [view.catalog]);
+  // Guruhlar katalogdagi tartibda; guruhsizlar oxirida "Boshqa"
+  const groups = useMemo(() => {
+    const map = new Map<string, typeof games>();
+    for (const g of games) {
+      const key = g.group ?? '';
+      map.set(key, [...(map.get(key) ?? []), g]);
+    }
+    return [...map.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0));
+  }, [games]);
+  const shown = filter === null ? groups : groups.filter(([k]) => k === filter);
+  let tileIndex = 0;
+
   return (
     <>
       {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto py-10 pr-[420px] pl-14">
-        <div className="text-lg tracking-[0.3em] text-cyan-300/70 uppercase">
-          {view.ready?.clubName}
-        </div>
-        <div className={cn('text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto py-8 pr-[420px] pl-14">
+        <TopLeftHud now={now} />
+        <div className={cn('mt-6 text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
+        {groups.length > 1 && (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {[null, ...groups.map(([k]) => k)].map((k) => (
+              <button
+                key={k ?? '__all'}
+                type="button"
+                onClick={() => setFilter(k)}
+                className={cn(
+                  'rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+                  filter === k
+                    ? 'border-cyan-300 bg-cyan-300 text-black shadow-[0_0_16px_rgba(34,211,238,0.6)]'
+                    : 'border-white/15 text-white/70 hover:border-cyan-400/60 hover:text-white',
+                )}
+              >
+                {k === null ? t('pcsim.allGames') : k || t('pcsim.otherGroup')}
+              </button>
+            ))}
+          </div>
+        )}
         {games.length === 0 ? (
           <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>
         ) : (
-          <div className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-6">
-            {games.map((g, i) => (
-              <GameTile
-                key={g.id}
-                name={g.name}
-                pink={i % 2 === 1}
-                onOpen={() => setLaunched(g.name)}
-              />
-            ))}
-          </div>
+          shown.map(([group, list]) => (
+            <section key={group || '__other'} className="mt-8">
+              {groups.length > 1 && (
+                <div className="mb-4 flex items-center gap-3">
+                  <h3 className="text-xl font-black tracking-wide uppercase">
+                    {group || t('pcsim.otherGroup')}
+                  </h3>
+                  <span className="text-sm text-white/45">{list.length}</span>
+                  <div className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
+                </div>
+              )}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6">
+                {list.map((g) => (
+                  <GameTile
+                    key={g.id}
+                    name={g.name}
+                    pink={tileIndex++ % 2 === 1}
+                    onOpen={() => setLaunched(g.name)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
         )}
         {launched && (
           <div className="mt-8 self-start rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2 text-cyan-200">
@@ -244,7 +332,14 @@ function Desktop({
           </div>
         )}
       </div>
-      <SidePanel view={view} now={now} onEnd={onEnd} onOrder={onOrder} />
+      <SidePanel
+        view={view}
+        now={now}
+        settings={settings}
+        onSettings={onSettings}
+        onEnd={onEnd}
+        onOrder={onOrder}
+      />
     </>
   );
 }
@@ -290,21 +385,25 @@ function GameTile({ name, pink, onOpen }: { name: string; pink: boolean; onOpen:
 
 // ─── O'ng tepa panel (namuna: PC-bang ilovalari) ────────────────────────────
 
-type Tab = 'promo' | 'order' | 'orders';
+type Tab = 'order' | 'orders';
 
 function SidePanel({
   view,
   now,
+  settings,
+  onSettings,
   onEnd,
   onOrder,
 }: {
   view: AgentView;
   now: number;
+  settings: PcSettings;
+  onSettings: (v: PcSettings) => void;
   onEnd: (sessionId: string) => Promise<void>;
   onOrder: OrderFn;
 }) {
   const s = view.session;
-  const [tab, setTab] = useState<Tab>('promo');
+  const [tab, setTab] = useState<Tab>('orders');
   const mode = !s
     ? t('pcsim.freeMode')
     : s.payMode === 'CASH'
@@ -312,7 +411,9 @@ function SidePanel({
       : t('pcsim.walletMode');
 
   return (
-    <aside className="absolute top-4 right-4 bottom-4 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#070910]/90 shadow-[0_0_40px_rgba(34,211,238,0.15)] backdrop-blur-xl">
+    <aside className="absolute top-4 right-4 bottom-4 flex w-[380px] flex-col rounded-2xl border border-cyan-400/30 bg-[#070910]/90 shadow-[0_0_40px_rgba(34,211,238,0.15)] backdrop-blur-xl">
+      {/* Tezkor sozlamalar: quloqchin, mikrofon, sichqoncha, yorqinlik, klaviatura */}
+      <SettingsBar value={settings} onChange={onSettings} />
       {/* Sarlavha: joy raqami, zona, holat */}
       <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
         <div className="flex flex-col items-center rounded-xl border border-cyan-400/50 px-3 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)]">
@@ -354,13 +455,13 @@ function SidePanel({
             active={tab === 'order'}
             icon={ShoppingBag}
             label={t('pcsim.order')}
-            onClick={() => setTab(tab === 'order' ? 'promo' : 'order')}
+            onClick={() => setTab(tab === 'order' ? 'orders' : 'order')}
           />
           <TabButton
             active={tab === 'orders'}
             icon={ListChecks}
             label={t('pcsim.myOrders')}
-            onClick={() => setTab(tab === 'orders' ? 'promo' : 'orders')}
+            onClick={() => setTab('orders')}
           />
           <TabButton
             danger
@@ -376,10 +477,8 @@ function SidePanel({
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {tab === 'order' && s ? (
           <OrderForm view={view} session={s} onOrder={onOrder} onDone={() => setTab('orders')} />
-        ) : tab === 'orders' ? (
-          <MyOrders view={view} />
         ) : (
-          <Promo view={view} onOrder={() => setTab('order')} />
+          <MyOrders view={view} />
         )}
       </div>
     </aside>
@@ -388,8 +487,9 @@ function SidePanel({
 
 function TimeBlock({ s, now }: { s: AgentSession; now: number }) {
   const used = Math.max(0, (now - s.startedAt) / 1000);
-  const left = Math.max(0, (s.paidUntil - now) / 1000);
+  const left = secondsLeft(s, now);
   const cash = s.payMode === 'CASH';
+  const paid = cash ? s.prepaidAmount : null;
   return (
     <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-white/10">
       <div className="bg-[#070910] px-4 py-3">
@@ -402,13 +502,22 @@ function TimeBlock({ s, now }: { s: AgentSession; now: number }) {
       <div className="bg-[#070910] px-4 py-3">
         <div className="text-xs text-white/55">{t('pcsim.leftLabel')}</div>
         <div className="tabular text-3xl font-black text-fuchsia-300 [text-shadow:0_0_22px_rgba(217,70,239,0.7)]">
-          {cash && !s.prepaidMinutes ? '∞' : formatElapsed(left)}
+          {left === null ? '∞' : formatElapsed(left)}
         </div>
       </div>
+      {paid && (
+        <div className="col-span-2 flex items-center justify-between bg-[#070910] px-4 py-2.5">
+          <span className="flex items-center gap-1.5 text-sm text-white/55">
+            <Banknote className="h-4 w-4" />
+            {t('pcsim.paid')}
+          </span>
+          <span className="tabular text-lg font-bold text-emerald-300">{formatSum(paid)}</span>
+        </div>
+      )}
       <div className="col-span-2 flex items-center justify-between bg-[#070910] px-4 py-2.5">
         <span className="flex items-center gap-1.5 text-sm text-white/55">
           <Wallet className="h-4 w-4" />
-          {cash ? t('pcsim.toPay') : t('pcsim.balance')}
+          {cash ? (paid ? t('pcsim.usedSum') : t('pcsim.toPay')) : t('pcsim.balance')}
         </span>
         <span className="tabular text-lg font-bold">
           {formatSum(cash ? s.totalCharged : s.balance)}
@@ -447,48 +556,6 @@ function TabButton({
       <Icon className="h-5 w-5" />
       {label}
     </button>
-  );
-}
-
-/** Banner: bar menyusidan taomlar navbat bilan */
-function Promo({ view, onOrder }: { view: AgentView; onOrder: () => void }) {
-  const items = useMemo(() => (view.catalog?.menu ?? []).flatMap((c) => c.items), [view.catalog]);
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (items.length < 2) return;
-    const id = setInterval(() => setI((v) => v + 1), 4000);
-    return () => clearInterval(id);
-  }, [items.length]);
-  if (items.length === 0) return null;
-  const item = items[i % items.length]!;
-  return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="text-xs font-bold tracking-widest text-white/45 uppercase">
-        {t('pcsim.promo')}
-      </div>
-      <button
-        type="button"
-        onClick={onOrder}
-        className="relative flex min-h-56 flex-1 flex-col justify-end overflow-hidden rounded-2xl p-5 text-left [background:linear-gradient(135deg,rgba(34,211,238,0.35),rgba(217,70,239,0.45)),#0b0d16]"
-      >
-        <ShoppingBag className="absolute top-5 right-5 h-16 w-16 text-white/20" />
-        <div key={item.id}>
-          <div className="text-2xl leading-tight font-black">{item.name}</div>
-          <div className="mt-1 text-xl font-bold text-cyan-200">{formatSum(item.price)}</div>
-        </div>
-        <div className="mt-4 flex gap-1.5">
-          {items.map((it, k) => (
-            <span
-              key={it.id}
-              className={cn(
-                'h-1.5 rounded-full transition-all',
-                k === i % items.length ? 'w-6 bg-white' : 'w-1.5 bg-white/40',
-              )}
-            />
-          ))}
-        </div>
-      </button>
-    </div>
   );
 }
 

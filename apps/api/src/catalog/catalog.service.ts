@@ -33,6 +33,7 @@ export class CatalogService {
         exePath: g.exePath,
         args: g.args,
         iconUrl: g.iconUrl,
+        group: g.groupName,
       })),
       menu: categories
         .filter((c) => c.items.length > 0)
