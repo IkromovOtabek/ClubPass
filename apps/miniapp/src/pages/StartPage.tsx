@@ -1,9 +1,9 @@
-import { formatSum } from '@clubpass/shared/format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
 import { t } from '../i18n';
 import { ApiError, endpoints, type QrPreview } from '../lib/api';
+import { formatSum } from '../lib/format';
 import { qk } from '../lib/queries';
 import { useRouter } from '../lib/router';
 import { tokenFromQrText } from '../lib/start-param';

@@ -1,11 +1,17 @@
-export { formatSum } from '@clubpass/shared/format';
+import { formatSum as formatSumBase } from '@clubpass/shared/format';
+import { t } from '@/i18n';
+
+/** Tiyin → "12 500 so'm" (birlik joriy tilda: so'm / сум) */
+export function formatSum(tiyin: bigint | string, unit?: string): string {
+  return formatSumBase(tiyin, unit ?? t('common.sum'));
+}
 
 /**
  * Foydalanuvchi kiritgan so'm ("12 500", "12500,50") → tiyin satri ("1250050").
  * Float ishlatilmaydi. Noto'g'ri yoki 2 xonadan ko'p kasr bo'lsa — null.
  */
 export function sumInputToTiyin(input: string): string | null {
-  const clean = input.replace(/[\s\u00a0]/g, '').replace(/so'?m$/i, '');
+  const clean = input.replace(/[\s\u00a0]/g, '').replace(/(so'?m|сум)$/i, '');
   const m = /^(\d{1,14})(?:[.,](\d{1,2}))?$/.exec(clean);
   if (!m) return null;
   const whole = BigInt(m[1]!);
@@ -25,7 +31,7 @@ export function tiyinToSumInput(tiyin: string | null | undefined): string {
 export function formatMinutes(total: number): string {
   const h = Math.floor(total / 60);
   const m = Math.floor(total % 60);
-  return h > 0 ? `${h} soat ${String(m).padStart(2, '0')} daq` : `${m} daq`;
+  return h > 0 ? t('time.hm', { h, m: String(m).padStart(2, '0') }) : t('time.m', { m });
 }
 
 /** Soniyalar → "1:05:09" */

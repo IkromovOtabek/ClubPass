@@ -1,9 +1,8 @@
-import { formatSum } from '@clubpass/shared/format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { t } from '../i18n';
 import { endpoints, type OnlineProvider } from '../lib/api';
-import { sumInputToTiyin } from '../lib/format';
+import { formatSum, sumInputToTiyin } from '../lib/format';
 import { qk } from '../lib/queries';
 import { tg } from '../lib/telegram';
 import { Card, ErrorBox, Loading } from './ui';

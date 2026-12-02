@@ -1,4 +1,3 @@
-import { formatSum } from '@clubpass/shared/format';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
@@ -6,7 +5,7 @@ import { MainAction } from '../components/MainAction';
 import { TopUp } from '../components/TopUp';
 import { t, tMaybe } from '../i18n';
 import { endpoints } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatSum } from '../lib/format';
 import { qk, useMe } from '../lib/queries';
 import { tg } from '../lib/telegram';
 

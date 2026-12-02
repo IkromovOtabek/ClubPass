@@ -1,9 +1,8 @@
-import { formatSum } from '@clubpass/shared/format';
 import { useQuery } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page } from '../components/ui';
 import { t, tMaybe } from '../i18n';
 import { endpoints } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatSum } from '../lib/format';
 import { qk } from '../lib/queries';
 
 export function HistoryPage() {

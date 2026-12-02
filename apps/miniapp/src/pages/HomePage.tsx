@@ -1,11 +1,11 @@
-import { formatSum } from '@clubpass/shared/format';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
+import { LangSwitch } from '../components/LangSwitch';
 import { QrIcon } from '../components/QrIcon';
 import { t } from '../i18n';
 import { endpoints, type SessionDto } from '../lib/api';
-import { formatDuration, minutesLeft } from '../lib/format';
+import { formatDuration, formatSum, minutesLeft } from '../lib/format';
 import { qk, useActiveSession, useMe, useNow } from '../lib/queries';
 import { useRouter } from '../lib/router';
 import { tokenFromQrText } from '../lib/start-param';
@@ -32,7 +32,10 @@ export function HomePage() {
 
   return (
     <Page>
-      <p className="hello">{t('home.hello', { name: me.data.firstName ?? '' })}</p>
+      <div className="hello-row">
+        <p className="hello">{t('home.hello', { name: me.data.firstName ?? '' })}</p>
+        <LangSwitch />
+      </div>
       <Card className="balance-card">
         <span className="muted">{t('home.balance')}</span>
         <strong className="balance">{formatSum(me.data.balance)}</strong>

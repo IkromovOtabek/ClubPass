@@ -26,6 +26,7 @@ import type { StaffRole } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t, type TextKey } from '@/i18n';
 import { ErrorBox, Select, Spinner } from '@/components/ui';
+import { LanguageSwitch } from '@/components/locale';
 
 const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: StaffRole[] }[] = [
   { href: '/hall', label: 'nav.hall', icon: LayoutGrid },
@@ -135,6 +136,10 @@ function Shell({ children }: { children: ReactNode }) {
         })}
       </nav>
       <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
+        <div className="flex items-center justify-between px-3 py-1.5">
+          <span className="text-xs">{t('lang.label')}</span>
+          <LanguageSwitch />
+        </div>
         <div className="flex items-center justify-between px-3 py-1.5">
           <span className="flex items-center gap-2 text-xs">
             <span className={cn('h-2 w-2 rounded-full', connected ? 'bg-success' : 'bg-danger')} />

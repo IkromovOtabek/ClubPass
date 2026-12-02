@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { announce } from '@/lib/speech';
+import { LanguageSwitch } from '@/components/locale';
 import { t } from '@/i18n';
 import type { AgentSession } from './use-agent';
 
@@ -129,6 +130,7 @@ export function TopLeftHud({ now }: { now: number }) {
   const good = net.online && (net.ping ?? 999) < 60;
   return (
     <div className="flex flex-wrap items-center gap-3">
+      <LanguageSwitch tone="dark" className="text-sm" />
       <Chip>
         <CalendarDays className="h-4 w-4 text-cyan-300" />
         <span className="tabular font-bold">{time}</span>

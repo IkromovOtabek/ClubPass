@@ -5,6 +5,8 @@
  * qo'shilsa, shu modul ichida almashtiriladi.
  */
 
+import { getLocale } from '@/i18n';
+
 let audio: AudioContext | null = null;
 
 /** Ikki tonli qisqa signal */
@@ -34,6 +36,9 @@ export function chime(): void {
 function pickVoice(): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === 'undefined') return null;
   const voices = speechSynthesis.getVoices();
+  if (getLocale() === 'ru') {
+    return voices.find((v) => v.lang.toLowerCase().startsWith('ru')) ?? null;
+  }
   return (
     voices.find((v) => v.lang.toLowerCase().startsWith('uz')) ??
     voices.find((v) => v.lang.toLowerCase().startsWith('tr')) ??

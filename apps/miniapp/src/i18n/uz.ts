@@ -8,7 +8,9 @@ export const uz = {
     more: 'Ko‘proq',
     devMode: 'Dev rejim: Telegram’dan tashqarida',
     notInTelegram: 'Ilovani Telegram orqali oching',
+    currency: 'so‘m',
   },
+  lang: { label: 'Til', uz: 'O‘zbekcha', ru: 'Русский' },
   nav: { home: 'Bosh sahifa', wallet: 'Hamyon', history: 'Tarix' },
   home: {
     hello: 'Salom, {name}!',

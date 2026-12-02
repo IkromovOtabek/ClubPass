@@ -1,4 +1,5 @@
-import { t } from './i18n';
+import { Fragment } from 'react';
+import { t, useLocale } from './i18n';
 import { isDevBrowser } from './lib/api';
 import { RouterProvider, useRouter, type Route } from './lib/router';
 import { getWebApp } from './lib/telegram';
@@ -20,6 +21,16 @@ export function App({ initial }: { initial: Route[] }) {
 }
 
 function Screen() {
+  const locale = useLocale();
+  // Til almashganda sahifa qayta chiziladi (marshrut saqlanadi)
+  return (
+    <Fragment key={locale}>
+      <ScreenRoute />
+    </Fragment>
+  );
+}
+
+function ScreenRoute() {
   const { route } = useRouter();
   switch (route.name) {
     case 'home':

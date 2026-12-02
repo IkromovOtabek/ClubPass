@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, errorText, setToken } from '@/lib/api';
 import { t } from '@/i18n';
 import { Button, Card, Field, Input } from '@/components/ui';
+import { LanguageSwitch } from '@/components/locale';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,7 +39,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
+    <main className="relative flex min-h-screen items-center justify-center p-4">
+      <LanguageSwitch className="absolute top-4 right-4" />
       <Card className="w-full max-w-sm p-7 shadow-lg shadow-primary/5">
         <div className="mb-6">
           <div className="text-2xl font-extrabold tracking-tight">{t('app.name')}</div>

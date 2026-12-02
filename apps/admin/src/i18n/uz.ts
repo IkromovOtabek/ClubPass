@@ -2,6 +2,11 @@
 export const uz = {
   'app.name': 'ClubPass',
   'app.subtitle': 'Klub boshqaruvi',
+  'lang.label': 'Til',
+  'lang.uz': "O'zbekcha",
+  'lang.ru': 'Русский',
+  'time.hm': '{h} soat {m} daq',
+  'time.m': '{m} daq',
 
   'common.save': 'Saqlash',
   'common.cancel': 'Bekor qilish',
@@ -385,3 +390,4 @@ export const uz = {
 } as const;
 
 export type TextKey = keyof typeof uz;
+export type Dictionary = Record<TextKey, string>;

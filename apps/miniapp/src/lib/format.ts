@@ -1,3 +1,6 @@
+import { formatSum as formatSumBase } from '@clubpass/shared/format';
+import { getLocale, t } from '../i18n';
+
 /** Davomiylik: 75 s → "01:15", 3725 s → "1:02:05". */
 export function formatDuration(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
@@ -8,16 +11,14 @@ export function formatDuration(totalSec: number): string {
   return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
 }
 
-const dateFmt = new Intl.DateTimeFormat('uz-UZ', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function formatDateTime(iso: string): string {
-  return dateFmt.format(new Date(iso));
+  return new Intl.DateTimeFormat(getLocale() === 'ru' ? 'ru-RU' : 'uz-UZ', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));
 }
 
 /**
@@ -43,4 +44,9 @@ export function sumInputToTiyin(input: string): string | null {
   if (!m) return null;
   const tiyin = BigInt(m[1]!) * 100n + BigInt((m[2] ?? '').padEnd(2, '0'));
   return tiyin > 0n ? tiyin.toString() : null;
+}
+
+/** Tiyin → "12 500 so'm" (birlik joriy tilda: so'm / сум) */
+export function formatSum(tiyin: bigint | string, unit?: string): string {
+  return formatSumBase(tiyin, unit ?? t('common.currency'));
 }
