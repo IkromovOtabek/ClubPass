@@ -15,6 +15,7 @@ const clubSelect = {
   timezone: true,
   commissionBps: true,
   agentPinHash: true,
+  pcBackground: true,
   createdAt: true,
 } as const;
 
@@ -53,7 +54,7 @@ export class ClubsController {
 
   /**
    * Komissiya (commissionBps) bu yerda o'zgarmaydi — u ClubPass bilan shartnoma bo'yicha.
-   * `agentPin` o'zgarsa, ulangan agentlarga darhol `agent.config` yuboriladi.
+   * `agentPin` yoki `pcBackground` o'zgarsa, ulangan agentlarga darhol `agent.config` yuboriladi.
    */
   @Patch(':clubId')
   @AdminAuth('OWNER')
@@ -68,9 +69,10 @@ export class ClubsController {
       ...(agentPin !== undefined && { agentPinHash: agentPin ? hashAgentPin(agentPin) : null }),
     };
     const club = await this.prisma.club.update({ where: { id: clubId }, data, select: clubSelect });
-    if (agentPin !== undefined) {
+    if (agentPin !== undefined || body.pcBackground !== undefined) {
       this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
         adminPin: parseAgentPin(club.agentPinHash),
+        background: club.pcBackground,
       });
     }
     return toClubDto(club);

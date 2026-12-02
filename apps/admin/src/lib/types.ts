@@ -13,6 +13,8 @@ export interface Club {
   timezone: string;
   commissionBps: number;
   hasAgentPin: boolean;
+  /** Kompyuter ekrani foni: tayyor fon kaliti yoki https havola; null — standart */
+  pcBackground: string | null;
   role: StaffRole;
 }
 

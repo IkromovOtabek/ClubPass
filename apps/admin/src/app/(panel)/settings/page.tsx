@@ -12,10 +12,14 @@ import {
   Clock,
   Layers,
   Monitor,
+  Check,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin, tiyinToSumInput } from '@/lib/money';
 import { useClubMutation, usePcs, useTariffs, useZones } from '@/lib/queries';
+import { PC_BACKGROUND_PRESETS, isPreset, pcBackgroundStyle } from '@/lib/pc-backgrounds';
+import { cn } from '@/lib/cn';
 import type { Pc, Tariff, Zone } from '@/lib/types';
 import { t } from '@/i18n';
 import {
@@ -43,6 +47,7 @@ export default function SettingsPage() {
       <PageHeader title={t('settings.title')} icon={Settings} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ClubCard />
+        <BackgroundCard />
         <ZonesCard onConfirm={setConfirm} />
         <TariffsCard onConfirm={setConfirm} />
         <PcsCard onConfirm={setConfirm} />
@@ -71,6 +76,99 @@ export default function SettingsPage() {
         <p className="text-sm">{confirm?.text}</p>
       </Dialog>
     </>
+  );
+}
+
+// --- Kompyuter ekrani foni ---
+
+function BackgroundCard() {
+  const { club, can } = useClub();
+  const qc = useQueryClient();
+  const owner = can('OWNER');
+  const current = club.pcBackground;
+  const [url, setUrl] = useState(isPreset(current) ? '' : (current ?? ''));
+  const urlOk = /^https:\/\/\S+$/.test(url.trim());
+
+  const save = useClubMutation<string | null>(
+    (pcBackground) => ({ path: '', method: 'PATCH', body: { pcBackground } }),
+    {
+      success: t('common.saved'),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ['clubs'] }),
+    },
+  );
+  const selected = current ?? 'neon';
+
+  return (
+    <Card>
+      <CardHeader title={t('settings.background')} icon={ImageIcon} tone="sky">
+        <p className="text-muted-foreground text-xs">{t('settings.backgroundHint')}</p>
+      </CardHeader>
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+          {PC_BACKGROUND_PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              disabled={!owner || save.isPending}
+              onClick={() => save.mutate(p === 'neon' ? null : p)}
+              className={cn(
+                'group flex flex-col gap-1.5 text-left disabled:cursor-not-allowed',
+                !owner && 'opacity-80',
+              )}
+            >
+              <div
+                className={cn(
+                  'relative aspect-video w-full overflow-hidden rounded-lg ring-2 transition',
+                  selected === p ? 'ring-primary' : 'ring-transparent group-hover:ring-border',
+                )}
+                style={pcBackgroundStyle(p)}
+              >
+                {selected === p && (
+                  <Check className="bg-primary absolute top-1.5 right-1.5 h-5 w-5 rounded-full p-0.5 text-white" />
+                )}
+              </div>
+              <span className="text-xs font-semibold">{t(`settings.bg.${p}`)}</span>
+            </button>
+          ))}
+        </div>
+        <Field
+          label={t('settings.bgCustom')}
+          error={url.trim() && !urlOk ? t('settings.bgUrlInvalid') : null}
+        >
+          <div className="flex gap-2">
+            <Input
+              value={url}
+              disabled={!owner}
+              placeholder="https://…/fon.jpg"
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <Button
+              disabled={!owner || !urlOk}
+              loading={save.isPending}
+              onClick={() => save.mutate(url.trim())}
+            >
+              {t('settings.bgApply')}
+            </Button>
+          </div>
+        </Field>
+        {current && !isPreset(current) && (
+          <div className="flex items-center gap-3">
+            <div
+              className="ring-primary aspect-video w-40 rounded-lg ring-2"
+              style={pcBackgroundStyle(current)}
+            />
+            <div className="flex flex-col items-start gap-1">
+              <Badge tone="blue">{t('settings.bgCurrent')}</Badge>
+              {owner && (
+                <Button size="sm" variant="outline" onClick={() => save.mutate(null)}>
+                  {t('settings.bgReset')}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
 

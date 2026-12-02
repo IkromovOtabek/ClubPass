@@ -17,6 +17,9 @@ const envSchema = z.object({
   TELEGRAM_BOT_MODE: z.enum(['off', 'polling']).default('off'),
   /** Mini App'ning HTTPS manzili (BotFather'dagi bilan bir xil) — /start tugmasi uchun */
   MINIAPP_URL: z.url().optional(),
+  /** Mobil ilova do'konlari: qulf ekranidagi "yuklab olish" QR'i /app/download orqali shu yerga yo'naltiradi */
+  APP_IOS_URL: z.url().optional(),
+  APP_ANDROID_URL: z.url().optional(),
   QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
   /** Skanerlangan (band qilingan) token mijoz uchun shuncha yashaydi */
   QR_CLAIM_TTL_SEC: z.coerce.number().int().positive().default(120),

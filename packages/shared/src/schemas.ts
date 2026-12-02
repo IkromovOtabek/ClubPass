@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { positiveTiyinSchema } from './money';
-import { SessionPayModeValues } from './ws-events';
+import { SessionPayModeValues, pcBackgroundSchema } from './ws-events';
 
 // --- Auth ---
 export const adminLoginSchema = z.object({
@@ -20,6 +20,8 @@ export const updateClubSchema = z
       .string()
       .regex(/^\d{4,8}$/, "PIN 4–8 ta raqamdan iborat bo'lishi kerak")
       .nullable(),
+    /** Kompyuter ekrani foni; null — standart */
+    pcBackground: pcBackgroundSchema.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");

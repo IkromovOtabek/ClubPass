@@ -78,7 +78,7 @@ export class AgentGateway
       const pc = await this.prisma.pc.findUnique({
         where: { agentKeyHash: hashAgentKey(agentKey) },
         include: {
-          club: { select: { name: true, agentPinHash: true } },
+          club: { select: { name: true, agentPinHash: true, pcBackground: true } },
           zone: { select: { name: true } },
         },
       });
@@ -109,7 +109,10 @@ export class AgentGateway
         clubName: pc.club.name,
         zoneName: pc.zone.name,
         status,
-        config: { adminPin: parseAgentPin(pc.club.agentPinHash) },
+        config: {
+          adminPin: parseAgentPin(pc.club.agentPinHash),
+          background: pc.club.pcBackground,
+        },
       };
       socket.emit(ServerToAgentEvent.Ready, ready);
 

@@ -258,7 +258,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
     it("PIN hash'i agentga ready va agent.config orqali boradi, javobda faqat hasAgentPin", async () => {
       const { agentKey, auth, club } = await setup();
       const agent = await connect(agentKey);
-      expect(agent.config).toEqual({ adminPin: null });
+      expect(agent.config).toEqual({ adminPin: null, background: null });
 
       const config = waitFor<{ adminPin: { salt: string; iterations: number; hash: string } }>(
         agent,
@@ -285,12 +285,57 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .set(auth)
         .send({ agentPin: null })
         .expect(200);
-      expect(await removed).toEqual({ adminPin: null });
+      expect(await removed).toEqual({ adminPin: null, background: null });
       await http
         .patch('/clubs/' + club.id)
         .set(auth)
         .send({ agentPin: '12' })
         .expect(400);
+    });
+
+    it("ekran foni agentga ready va agent.config orqali boradi; faqat egasi o'zgartiradi", async () => {
+      const { agentKey, auth, club } = await setup();
+      const agent = await connect(agentKey);
+      expect(agent.config?.background).toBeNull();
+
+      const config = waitFor<{ background: string | null }>(agent, 'config');
+      const res = await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcBackground: 'aurora' })
+        .expect(200);
+      expect(res.body.pcBackground).toBe('aurora');
+      expect((await config).background).toBe('aurora');
+
+      const url = 'https://cdn.example.com/bg.jpg';
+      await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcBackground: url })
+        .expect(200);
+      agent.disconnect();
+      const again = await connect(agentKey);
+      expect(again.config?.background).toBe(url);
+
+      for (const bad of ['http://x.uz/a.jpg', 'rainbow', '']) {
+        await http
+          .patch('/clubs/' + club.id)
+          .set(auth)
+          .send({ pcBackground: bad })
+          .expect(400);
+      }
+      await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcBackground: null })
+        .expect(200);
+
+      const admin = await setup('ADMIN');
+      await http
+        .patch('/clubs/' + admin.club.id)
+        .set(admin.auth)
+        .send({ pcBackground: 'neon' })
+        .expect(403);
     });
   });
 });

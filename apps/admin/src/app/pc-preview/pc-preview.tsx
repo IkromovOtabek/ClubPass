@@ -4,24 +4,34 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import {
+  ArrowLeft,
   Clock,
   Gamepad2,
+  ListChecks,
   Minus,
+  Play,
   Plus,
   Power,
   ShoppingBag,
+  Smartphone,
   Wallet,
   Wifi,
   WifiOff,
   Wrench,
-  X,
 } from 'lucide-react';
 import { formatElapsed, formatSum } from '@/lib/money';
+import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
-import { useAgent, type AgentSession, type AgentView } from './use-agent';
+import { WS_URL, useAgent, type AgentSession, type AgentView } from './use-agent';
 
 const MINIAPP_URL = process.env.NEXT_PUBLIC_MINIAPP_URL ?? 'http://localhost:5173';
+/** Ilovani yuklab olish: API telefon turiga qarab App Store / Google Play'ga yo'naltiradi */
+const DOWNLOAD_URL = WS_URL + '/app/download';
+
+const neonText = 'text-cyan-300 [text-shadow:0_0_22px_rgba(34,211,238,0.75)]';
+
+type OrderFn = ReturnType<typeof useAgent>['order'];
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -32,6 +42,21 @@ function useNow(): number {
   return now;
 }
 
+function useQrImage(value: string | undefined): string | null {
+  const [img, setImg] = useState<{ value: string; img: string } | null>(null);
+  useEffect(() => {
+    if (!value) return;
+    void QRCode.toDataURL(value, { margin: 1, width: 640, errorCorrectionLevel: 'M' }).then(
+      (data) => setImg({ value, img: data }),
+    );
+  }, [value]);
+  return img && img.value === value ? img.img : null;
+}
+
+/**
+ * Mijoz kompyuteri ekrani (Neon). Brauzerda haqiqiy agent protokoli bilan ishlaydi —
+ * Windows agenti shu ko'rinishga moslab boriladi.
+ */
 export function PcPreview() {
   const key = useSearchParams().get('key') ?? 'dev-agent-pc-3';
   const { view, requestEnd, order } = useAgent(key);
@@ -40,10 +65,22 @@ export function PcPreview() {
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[#070a12] text-[#eef1f7]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_15%_10%,rgba(79,91,255,0.22),transparent),radial-gradient(50%_45%_at_90%_90%,rgba(139,92,246,0.18),transparent)]" />
-      <div className="relative z-10 bg-white/5 px-4 py-1 text-center text-[11px] text-white/50">
-        {t('pcsim.devBar', { key })}
+    <div
+      className="fixed inset-0 flex flex-col overflow-hidden text-[#eef1f7]"
+      style={pcBackgroundStyle(view.background)}
+    >
+      <div className="relative z-10 flex items-center justify-center gap-4 bg-black/40 px-4 py-1 text-[11px] text-white/50">
+        <span>{t('pcsim.devBar', { key })}</span>
+        {!unlocked && view.qr && (
+          <a
+            href={`${MINIAPP_URL}/?id=900000001&name=Smoke&startapp=pc_${view.qr.token}`}
+            target="_blank"
+            rel="noreferrer"
+            className="underline hover:text-white"
+          >
+            {t('pcsim.openMiniApp')}
+          </a>
+        )}
       </div>
       <div className="relative flex min-h-0 flex-1">
         {unlocked ? (
@@ -56,19 +93,7 @@ export function PcPreview() {
   );
 }
 
-function Header({ view }: { view: AgentView }) {
-  return (
-    <div>
-      <div className="text-lg text-white/55">{view.ready?.clubName ?? 'ClubPass'}</div>
-      <div className="text-5xl font-extrabold tracking-tight whitespace-nowrap">
-        {view.ready ? t('pc.title', { n: view.ready.number }) : '—'}
-      </div>
-      <div className="mt-1 text-base text-white/55">{view.ready?.zoneName}</div>
-    </div>
-  );
-}
-
-function ConnStatus({ view }: { view: AgentView }) {
+function ConnBadge({ view }: { view: AgentView }) {
   const online = view.conn === 'online';
   const text =
     view.conn === 'connecting'
@@ -77,56 +102,67 @@ function ConnStatus({ view }: { view: AgentView }) {
         ? t('pcsim.connectError', { error: view.error ?? '' })
         : view.conn === 'offline'
           ? t('pcsim.offline')
-          : null;
+          : t('pcsim.online');
   return (
     <div
       className={cn(
-        'flex items-center gap-2 rounded-full px-3 py-1.5 text-sm',
-        online ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-300',
+        'flex items-center gap-2 rounded-full border px-3 py-1 text-sm',
+        online ? 'border-emerald-400/40 text-emerald-300' : 'border-amber-400/40 text-amber-300',
       )}
     >
       {online ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
-      {text ?? t('pcsim.online')}
+      {text}
     </div>
   );
 }
 
+// ─── Qulf ekrani ────────────────────────────────────────────────────────────
+
 function LockScreen({ view }: { view: AgentView }) {
-  const [qrImg, setQrImg] = useState<{ url: string; img: string } | null>(null);
-  const qrUrl = view.qr?.url;
-  useEffect(() => {
-    if (!qrUrl) return;
-    void QRCode.toDataURL(qrUrl, { margin: 1, width: 640, errorCorrectionLevel: 'M' }).then((img) =>
-      setQrImg({ url: qrUrl, img }),
-    );
-  }, [qrUrl]);
-  const img = qrImg && qrImg.url === qrUrl ? qrImg.img : null;
-  const devLink = view.qr
-    ? `${MINIAPP_URL}/?id=900000001&name=Smoke&startapp=pc_${view.qr.token}`
-    : null;
+  const [download, setDownload] = useState(false);
+  const qrImg = useQrImage(view.qr?.url);
+  const appImg = useQrImage(DOWNLOAD_URL);
+  const img = download ? appImg : qrImg;
 
   return (
-    <div className="flex flex-1 flex-col px-8 py-8 xl:px-12 xl:py-10">
+    <div className="flex flex-1 flex-col px-14 py-10">
       <div className="flex items-start justify-between gap-6">
-        <Header view={view} />
-        <ConnStatus view={view} />
+        <div>
+          <div className="text-lg tracking-[0.3em] text-cyan-300/70 uppercase">
+            {view.ready?.clubName ?? 'ClubPass'}
+          </div>
+          <div className={cn('text-7xl font-black whitespace-nowrap', neonText)}>
+            {view.ready ? t('pc.title', { n: view.ready.number }) : '—'}
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {view.ready && (
+            <div className="rounded-full border border-fuchsia-400/60 px-4 py-1 text-fuchsia-300 shadow-[0_0_18px_rgba(217,70,239,0.45)]">
+              {view.ready.zoneName}
+            </div>
+          )}
+          <ConnBadge view={view} />
+        </div>
       </div>
 
       <div className="flex flex-1 items-center justify-center">
         {view.maintenance ? (
           <div className="flex flex-col items-center gap-4 text-center">
-            <div className="grid h-24 w-24 place-items-center rounded-3xl bg-amber-500/15 text-amber-300">
-              <Wrench className="h-12 w-12" />
-            </div>
-            <div className="text-5xl font-extrabold text-amber-300">
-              {t('pcsim.maintenanceTitle')}
-            </div>
+            <Wrench className="h-20 w-20 text-amber-300 drop-shadow-[0_0_20px_rgba(251,191,36,0.7)]" />
+            <div className="text-5xl font-black text-amber-300">{t('pcsim.maintenanceTitle')}</div>
             <div className="text-xl text-white/60">{t('pcsim.maintenanceText')}</div>
           </div>
         ) : (
           <div className="flex flex-col items-center text-center">
-            <div className="relative rounded-[28px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(79,91,255,0.55)]">
-              <div className="grid h-[300px] w-[300px] place-items-center">
+            <div
+              className={cn(
+                'rounded-[28px] p-1 transition-shadow',
+                download
+                  ? '[background:linear-gradient(135deg,#d946ef,#f97316)] shadow-[0_0_40px_rgba(217,70,239,0.7),0_0_90px_rgba(249,115,22,0.35)]'
+                  : '[background:linear-gradient(135deg,#22d3ee,#d946ef)] shadow-[0_0_40px_rgba(34,211,238,0.7),0_0_90px_rgba(217,70,239,0.35)]',
+              )}
+            >
+              <div className="grid h-[300px] w-[300px] place-items-center rounded-3xl bg-white p-4">
                 {img ? (
                   <img src={img} alt="QR" className="h-full w-full [image-rendering:pixelated]" />
                 ) : (
@@ -134,23 +170,30 @@ function LockScreen({ view }: { view: AgentView }) {
                 )}
               </div>
             </div>
-            <div className="mt-8 text-3xl font-bold">{t('pcsim.scan')}</div>
-            <div className="mt-2 text-lg text-white/55">{t('pcsim.scanHint')}</div>
-            {view.endedReason && (
-              <div className="mt-6 rounded-full bg-amber-500/10 px-4 py-2 text-amber-300">
+            <div className="mt-8 text-3xl font-bold">
+              {download ? t('pcsim.downloadScan') : t('pcsim.scan')}
+            </div>
+            <div className="mt-2 text-lg text-white/55">
+              {download ? t('pcsim.downloadHint') : t('pcsim.scanHint')}
+            </div>
+            {view.endedReason && !download && (
+              <div className="mt-5 rounded-full border border-amber-400/40 px-4 py-1.5 text-amber-300">
                 {t('pcsim.ended')} · {tMaybe('sessions.reason.' + view.endedReason)}
               </div>
             )}
-            {devLink && (
-              <a
-                href={devLink}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-6 rounded-xl border border-white/15 px-4 py-2 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                {t('pcsim.openMiniApp')}
-              </a>
-            )}
+            <button
+              type="button"
+              onClick={() => setDownload((v) => !v)}
+              className={cn(
+                'mt-7 flex items-center gap-2.5 rounded-2xl border px-5 py-3 text-base font-semibold transition-colors',
+                download
+                  ? 'border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/10'
+                  : 'border-fuchsia-400/50 text-fuchsia-200 hover:bg-fuchsia-400/10',
+              )}
+            >
+              {download ? <ArrowLeft className="h-5 w-5" /> : <Smartphone className="h-5 w-5" />}
+              {download ? t('pcsim.backToQr') : t('pcsim.downloadApp')}
+            </button>
           </div>
         )}
       </div>
@@ -158,14 +201,7 @@ function LockScreen({ view }: { view: AgentView }) {
   );
 }
 
-const GAME_TINTS = [
-  'from-indigo-500 to-violet-600',
-  'from-rose-500 to-orange-500',
-  'from-emerald-500 to-teal-600',
-  'from-sky-500 to-blue-600',
-  'from-fuchsia-500 to-pink-600',
-  'from-amber-500 to-red-500',
-];
+// ─── Ochiq ekran ────────────────────────────────────────────────────────────
 
 function Desktop({
   view,
@@ -176,57 +212,87 @@ function Desktop({
   view: AgentView;
   now: number;
   onEnd: (sessionId: string) => Promise<void>;
-  onOrder: ReturnType<typeof useAgent>['order'];
+  onOrder: OrderFn;
 }) {
   const [launched, setLaunched] = useState<string | null>(null);
   const games = view.catalog?.games ?? [];
   return (
     <>
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-8 py-8 xl:px-12 xl:py-10">
-        <div className="flex items-start justify-between gap-6">
-          <Header view={view} />
-          <ConnStatus view={view} />
+      {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto py-10 pr-[420px] pl-14">
+        <div className="text-lg tracking-[0.3em] text-cyan-300/70 uppercase">
+          {view.ready?.clubName}
         </div>
-        <h2 className="mt-10 mb-4 text-sm font-bold tracking-[0.15em] text-white/50 uppercase">
-          {t('pcsim.games')}
-        </h2>
+        <div className={cn('text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
         {games.length === 0 ? (
-          <div className="text-white/50">{t('pcsim.noGames')}</div>
+          <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-5">
+          <div className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-6">
             {games.map((g, i) => (
-              <button
+              <GameTile
                 key={g.id}
-                type="button"
-                onClick={() => setLaunched(g.name)}
-                className="group relative aspect-[4/5] overflow-hidden rounded-2xl text-left ring-1 ring-white/10 transition-transform hover:-translate-y-1"
-              >
-                <div
-                  className={cn(
-                    'absolute inset-0 bg-linear-to-br opacity-90',
-                    GAME_TINTS[i % GAME_TINTS.length],
-                  )}
-                />
-                <Gamepad2 className="absolute top-1/2 left-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-white/25 transition-transform group-hover:scale-110" />
-                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent p-4 pt-10">
-                  <div className="text-lg leading-tight font-bold">{g.name}</div>
-                </div>
-              </button>
+                name={g.name}
+                pink={i % 2 === 1}
+                onOpen={() => setLaunched(g.name)}
+              />
             ))}
           </div>
         )}
         {launched && (
-          <div className="mt-6 self-start rounded-xl bg-white/10 px-4 py-2 text-sm">
+          <div className="mt-8 self-start rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2 text-cyan-200">
             {t('pcsim.launched', { name: launched })}
           </div>
         )}
       </div>
-      <SessionPanel view={view} now={now} onEnd={onEnd} onOrder={onOrder} />
+      <SidePanel view={view} now={now} onEnd={onEnd} onOrder={onOrder} />
     </>
   );
 }
 
-function SessionPanel({
+function GameTile({ name, pink, onOpen }: { name: string; pink: boolean; onOpen: () => void }) {
+  return (
+    <div
+      className={cn(
+        'group relative aspect-[4/5] overflow-hidden rounded-2xl border bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
+        pink
+          ? 'border-fuchsia-400/45 shadow-[0_0_22px_rgba(217,70,239,0.22)] hover:shadow-[0_0_36px_rgba(217,70,239,0.5)]'
+          : 'border-cyan-400/45 shadow-[0_0_22px_rgba(34,211,238,0.22)] hover:shadow-[0_0_36px_rgba(34,211,238,0.5)]',
+      )}
+    >
+      <Gamepad2
+        className={cn(
+          'absolute top-[38%] left-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 opacity-30 transition-transform duration-200 group-hover:scale-110',
+          pink ? 'text-fuchsia-300' : 'text-cyan-300',
+        )}
+      />
+      <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent p-4 pt-12">
+        <div className="text-lg leading-tight font-bold">{name}</div>
+      </div>
+      {/* Sichqoncha ustiga kelganda — "Ochish" */}
+      <div className="absolute inset-0 grid place-items-center bg-black/55 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={onOpen}
+          className={cn(
+            'flex items-center gap-2 rounded-xl px-6 py-3 text-base font-bold text-black transition-transform hover:scale-105',
+            pink
+              ? 'bg-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.8)]'
+              : 'bg-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.8)]',
+          )}
+        >
+          <Play className="h-5 w-5 fill-current" />
+          {t('pcsim.open')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── O'ng tepa panel (namuna: PC-bang ilovalari) ────────────────────────────
+
+type Tab = 'promo' | 'order' | 'orders';
+
+function SidePanel({
   view,
   now,
   onEnd,
@@ -235,10 +301,10 @@ function SessionPanel({
   view: AgentView;
   now: number;
   onEnd: (sessionId: string) => Promise<void>;
-  onOrder: ReturnType<typeof useAgent>['order'];
+  onOrder: OrderFn;
 }) {
   const s = view.session;
-  const [ordering, setOrdering] = useState(false);
+  const [tab, setTab] = useState<Tab>('promo');
   const mode = !s
     ? t('pcsim.freeMode')
     : s.payMode === 'CASH'
@@ -246,115 +312,214 @@ function SessionPanel({
       : t('pcsim.walletMode');
 
   return (
-    <aside className="m-6 ml-0 flex w-[300px] shrink-0 xl:w-[360px] flex-col gap-4 overflow-y-auto rounded-3xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-xl">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-semibold text-white/70">
-          {view.ready ? t('pc.title', { n: view.ready.number }) : ''}
-        </span>
+    <aside className="absolute top-4 right-4 bottom-4 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#070910]/90 shadow-[0_0_40px_rgba(34,211,238,0.15)] backdrop-blur-xl">
+      {/* Sarlavha: joy raqami, zona, holat */}
+      <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+        <div className="flex flex-col items-center rounded-xl border border-cyan-400/50 px-3 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)]">
+          <span className="text-[10px] tracking-widest text-cyan-300/70 uppercase">
+            {t('pcsim.seat')}
+          </span>
+          <span className={cn('text-2xl leading-none font-black', neonText)}>
+            {view.ready?.number ?? '—'}
+          </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold">{view.ready?.clubName}</div>
+          <div className="text-sm text-white/55">{view.ready?.zoneName}</div>
+        </div>
         <span
           className={cn(
-            'rounded-full px-2.5 py-0.5 text-xs font-bold',
+            'rounded-full border px-2.5 py-0.5 text-xs font-bold',
             s?.payMode === 'CASH'
-              ? 'bg-amber-500/15 text-amber-300'
-              : 'bg-indigo-500/20 text-indigo-300',
+              ? 'border-amber-400/50 text-amber-300'
+              : 'border-fuchsia-400/50 text-fuchsia-300',
           )}
         >
           {mode}
         </span>
       </div>
 
-      {s && <SessionStats s={s} now={now} />}
+      {s && <TimeBlock s={s} now={now} />}
 
       {view.warningMinutes !== undefined && s && (
-        <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+        <div className="mx-4 mt-3 rounded-lg border border-amber-400/40 px-3 py-2 text-sm text-amber-300">
           {t('pcsim.warning', { m: view.warningMinutes })}
         </div>
       )}
 
-      {s && ordering && (
-        <OrderForm view={view} session={s} onOrder={onOrder} onClose={() => setOrdering(false)} />
-      )}
-
-      {view.orders.length > 0 && (
-        <div>
-          <div className="mb-2 text-xs font-bold tracking-wider text-white/45 uppercase">
-            {t('pcsim.myOrders')}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {view.orders.map((o) => (
-              <div
-                key={o.id}
-                className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-sm"
-              >
-                <span className="truncate">
-                  {o.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}
-                </span>
-                <span className="ml-2 shrink-0 text-xs text-white/60">
-                  {t(`orders.status.${o.status}`)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+      {/* Tugmalar qatori */}
       {s && (
-        <div className="mt-auto grid grid-cols-2 gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => setOrdering((v) => !v)}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#4f5bff] px-4 py-3 font-semibold transition-colors hover:bg-[#4450f0]"
-          >
-            {ordering ? <X className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-            {ordering ? t('pcsim.closeOrder') : t('pcsim.order')}
-          </button>
-          <button
-            type="button"
+        <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+          <TabButton
+            active={tab === 'order'}
+            icon={ShoppingBag}
+            label={t('pcsim.order')}
+            onClick={() => setTab(tab === 'order' ? 'promo' : 'order')}
+          />
+          <TabButton
+            active={tab === 'orders'}
+            icon={ListChecks}
+            label={t('pcsim.myOrders')}
+            onClick={() => setTab(tab === 'orders' ? 'promo' : 'orders')}
+          />
+          <TabButton
+            danger
+            icon={Power}
+            label={t('pcsim.exit')}
             onClick={() => {
               if (window.confirm(t('pcsim.exitConfirm'))) void onEnd(s.id);
             }}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#f04438] px-4 py-3 font-semibold transition-colors hover:bg-[#e0352a]"
-          >
-            <Power className="h-4 w-4" />
-            {t('pcsim.exit')}
-          </button>
+          />
         </div>
       )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {tab === 'order' && s ? (
+          <OrderForm view={view} session={s} onOrder={onOrder} onDone={() => setTab('orders')} />
+        ) : tab === 'orders' ? (
+          <MyOrders view={view} />
+        ) : (
+          <Promo view={view} onOrder={() => setTab('order')} />
+        )}
+      </div>
     </aside>
   );
 }
 
-function SessionStats({ s, now }: { s: AgentSession; now: number }) {
+function TimeBlock({ s, now }: { s: AgentSession; now: number }) {
   const used = Math.max(0, (now - s.startedAt) / 1000);
-  const leftSec = Math.max(0, (s.paidUntil - now) / 1000);
+  const left = Math.max(0, (s.paidUntil - now) / 1000);
   const cash = s.payMode === 'CASH';
   return (
-    <div className="rounded-2xl bg-linear-to-br from-[#4f5bff] to-violet-600 p-4 shadow-lg shadow-indigo-900/40">
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-white/70">
-            <Clock className="h-3.5 w-3.5" />
-            {t('pcsim.used')}
-          </div>
-          <div className="tabular text-3xl font-extrabold tracking-tight">
-            {formatElapsed(used)}
-          </div>
+    <div className="grid grid-cols-2 gap-px border-b border-white/10 bg-white/10">
+      <div className="bg-[#070910] px-4 py-3">
+        <div className="flex items-center gap-1.5 text-xs text-white/55">
+          <Clock className="h-3.5 w-3.5" />
+          {t('pcsim.used')}
         </div>
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-white/70">
-            <Wallet className="h-3.5 w-3.5" />
-            {cash ? t('pcsim.toPay') : t('pcsim.balance')}
-          </div>
-          <div className="tabular text-xl font-bold">
-            {formatSum(cash ? s.totalCharged : s.balance)}
-          </div>
+        <div className={cn('tabular text-3xl font-black', neonText)}>{formatElapsed(used)}</div>
+      </div>
+      <div className="bg-[#070910] px-4 py-3">
+        <div className="text-xs text-white/55">{t('pcsim.leftLabel')}</div>
+        <div className="tabular text-3xl font-black text-fuchsia-300 [text-shadow:0_0_22px_rgba(217,70,239,0.7)]">
+          {cash && !s.prepaidMinutes ? '∞' : formatElapsed(left)}
         </div>
       </div>
-      <div className="mt-3 border-t border-white/20 pt-2 text-sm text-white/80">
-        {cash && !s.prepaidMinutes
-          ? t('pcsim.untilExit')
-          : t('pcsim.left', { time: formatElapsed(leftSec) })}
+      <div className="col-span-2 flex items-center justify-between bg-[#070910] px-4 py-2.5">
+        <span className="flex items-center gap-1.5 text-sm text-white/55">
+          <Wallet className="h-4 w-4" />
+          {cash ? t('pcsim.toPay') : t('pcsim.balance')}
+        </span>
+        <span className="tabular text-lg font-bold">
+          {formatSum(cash ? s.totalCharged : s.balance)}
+        </span>
       </div>
+    </div>
+  );
+}
+
+function TabButton({
+  icon: Icon,
+  label,
+  active,
+  danger,
+  onClick,
+}: {
+  icon: typeof Power;
+  label: string;
+  active?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex flex-col items-center gap-1 rounded-xl border py-2 text-xs font-semibold transition-colors',
+        danger
+          ? 'border-rose-400/40 text-rose-300 hover:bg-rose-400/10'
+          : active
+            ? 'border-cyan-300 bg-cyan-300 text-black'
+            : 'border-cyan-400/40 text-cyan-200 hover:bg-cyan-400/10',
+      )}
+    >
+      <Icon className="h-5 w-5" />
+      {label}
+    </button>
+  );
+}
+
+/** Banner: bar menyusidan taomlar navbat bilan */
+function Promo({ view, onOrder }: { view: AgentView; onOrder: () => void }) {
+  const items = useMemo(() => (view.catalog?.menu ?? []).flatMap((c) => c.items), [view.catalog]);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (items.length < 2) return;
+    const id = setInterval(() => setI((v) => v + 1), 4000);
+    return () => clearInterval(id);
+  }, [items.length]);
+  if (items.length === 0) return null;
+  const item = items[i % items.length]!;
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <div className="text-xs font-bold tracking-widest text-white/45 uppercase">
+        {t('pcsim.promo')}
+      </div>
+      <button
+        type="button"
+        onClick={onOrder}
+        className="relative flex min-h-56 flex-1 flex-col justify-end overflow-hidden rounded-2xl p-5 text-left [background:linear-gradient(135deg,rgba(34,211,238,0.35),rgba(217,70,239,0.45)),#0b0d16]"
+      >
+        <ShoppingBag className="absolute top-5 right-5 h-16 w-16 text-white/20" />
+        <div key={item.id}>
+          <div className="text-2xl leading-tight font-black">{item.name}</div>
+          <div className="mt-1 text-xl font-bold text-cyan-200">{formatSum(item.price)}</div>
+        </div>
+        <div className="mt-4 flex gap-1.5">
+          {items.map((it, k) => (
+            <span
+              key={it.id}
+              className={cn(
+                'h-1.5 rounded-full transition-all',
+                k === i % items.length ? 'w-6 bg-white' : 'w-1.5 bg-white/40',
+              )}
+            />
+          ))}
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function MyOrders({ view }: { view: AgentView }) {
+  if (view.orders.length === 0) {
+    return <div className="py-8 text-center text-white/45">{t('pcsim.noOrders')}</div>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {view.orders.map((o) => (
+        <div key={o.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="font-semibold">{formatSum(o.total)}</span>
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-xs font-bold',
+                o.status === 'DELIVERED'
+                  ? 'bg-emerald-400/15 text-emerald-300'
+                  : o.status === 'CANCELLED'
+                    ? 'bg-white/10 text-white/50'
+                    : 'bg-cyan-400/15 text-cyan-300',
+              )}
+            >
+              {t(`orders.status.${o.status}`)}
+            </span>
+          </div>
+          <div className="mt-1 truncate text-xs text-white/55">
+            {o.items.map((it) => `${it.name} ×${it.qty}`).join(', ')}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -363,23 +528,20 @@ function OrderForm({
   view,
   session,
   onOrder,
-  onClose,
+  onDone,
 }: {
   view: AgentView;
   session: AgentSession;
-  onOrder: ReturnType<typeof useAgent>['order'];
-  onClose: () => void;
+  onOrder: OrderFn;
+  onDone: () => void;
 }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [pay, setPay] = useState<'WALLET' | 'CASH'>(session.payMode);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const items = useMemo(
-    () => (view.catalog?.menu ?? []).flatMap((c) => c.items.map((i) => ({ ...i, cat: c.name }))),
-    [view.catalog],
-  );
+  const items = useMemo(() => (view.catalog?.menu ?? []).flatMap((c) => c.items), [view.catalog]);
   const total = items.reduce((sum, i) => sum + BigInt(i.price) * BigInt(cart[i.id] ?? 0), 0n);
   const add = (id: string, d: number) =>
     setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] ?? 0) + d)) }));
@@ -397,19 +559,13 @@ function OrderForm({
       note: note.trim() || null,
     });
     setBusy(false);
-    if (res.ok) {
-      setCart({});
-      setNote('');
-      setMsg({ ok: true, text: t('pcsim.orderSent') });
-      setTimeout(onClose, 1200);
-    } else {
-      setMsg({ ok: false, text: res.error ?? t('pcsim.offline') });
-    }
+    if (res.ok) onDone();
+    else setError(res.error ?? t('pcsim.offline'));
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-black/25 p-3">
-      <div className="flex max-h-72 flex-col gap-1 overflow-y-auto pr-1">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
         {items.map((i) => (
           <div
             key={i.id}
@@ -423,7 +579,7 @@ function OrderForm({
               <button
                 type="button"
                 onClick={() => add(i.id, -1)}
-                className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
+                className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 hover:bg-white/10"
                 aria-label="-"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -432,7 +588,7 @@ function OrderForm({
               <button
                 type="button"
                 onClick={() => add(i.id, 1)}
-                className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
+                className="grid h-7 w-7 place-items-center rounded-lg border border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/10"
                 aria-label="+"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -443,9 +599,9 @@ function OrderForm({
       </div>
       <div className="flex items-center justify-between border-t border-white/10 pt-2">
         <span className="text-sm text-white/60">{t('pcsim.cart')}</span>
-        <span className="tabular text-lg font-extrabold">{formatSum(total)}</span>
+        <span className={cn('tabular text-xl font-black', neonText)}>{formatSum(total)}</span>
       </div>
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 p-1">
         {(['WALLET', 'CASH'] as const).map((p) => (
           <button
             key={p}
@@ -453,7 +609,7 @@ function OrderForm({
             onClick={() => setPay(p)}
             className={cn(
               'rounded-lg py-1.5 text-sm font-semibold transition-colors',
-              pay === p ? 'bg-white text-slate-900' : 'text-white/60 hover:text-white',
+              pay === p ? 'bg-cyan-300 text-black' : 'text-white/60 hover:text-white',
             )}
           >
             {p === 'WALLET' ? t('pcsim.payWallet') : t('pcsim.payCash')}
@@ -465,18 +621,14 @@ function OrderForm({
         maxLength={200}
         onChange={(e) => setNote(e.target.value)}
         placeholder={t('pcsim.note')}
-        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm placeholder:text-white/35 focus:border-[#4f5bff] focus:outline-none"
+        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm placeholder:text-white/35 focus:border-cyan-400 focus:outline-none"
       />
-      {msg && (
-        <div className={cn('text-sm', msg.ok ? 'text-emerald-300' : 'text-rose-300')}>
-          {msg.text}
-        </div>
-      )}
+      {error && <div className="text-sm text-rose-300">{error}</div>}
       <button
         type="button"
         disabled={busy || total === 0n}
         onClick={() => void submit()}
-        className="rounded-xl bg-emerald-500 py-2.5 font-semibold transition-colors hover:bg-emerald-600 disabled:opacity-40"
+        className="rounded-xl bg-cyan-300 py-2.5 font-bold text-black shadow-[0_0_20px_rgba(34,211,238,0.5)] transition-opacity disabled:opacity-40 disabled:shadow-none"
       >
         {t('pcsim.submit')}
       </button>

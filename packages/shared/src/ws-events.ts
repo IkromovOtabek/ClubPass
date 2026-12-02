@@ -78,9 +78,24 @@ export const agentPinSchema = z.object({
 });
 export type AgentPin = z.infer<typeof agentPinSchema>;
 
+/** Kompyuter ekrani uchun tayyor fonlar (birinchisi — standart) */
+export const PC_BACKGROUND_PRESETS = ['neon', 'aurora', 'midnight', 'sunset', 'grid'] as const;
+export type PcBackgroundPreset = (typeof PC_BACKGROUND_PRESETS)[number];
+/** Fon: tayyor fon kaliti yoki https rasm havolasi */
+export const pcBackgroundSchema = z.union([
+  z.enum(PC_BACKGROUND_PRESETS),
+  z
+    .string()
+    .trim()
+    .max(500)
+    .regex(/^https:\/\/\S+$/, 'Rasm havolasi https:// bilan boshlanishi kerak'),
+]);
+
 export const agentConfigSchema = z.object({
   /** null — PIN o'rnatilmagan (texnik rejimga faqat admin paneldan) */
   adminPin: agentPinSchema.nullable(),
+  /** Ekran foni (pcBackgroundSchema); null/yo'q — standart */
+  background: z.string().nullable().optional(),
 });
 export type AgentConfigPayload = z.infer<typeof agentConfigSchema>;
 

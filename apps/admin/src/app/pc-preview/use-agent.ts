@@ -7,6 +7,7 @@ import {
   AgentToServerEvent,
   ServerToAgentEvent,
   WsNamespace,
+  agentConfigSchema,
   agentReadySchema,
   catalogSchema,
   pcLockSchema,
@@ -21,7 +22,7 @@ import {
   type QrTokenPayload,
 } from '@clubpass/shared';
 
-const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
+export const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
 
 export interface AgentSession {
   id: string;
@@ -48,6 +49,8 @@ export interface AgentView {
   orders: OrderView[];
   /** server vaqti − lokal vaqt, ms */
   clockOffset: number;
+  /** Klub sozlamasidagi ekran foni (null — standart) */
+  background: string | null;
 }
 
 const initial: AgentView = {
@@ -56,6 +59,7 @@ const initial: AgentView = {
   freeUnlock: false,
   orders: [],
   clockOffset: 0,
+  background: null,
 };
 
 /**
@@ -92,8 +96,12 @@ export function useAgent(agentKey: string) {
         error: undefined,
         ready,
         maintenance: ready.status === 'MAINTENANCE',
+        background: ready.config.background ?? null,
       });
       void loadCatalog();
+    });
+    socket.on(ServerToAgentEvent.Config, (raw: unknown) => {
+      patch({ background: agentConfigSchema.parse(raw).background ?? null });
     });
     socket.on(ServerToAgentEvent.QrToken, (raw: unknown) =>
       patch({ qr: qrTokenSchema.parse(raw) }),

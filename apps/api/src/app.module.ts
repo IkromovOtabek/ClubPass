@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AppLinksModule } from './app-links/app-links.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { CashModule } from './cash/cash.module';
@@ -42,6 +43,7 @@ import { WalletModule } from './wallet/wallet.module';
     ReportsModule,
     PaymentsModule,
     ClubsModule,
+    AppLinksModule,
   ],
 })
 export class AppModule {}

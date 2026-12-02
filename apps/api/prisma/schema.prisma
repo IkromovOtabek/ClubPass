@@ -177,6 +177,8 @@ model Club {
   commissionBps Int      @default(0)
   /// Agent texnik rejimi PIN'i: "pbkdf2-sha256$<iter>$<salt hex>$<hash hex>" (agentga yuboriladi)
   agentPinHash  String?
+  /// Kompyuter ekrani foni: tayyor fon kaliti (neon, aurora, ...) yoki https rasm havolasi; null — standart (neon)
+  pcBackground  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
