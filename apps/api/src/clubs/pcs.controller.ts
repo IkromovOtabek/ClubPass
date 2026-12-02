@@ -62,12 +62,14 @@ export class PcsController {
 
   @Get()
   @AdminAuth(...ANY_STAFF)
-  list(@Param('clubId', ParseUUIDPipe) clubId: string) {
-    return this.prisma.pc.findMany({
+  async list(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    const pcs = await this.prisma.pc.findMany({
       where: { clubId },
       orderBy: { number: 'asc' },
-      select: pcSelect,
+      select: { ...pcSelect, agentKeyHash: true },
     });
+    // Kalit hash'i chiqmaydi — faqat agent ro'yxatdan o'tganmi
+    return pcs.map(({ agentKeyHash, ...pc }) => ({ ...pc, hasAgent: agentKeyHash !== null }));
   }
 
   @Post()

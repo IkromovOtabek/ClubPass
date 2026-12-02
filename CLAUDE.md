@@ -11,9 +11,10 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Prisma: `pnpm --filter @clubpass/api prisma:migrate`, `prisma:generate`, `db:seed` (klub egasi: `.env`'dagi `SEED_OWNER_LOGIN`/`SEED_OWNER_PASSWORD`)
 - Swagger: http://localhost:4000/docs
 - Testlar alohida `clubpass_test` bazada va Redis'ning 1-bazasida ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), `pnpm db:up` kerak.
-- Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `q`; `--qr` — terminalda QR).
+- Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `menu`, `order <N> [soni] [cash|wallet]`, `q`; `--qr` — terminalda QR).
 - Windows agent (.NET 8, `apps/agent`, pnpm'dan tashqari): SDK `~/.dotnet` (`export PATH="$HOME/.dotnet:$PATH"`). `dotnet test apps/agent/tests/ClubPass.Core.Tests`, `dotnet build apps/agent/ClubPass.Agent.sln` (Windows loyihalari Mac'da ham yig'iladi), `apps/agent/installer/publish.sh [x64|arm64]`. Yadroni Windows'siz sinash: `dotnet run --project apps/agent/tools/ClubPass.DevAgent -- run --key dev-agent-pc-2`. Batafsil: `apps/agent/README.md`.
 - Dev balans: `pnpm --filter @clubpass/api dev:topup -- --tg <telegramId> --sum 50000` (MANUAL ledger yozuvi).
+- Admin panel: `http://localhost:3100` (`pnpm dev` ichida; alohida: `pnpm --filter @clubpass/admin dev`).
 - Mini App brauzerda (dev): `http://localhost:5173/?id=<tgId>&name=<ism>&startapp=pc_<token>` — initData'ni Vite plagini imzolaydi. Haqiqiy Telegram sinovi: README.
 
 ## Arxitektura eslatmalari
@@ -31,6 +32,9 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Naqd sessiya: `POST clubs/:clubId/pcs/:pcId/cash-session {prepaidMinutes?}` — ochiq kassa smenasi shart; `Session.payMode=CASH`, `userId=null`, daqiqalar hamyonsiz hisoblanadi (billing o'sha `chargeNextMinute`), `prepaidMinutes` tugasa `PREPAID_OVER`. Yopish: `POST .../pcs/:pcId/session/end` yoki agentdagi "Chiqish".
 - Kassa smenasi (`cash/shifts.service.ts`): klubda bitta ochiq smena (qisman unique indeks). Yopilganda kutilgan naqd = boshlang'ich + naqd sessiyalar + to'langan naqd buyurtmalar + naqd to'ldirishlar; ochiq naqd sessiya yoki to'lanmagan naqd buyurtma bo'lsa yopilmaydi.
 - Bar: `catalog/` (o'yinlar `games`, menyu `menu`; o'zgarsa agentlarga `catalog.updated`), `orders/` (agent `order.create` → WALLET darhol `ORDER_CHARGE`, bekorda `REFUND`; CASH — admin `pay` qiladi, smenaga). Narx/nom `OrderItem`ga nusxalanadi.
+- Admin panel (`apps/admin`, Next.js): barcha sahifalar client-side, token `localStorage`da; HTTP — Next rewrites (`/api/*` → API), WS — to'g'ridan-to'g'ri `/admin`. Hodisalar TanStack Query keshini yangilaydi (`lib/realtime.tsx`). Matnlar `src/i18n/uz.ts`. Next 16: dev-server ishlab turganda `next build` ishlatma.
+- Kassir: `GET clubs/:clubId/customers?q=` (telefon/Telegram ID/ism), `POST .../customers/:userId/topup {amount, requestId}` — ochiq smena shart, `requestId` = `Payment.externalId` (takror bosishdan himoya), TOPUP ledger.
+- Hisobotlar: `GET clubs/:clubId/sessions` (filtr + cursor), `GET .../reports/summary?from&to` (MANAGERS; kunlar klub `timezone`ida, `common/zoned-date.ts`). Daromad = sessiyalar + bar; naqd to'ldirish daromad emas.
 - .NET agent WS nomlari `ClubPass.Core/Protocol/AgentEvents.cs`da `ws-events.ts` nusxasi — `ProtocolParityTests` mosligini tekshiradi; hodisa qo'shsangiz ikkalasini ham yangilang.
 
 ## Qoidalar

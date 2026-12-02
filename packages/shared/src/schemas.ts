@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { positiveTiyinSchema } from './money';
+import { SessionPayModeValues } from './ws-events';
 
 // --- Auth ---
 export const adminLoginSchema = z.object({
@@ -221,3 +222,42 @@ export const orderActionSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 export type OrderActionInput = z.infer<typeof orderActionSchema>;
+
+// --- Kassir: mijoz qidirish va naqd to'ldirish ---
+export const customerSearchQuerySchema = z.object({
+  /** Telefon raqami (yoki uning oxirgi raqamlari), Telegram ID yoki ism */
+  q: z.string().trim().min(2).max(64),
+});
+export type CustomerSearchQuery = z.infer<typeof customerSearchQuerySchema>;
+
+export const cashTopupSchema = z.object({
+  amount: positiveTiyinSchema,
+  /** Mijoz tomonidan yaratiladigan UUID: takroriy bosishda ikkinchi to'ldirish bo'lmaydi */
+  requestId: z.uuid(),
+});
+export type CashTopupInput = z.infer<typeof cashTopupSchema>;
+
+// --- Admin: sessiyalar va hisobotlar ---
+export const SessionStatusValues = ['ACTIVE', 'ENDED', 'FORCE_ENDED'] as const;
+
+/** Sana klub vaqt mintaqasida: YYYY-MM-DD */
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD formatida');
+
+export const adminSessionsQuerySchema = z.object({
+  status: z.enum(SessionStatusValues).optional(),
+  payMode: z.enum(SessionPayModeValues).optional(),
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  /** Oldingi sahifaning oxirgi sessiyasi id'si */
+  cursor: z.uuid().optional(),
+});
+export type AdminSessionsQuery = z.infer<typeof adminSessionsQuerySchema>;
+
+export const reportQuerySchema = z
+  .object({ from: dateOnly, to: dateOnly })
+  .refine((v) => v.from <= v.to, { message: "'from' 'to'dan keyin bo'lmasligi kerak" })
+  .refine((v) => Date.parse(v.to) - Date.parse(v.from) <= 366 * 86_400_000, {
+    message: 'Oraliq 1 yildan oshmasligi kerak',
+  });
+export type ReportQuery = z.infer<typeof reportQuerySchema>;

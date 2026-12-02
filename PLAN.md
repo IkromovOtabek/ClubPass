@@ -194,6 +194,8 @@ Pul har doim butun son (tiyin) sifatida saqlanadi, float ishlatilmaydi.
 
 **Tayyor bo'lish mezonlari:** Klub egasi faqat panel orqali klubni to'liq sozlay oladi va boshqaradi. Smena yopilganda kassa jami ledger/sessiya/buyurtma yozuvlariga to'liq mos keladi.
 
+**Holat (2026-12-02):** `apps/admin` tayyor; mezonlar dev'da soxta agent bilan tekshirildi (smena → naqd to'ldirish → naqd sessiya → buyurtma → smena yopish, farq 0). Telegram login keyingi bosqichlarga qoldirildi.
+
 ### Bosqich 6 — To'lovlar (4–6 kun)
 
 - Click Merchant API (prepare/complete), Payme Merchant API (JSON-RPC: CheckPerformTransaction, CreateTransaction, PerformTransaction, CancelTransaction, CheckTransaction, GetStatement).

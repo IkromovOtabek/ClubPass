@@ -24,6 +24,21 @@ export class NotificationsService {
     });
   }
 
+  async topup(userId: string, amount: bigint): Promise<void> {
+    await this.safe(async () => {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { telegramId: true, wallet: { select: { balance: true } } },
+      });
+      if (user?.telegramId) {
+        await this.bot.send(
+          user.telegramId,
+          botText.topup(amount.toString(), (user.wallet?.balance ?? 0n).toString()),
+        );
+      }
+    });
+  }
+
   async sessionEnded(session: Session): Promise<void> {
     await this.safe(async () => {
       const s = await this.prisma.session.findUnique({

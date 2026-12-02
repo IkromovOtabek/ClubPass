@@ -15,6 +15,7 @@ pnpm dev
 
 - API: http://localhost:4000/health, Swagger: http://localhost:4000/docs
 - Mini App (dev): http://localhost:5173
+- Admin panel (dev): http://localhost:3100 — kirish `.env`dagi `SEED_OWNER_LOGIN` / `SEED_OWNER_PASSWORD`
 
 ## Mini App'ni brauzerda sinash (Telegram'siz)
 
@@ -24,6 +25,19 @@ bilan o'zi imzolaydi (faqat `localhost`'dan, tunnel orqali emas).
 1. Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1` — terminalda QR havolasi chiqadi.
 2. Brauzerda: `http://localhost:5173/?id=900000001&name=Ali&startapp=pc_<token>`
    (`id` — soxta Telegram foydalanuvchi ID'si, `startapp` — havoladagi `pc_...` qismi).
+
+## Admin panel
+
+`apps/admin` — Next.js (App Router) + Tailwind + TanStack Query. HTTP so'rovlar Next proksisi orqali
+(`/api/*` → `API_URL`, standart `http://localhost:4000`), real vaqt hodisalari Socket.IO `/admin`
+namespace'iga to'g'ridan-to'g'ri ulanadi (`NEXT_PUBLIC_API_WS_URL`).
+
+Sahifalar: Zal (PC'lar real vaqtda, naqd sessiya, qulflash/ochish/texnik rejim/qayta yuklash),
+Buyurtmalar (ovozli xabar), Kassa (smena, naqd to'ldirish), Sessiyalar, Hisobotlar, O'yinlar, Menyu,
+Sozlamalar (klub, PIN, zonalar, tariflar, kompyuterlar, agent ulanish kodi). Kassir hisobotlarni
+ko'rmaydi va sozlamalarni o'zgartira olmaydi.
+
+Buyurtmani sinash: soxta agent terminalida `menu`, so'ng `order 1 2 cash` (1-mahsulotdan 2 ta, naqd).
 
 ## Haqiqiy Telegram'da sinash (test bot + tunnel)
 

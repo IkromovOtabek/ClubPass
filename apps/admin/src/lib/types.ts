@@ -1,0 +1,155 @@
+// API javoblari (pul — tiyin satri, sana — ISO satr)
+export type { OrderView, PcStatusPayload, SessionUpdatedPayload } from '@clubpass/shared';
+
+export type StaffRole = 'OWNER' | 'ADMIN' | 'CASHIER';
+export type PcStatus = 'OFFLINE' | 'IDLE' | 'IN_USE' | 'MAINTENANCE';
+export type PayMode = 'WALLET' | 'CASH';
+export type SessionStatus = 'ACTIVE' | 'ENDED' | 'FORCE_ENDED';
+
+export interface Club {
+  id: string;
+  name: string;
+  address: string | null;
+  timezone: string;
+  commissionBps: number;
+  hasAgentPin: boolean;
+  role: StaffRole;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  _count: { pcs: number; tariffs: number };
+}
+
+export interface Tariff {
+  id: string;
+  zoneId: string;
+  name: string;
+  pricePerHour: string;
+  activeFromMin: number | null;
+  activeToMin: number | null;
+  nightPackagePrice: string | null;
+  isActive: boolean;
+}
+
+export interface Pc {
+  id: string;
+  zoneId: string;
+  number: number;
+  status: PcStatus;
+  lastSeenAt: string | null;
+  hasAgent: boolean;
+}
+
+export interface AdminSession {
+  id: string;
+  status: SessionStatus;
+  payMode: PayMode;
+  startedAt: string;
+  endedAt: string | null;
+  endReason: string | null;
+  chargedMinutes: number;
+  totalCharged: string;
+  pricePerMinute: string;
+  prepaidMinutes: number | null;
+  pc: { id: string; number: number };
+  tariff: { name: string };
+  user: { id: string; firstName: string | null; phone: string | null } | null;
+  openedBy: string | null;
+  orderCount: number;
+}
+
+export interface Shift {
+  id: string;
+  openedAt: string;
+  closedAt: string | null;
+  note: string | null;
+  openingCash: string;
+  cashSessions: string;
+  cashSessionCount: number;
+  activeCashSessions: number;
+  cashOrders: string;
+  cashOrderCount: number;
+  unpaidCashOrders: number;
+  cashTopups: string;
+  walletOrders: string;
+  expectedCash: string;
+  countedCash: string | null;
+  difference: string | null;
+}
+
+export interface Customer {
+  id: string;
+  firstName: string | null;
+  phone: string | null;
+  telegramId: string | null;
+  balance: string;
+}
+
+export interface TopupResult {
+  paymentId: string;
+  amount: string;
+  customer: Customer;
+}
+
+export interface Game {
+  id: string;
+  name: string;
+  exePath: string;
+  args: string | null;
+  iconUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MenuItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  price: string;
+  photoUrl: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MenuCategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  items: MenuItem[];
+}
+
+interface Money {
+  walletSessions: string;
+  cashSessions: string;
+  walletOrders: string;
+  cashOrders: string;
+  cashTopups: string;
+  revenue: string;
+  sessionCount: number;
+}
+
+export interface Report {
+  from: string;
+  to: string;
+  timezone: string;
+  days: (Money & { date: string })[];
+  totals: Money;
+  occupancy: {
+    percent: number;
+    busyMinutes: number;
+    rangeMinutes: number;
+    pcCount: number;
+    pcs: { pcId: string; number: number; busyMinutes: number; percent: number }[];
+  };
+  topCustomers: {
+    userId: string;
+    firstName: string | null;
+    phone: string | null;
+    sessions: number;
+    minutes: number;
+    total: string;
+  }[];
+}

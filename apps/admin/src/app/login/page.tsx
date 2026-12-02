@@ -1,0 +1,74 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, ApiError, errorText, setToken } from '@/lib/api';
+import { t } from '@/i18n';
+import { Button, Card, Field, Input } from '@/components/ui';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ accessToken: string }>('/auth/admin/login', {
+        method: 'POST',
+        body: { login: login.trim(), password },
+      });
+      setToken(res.accessToken);
+      qc.clear();
+      router.replace('/hall');
+    } catch (err) {
+      setError(
+        err instanceof ApiError && (err.status === 401 || err.status === 400)
+          ? t('login.failed')
+          : errorText(err),
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-sm p-6">
+        <div className="mb-6">
+          <div className="text-primary text-2xl font-bold">{t('app.name')}</div>
+          <h1 className="text-muted-foreground mt-1 text-sm">{t('login.title')}</h1>
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field label={t('login.login')}>
+            <Input
+              autoComplete="username"
+              autoFocus
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label={t('login.password')}>
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </Field>
+          {error && <p className="text-danger text-sm">{error}</p>}
+          <Button type="submit" size="lg" loading={busy}>
+            {t('login.submit')}
+          </Button>
+        </form>
+      </Card>
+    </main>
+  );
+}

@@ -1,0 +1,42 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import {
+  cashTopupSchema,
+  customerSearchQuerySchema,
+  type CashTopupInput,
+  type CustomerSearchQuery,
+} from '@clubpass/shared';
+import { ANY_STAFF, AdminAuth, CurrentAdmin } from '../auth/decorators';
+import type { AdminPrincipal } from '../auth/auth.types';
+import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import { CustomersService } from './customers.service';
+
+/** Kassir: mijozni telefon/Telegram ID/ism bo'yicha topish va naqd balans to'ldirish. */
+@ApiTags('customers')
+@Controller('clubs/:clubId/customers')
+export class CustomersController {
+  constructor(private readonly customers: CustomersService) {}
+
+  @Get()
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodQuery(customerSearchQuerySchema)
+  search(
+    @Param('clubId', ParseUUIDPipe) _clubId: string,
+    @Query(new ZodValidationPipe(customerSearchQuerySchema)) query: CustomerSearchQuery,
+  ) {
+    return this.customers.search(query.q);
+  }
+
+  /** Naqd to'ldirish joriy ochiq kassa smenasiga yoziladi (smena yopilganda kutilgan naqdga kiradi). */
+  @Post(':userId/topup')
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(cashTopupSchema)
+  topup(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(cashTopupSchema)) body: CashTopupInput,
+  ) {
+    return this.customers.cashTopup(clubId, userId, admin.userId, body.amount, body.requestId);
+  }
+}

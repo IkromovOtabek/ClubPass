@@ -12,6 +12,7 @@ import { InfraModule } from './infra/infra.module';
 import { NotificationsModule } from './notifications/notifications.service';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReportsModule } from './reports/reports.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
 import { WalletModule } from './wallet/wallet.module';
@@ -37,6 +38,7 @@ import { WalletModule } from './wallet/wallet.module';
     CashModule,
     CatalogModule,
     OrdersModule,
+    ReportsModule,
     ClubsModule,
   ],
 })

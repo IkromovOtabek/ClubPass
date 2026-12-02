@@ -24,6 +24,11 @@ export const botText = {
     ' daqiqaga yetadi (' +
     formatSum(balance) +
     ').\nSessiya to‘xtab qolmasligi uchun hamyonni to‘ldiring.',
+  topup: (amount: string, balance: string) =>
+    '✅ Hisobingiz ' +
+    formatSum(amount) +
+    ' ga to‘ldirildi (naqd, klub kassasi).\nBalans: ' +
+    formatSum(balance),
   sessionEnded: (p: {
     reason: SessionEndReasonValue;
     pcNumber: number;

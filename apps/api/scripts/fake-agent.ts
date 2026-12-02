@@ -4,7 +4,8 @@
  *   pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]
  *
  * `--qr` — QR kodni terminalda chizadi (haqiqiy Telegram'da telefon bilan skanerlash uchun).
- * Buyruqlar (stdin): `end` — sessiyani agent tomondan tugatish, `q` — chiqish.
+ * Buyruqlar (stdin): `end` — sessiyani agent tomondan tugatish, `menu` — menyu,
+ * `order <N> [soni] [cash|wallet]` — menyudagi N-mahsulotga buyurtma, `q` — chiqish.
  */
 import { createInterface } from 'node:readline';
 import QRCode from 'qrcode';
@@ -46,11 +47,34 @@ async function main(): Promise<void> {
   rl.on('line', (line) => {
     const cmd = line.trim();
     if (cmd === 'end') void agent.requestEnd().then((ok) => console.log('endRequest:', ok));
+    if (cmd === 'menu' || cmd.startsWith('order')) void menuOrOrder(agent, cmd);
     if (cmd === 'q') {
       agent.disconnect();
       process.exit(0);
     }
   });
+}
+
+/** Menyudagi mahsulotlar tartib raqami bilan (`order` buyrug'i shu raqamni oladi) */
+async function menuOrOrder(agent: FakeAgent, cmd: string): Promise<void> {
+  const catalog = await agent.catalog();
+  const items = (catalog?.menu ?? []).flatMap((c) => c.items);
+  if (cmd === 'menu') {
+    items.forEach((i, n) => console.log(`${n + 1}. ${i.name} — ${i.price} tiyin`));
+    return;
+  }
+  const [, num, qty, pay] = cmd.split(/\s+/);
+  const item = items[Number(num) - 1];
+  if (!item) {
+    console.log('Mahsulot topilmadi — avval `menu`');
+    return;
+  }
+  const res = await agent.order({
+    payMethod: pay === 'wallet' ? 'WALLET' : 'CASH',
+    items: [{ menuItemId: item.id, qty: Number(qty) || 1 }],
+    note: null,
+  });
+  console.log('order:', res.ok ? res.order?.id + ' ' + res.order?.total : res.error);
 }
 
 void main();
