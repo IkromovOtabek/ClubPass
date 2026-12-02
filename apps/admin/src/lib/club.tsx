@@ -21,7 +21,7 @@ const ClubContext = createContext<ClubContextValue | null>(null);
 
 function storedClubId(): string | null {
   try {
-    return localStorage.getItem(CLUB_KEY);
+    return sessionStorage.getItem(CLUB_KEY);
   } catch {
     return null;
   }
@@ -40,7 +40,7 @@ export function ClubProvider({ clubs, children }: { clubs: Club[]; children: Rea
       clubs,
       setClubId: (id) => {
         try {
-          localStorage.setItem(CLUB_KEY, id);
+          sessionStorage.setItem(CLUB_KEY, id);
         } catch {
           // ahamiyatsiz
         }

@@ -9,9 +9,13 @@ export class ApiError extends Error {
   }
 }
 
+// Token sessionStorage'da: har tab o'z sessiyasiga ega (yangi tab — qaytadan login),
+// sahifa yangilanganda esa saqlanib qoladi.
 export function getToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    // eski versiyadan qolgan umumiy (barcha tablarga ko'rinadigan) tokenni tozalash
+    localStorage.removeItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -19,8 +23,8 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null): void {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
   } catch {
     // brauzer xotirasi yopiq
   }
