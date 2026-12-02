@@ -496,6 +496,13 @@ export const uz = {
   'settings.bgFileType': 'Faqat JPG, PNG yoki WEBP rasm',
   'settings.bgFileSize': 'Fayl 5 MB dan katta',
   'settings.bgUrl': 'Yoki rasm havolasi (https)',
+  'legacy.title': 'Windows ilovasi — hozirgi ko\u2018rinish',
+  'legacy.subtitle':
+    "Mijoz kompyuteridagi hozirgi WPF ilova. Mac'da ishlamagani uchun XAML fayllaridagi ranglar, o'lchamlar va matnlar asosida brauzerda qayta chizilgan.",
+  'legacy.lock': 'Qulf ekrani (QR)',
+  'legacy.desktop': "Ochiq: o'yinlar va sessiya paneli",
+  'legacy.order': 'Buyurtma oynasi ochiq',
+  'legacy.maintenance': 'Texnik xizmat',
 } as const;
 
 export type TextKey = keyof typeof uz;

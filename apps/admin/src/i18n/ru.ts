@@ -494,4 +494,11 @@ export const ru: Dictionary = {
   'settings.bgFileType': 'Только изображения JPG, PNG или WEBP',
   'settings.bgFileSize': 'Файл больше 5 МБ',
   'settings.bgUrl': 'Или ссылка на изображение (https)',
+  'legacy.title': 'Приложение Windows — текущий вид',
+  'legacy.subtitle':
+    'Текущее WPF-приложение на компьютере клиента. Так как на Mac оно не запускается, перерисовано в браузере по цветам, размерам и текстам из XAML.',
+  'legacy.lock': 'Экран блокировки (QR)',
+  'legacy.desktop': 'Открыт: игры и панель сеанса',
+  'legacy.order': 'Открыто окно заказа',
+  'legacy.maintenance': 'Тех. обслуживание',
 };

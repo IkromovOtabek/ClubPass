@@ -34,7 +34,7 @@ const W = 1280;
 const H = 720;
 
 /** 1280×720 dizaynni konteyner kengligiga moslab kichraytiradi */
-function Frame({ children }: { children: ReactNode }) {
+export function Frame({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
   useEffect(() => {
@@ -60,7 +60,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function useQr(): string | null {
+export function useQr(): string | null {
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
     void QRCode.toDataURL(QR_DEMO_URL, { margin: 1, width: 600 }).then(setImg);
@@ -68,7 +68,15 @@ function useQr(): string | null {
   return img;
 }
 
-function Qr({ img, size, className }: { img: string | null; size: number; className?: string }) {
+export function Qr({
+  img,
+  size,
+  className,
+}: {
+  img: string | null;
+  size: number;
+  className?: string;
+}) {
   return (
     <div className={cn('bg-white', className)} style={{ width: size, height: size }}>
       {img && <img src={img} alt="QR" className="h-full w-full [image-rendering:pixelated]" />}
