@@ -334,6 +334,18 @@ export class SessionsService {
         }
 
         const minute = s.chargedMinutes + 1;
+        // Daqiqa boshida (paidUntil) amal qiladigan tarif: kunduzgi ↔ tungi oyna sessiya o'rtasida
+        // almashsa, keyingi daqiqalar yangi narxda. Tarif topilmasa — oldingi narx saqlanadi.
+        const pcInfo = await tx.pc.findUniqueOrThrow({
+          where: { id: s.pcId },
+          select: {
+            club: { select: { timezone: true } },
+            zone: { select: { tariffs: { where: { isActive: true } } } },
+          },
+        });
+        const tariff = selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
+        const price = tariff ? pricePerMinute(tariff.pricePerHour) : s.pricePerMinute;
+        const tariffId = tariff?.id ?? s.tariffId;
         let balance = 0n;
         if (s.payMode === SessionPayMode.CASH) {
           // Naqd: hamyon yo'q — daqiqa faqat hisoblanadi (summa smena yopilganda kassaga)
@@ -345,7 +357,7 @@ export class SessionsService {
           const entry = await this.wallets.debit(
             {
               walletId: wallet.id,
-              amount: s.pricePerMinute,
+              amount: price,
               type: LedgerType.SESSION_CHARGE,
               refId: s.id,
               clubId: s.clubId,
@@ -360,7 +372,9 @@ export class SessionsService {
           data: {
             chargedMinutes: minute,
             paidUntil: new Date(s.paidUntil.getTime() + MINUTE_MS),
-            totalCharged: { increment: s.pricePerMinute },
+            totalCharged: { increment: price },
+            pricePerMinute: price,
+            tariffId,
           },
         });
         return {
@@ -402,6 +416,7 @@ export class SessionsService {
       paidUntil: session.paidUntil.toISOString(),
       balance: balance.toString(),
       totalCharged: session.totalCharged.toString(),
+      pricePerMinute: session.pricePerMinute.toString(),
       signature: signPaidUntil(agentKeyHash, session.pcId, session.id, session.paidUntil),
       serverTime: this.clock.now().toISOString(),
     };

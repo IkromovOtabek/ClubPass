@@ -215,6 +215,7 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
                 paidUntil: Date.parse(p.paidUntil),
                 balance: p.balance,
                 totalCharged: p.totalCharged,
+                ...(p.pricePerMinute && { pricePerMinute: p.pricePerMinute }),
               },
             }
           : {},

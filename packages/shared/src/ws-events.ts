@@ -155,6 +155,8 @@ export const sessionTickSchema = z.object({
   paidUntil: isoDate,
   balance: money,
   totalCharged: money,
+  /** Joriy daqiqa narxi — tarif sessiya o'rtasida almashsa yangilanadi */
+  pricePerMinute: money.optional(),
   signature: z.string(),
   serverTime: isoDate,
 });

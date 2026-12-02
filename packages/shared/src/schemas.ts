@@ -298,3 +298,30 @@ export const uiLayoutSchema = z
   .record(layoutIdSchema, pageLayoutSchema)
   .refine((v) => Object.keys(v).length <= 20, "Juda ko'p sahifa");
 export type UiLayout = z.infer<typeof uiLayoutSchema>;
+
+// --- Xodimlar (faqat klub egasi boshqaradi) ---
+/** Panel orqali beriladigan rollar (OWNER — faqat klub yaratilganda) */
+export const AssignableStaffRoleValues = ['ADMIN', 'CASHIER'] as const;
+const staffPasswordSchema = z.string().min(8, 'Parol kamida 8 belgi').max(128);
+export const createStaffSchema = z.object({
+  login: z
+    .string()
+    .trim()
+    .min(3)
+    .max(64)
+    .regex(/^[A-Za-z0-9._-]+$/, 'Login faqat lotin harflari, raqam va . _ - belgilaridan'),
+  password: staffPasswordSchema,
+  firstName: z.string().trim().min(1).max(64),
+  role: z.enum(AssignableStaffRoleValues),
+});
+export type CreateStaffInput = z.infer<typeof createStaffSchema>;
+export const updateStaffSchema = z
+  .object({
+    role: z.enum(AssignableStaffRoleValues),
+    firstName: z.string().trim().min(1).max(64),
+    /** Yangi parol (eski parol kerak emas — egasi tiklaydi) */
+    password: staffPasswordSchema,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+export type UpdateStaffInput = z.infer<typeof updateStaffSchema>;

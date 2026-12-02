@@ -4,6 +4,7 @@ import { AgentPairingService } from './agent-pairing.service';
 import { ClubScopeService } from './club-scope.service';
 import { ClubsController } from './clubs.controller';
 import { PcsController } from './pcs.controller';
+import { StaffController } from './staff.controller';
 import { TariffsController } from './tariffs.controller';
 import { ZonesController } from './zones.controller';
 
@@ -15,6 +16,7 @@ import { ZonesController } from './zones.controller';
     TariffsController,
     PcsController,
     AgentPairingController,
+    StaffController,
   ],
   providers: [ClubScopeService, AgentPairingService],
 })

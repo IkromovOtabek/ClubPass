@@ -15,6 +15,7 @@ import { hashAgentKey } from '../src/realtime/agent-key';
 import { SessionsService } from '../src/sessions/sessions.service';
 import { setupApp } from '../src/setup-app';
 import { WalletService } from '../src/wallet/wallet.service';
+import { minuteOfDay } from '../src/sessions/tariff-selection';
 import { buildInitData, createClubWithStaff } from './factories';
 
 /** Boshqariladigan soat: billing daqiqalarini kutmasdan simulyatsiya qilish uchun. */
@@ -374,5 +375,40 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     agents.push(old);
     await expect(old.connect()).rejects.toThrow();
     await connectAgent(res.body.agentKey);
+  });
+  it("tarif oynasi sessiya o'rtasida boshlansa, keyingi daqiqalar yangi narxda yechiladi", async () => {
+    const { zone, pc, agentKey } = await setupPc();
+    // 2 daqiqadan keyin boshlanadigan "tungi" oyna: 12 000 / soat = 200 tiyin / daqiqa
+    const from = (minuteOfDay(clock.now(), 'Asia/Tashkent') + 2) % 1440;
+    const night = await prisma.tariff.create({
+      data: {
+        zoneId: zone.id,
+        name: 'Tungi',
+        pricePerHour: 12_000n,
+        activeFromMin: from,
+        activeToMin: (from + 60) % 1440,
+      },
+    });
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 50n);
+    const s = await startSession(agent, c.auth);
+
+    // 2-daqiqa hali kunduzgi oynada boshlanadi
+    const first = waitFor<{ pricePerMinute?: string }>(agent, 'tick');
+    expect((await nextMinute()).charged).toBe(1);
+    expect((await first).pricePerMinute).toBe('100');
+    // 3-daqiqa tungi oynada: narx 200, agentga yangi narx boradi
+    const tick = waitFor<{ pricePerMinute?: string }>(agent, 'tick');
+    expect((await nextMinute()).charged).toBe(1);
+    expect((await tick).pricePerMinute).toBe('200');
+
+    const charges = await prisma.ledgerEntry.findMany({
+      where: { refId: s.id, type: LedgerType.SESSION_CHARGE },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(charges.map((e) => -e.amount)).toEqual([PER_MIN, PER_MIN, 200n]);
+    const row = await prisma.session.findUniqueOrThrow({ where: { id: s.id } });
+    expect(row).toMatchObject({ pricePerMinute: 200n, tariffId: night.id, totalCharged: 400n });
+    expect(row.pcId).toBe(pc.id);
   });
 });

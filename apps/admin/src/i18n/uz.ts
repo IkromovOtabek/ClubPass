@@ -475,6 +475,21 @@ export const uz = {
   'layout.hide': 'Yashirish',
   'layout.resize': "Kenglikni o'zgartirish",
   'hall.stats': "Holat bo'yicha",
+  'staff.title': 'Xodimlar',
+  'staff.hint':
+    "Administrator — zal, kassa, hisobotlar va sozlamalar; kassir — zal, kassa va buyurtmalar. Faqat egasi qo'shadi va o'zgartiradi.",
+  'staff.add': "Xodim qo'shish",
+  'staff.editTitle': 'Xodimni tahrirlash',
+  'staff.name': 'Ismi',
+  'staff.role': 'Roli',
+  'staff.roleHint.ADMIN': 'Hisobotlar, kompyuter buyruqlari va sozlamalarni ham boshqaradi',
+  'staff.roleHint.CASHIER': 'Zal, kassa, naqd sessiya va buyurtmalar',
+  'staff.loginHint': 'Lotin harflari, raqamlar va . _ - (kamida 3 belgi)',
+  'staff.passwordHint': 'Kamida 8 belgi',
+  'staff.newPassword': 'Yangi parol',
+  'staff.newPasswordHint': "Bo'sh qoldirilsa — parol o'zgarmaydi",
+  'staff.deleteConfirm':
+    "{name} xodimlar ro'yxatidan o'chirilsinmi? U darhol panelga kira olmaydi.",
 } as const;
 
 export type TextKey = keyof typeof uz;
