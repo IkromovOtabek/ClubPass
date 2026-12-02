@@ -20,6 +20,7 @@ import { formatDateTime, formatSum, sumInputToTiyin, tiyinToSumInput } from '@/l
 import { useClubMutation, usePcs, useTariffs, useZones } from '@/lib/queries';
 import { PC_BACKGROUND_PRESETS, isPreset, pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { cn } from '@/lib/cn';
+import { BlockGrid } from '@/components/block-grid';
 import type { Pc, Tariff, Zone } from '@/lib/types';
 import { t } from '@/i18n';
 import {
@@ -45,13 +46,31 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title={t('settings.title')} icon={Settings} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <ClubCard />
-        <BackgroundCard />
-        <ZonesCard onConfirm={setConfirm} />
-        <TariffsCard onConfirm={setConfirm} />
-        <PcsCard onConfirm={setConfirm} />
-      </div>
+      <BlockGrid
+        page="settings"
+        blocks={[
+          { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
+          { id: 'background', title: t('settings.background'), span: 6, node: <BackgroundCard /> },
+          {
+            id: 'zones',
+            title: t('settings.zones'),
+            span: 6,
+            node: <ZonesCard onConfirm={setConfirm} />,
+          },
+          {
+            id: 'tariffs',
+            title: t('settings.tariffs'),
+            span: 6,
+            node: <TariffsCard onConfirm={setConfirm} />,
+          },
+          {
+            id: 'pcs',
+            title: t('settings.pcs'),
+            span: 12,
+            node: <PcsCard onConfirm={setConfirm} />,
+          },
+        ]}
+      />
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}

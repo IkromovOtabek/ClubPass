@@ -22,6 +22,7 @@ import {
   PageHeader,
   Spinner,
 } from '@/components/ui';
+import { BlockGrid } from '@/components/block-grid';
 
 export default function CashPage() {
   const { isManager } = useClub();
@@ -29,19 +30,38 @@ export default function CashPage() {
   return (
     <>
       <PageHeader title={t('cash.title')} icon={Wallet} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={t('cash.shift')} icon={Wallet} />
-          <div className="px-5 pb-5">
-            {shift.isPending && <Spinner />}
-            {shift.isError && <ErrorBox error={shift.error} onRetry={() => void shift.refetch()} />}
-            {shift.isSuccess &&
-              (shift.data ? <CurrentShift shift={shift.data} /> : <OpenShiftForm />)}
-          </div>
-        </Card>
-        <TopupCard hasShift={!!shift.data} />
-      </div>
-      {isManager && <ShiftHistory />}
+      <BlockGrid
+        page="cash"
+        blocks={[
+          {
+            id: 'shift',
+            title: t('cash.shift'),
+            span: 6,
+            node: (
+              <Card className="h-full">
+                <CardHeader title={t('cash.shift')} icon={Wallet} />
+                <div className="px-5 pb-5">
+                  {shift.isPending && <Spinner />}
+                  {shift.isError && (
+                    <ErrorBox error={shift.error} onRetry={() => void shift.refetch()} />
+                  )}
+                  {shift.isSuccess &&
+                    (shift.data ? <CurrentShift shift={shift.data} /> : <OpenShiftForm />)}
+                </div>
+              </Card>
+            ),
+          },
+          {
+            id: 'topup',
+            title: t('topup.title'),
+            span: 6,
+            node: <TopupCard hasShift={!!shift.data} />,
+          },
+          ...(isManager
+            ? [{ id: 'history', title: t('cash.history'), span: 12, node: <ShiftHistory /> }]
+            : []),
+        ]}
+      />
     </>
   );
 }
@@ -351,7 +371,7 @@ function ShiftHistory() {
     queryFn: () => api<Shift[]>(base + '/shifts', { query: { limit: 30 } }),
   });
   return (
-    <Card className="mt-4">
+    <Card>
       <CardHeader title={t('cash.history')} icon={History} tone="violet" />
       <div className="overflow-x-auto px-5 pb-5">
         {shifts.isPending && <Spinner />}

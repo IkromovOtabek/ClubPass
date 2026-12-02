@@ -17,6 +17,7 @@ import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/
 import { useActiveSessions, useClubMutation, usePcs, useShift, useZones } from '@/lib/queries';
 import type { AdminSession, Pc } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { BlockGrid } from '@/components/block-grid';
 import { pcIssues } from '@clubpass/shared';
 import { t } from '@/i18n';
 import {
@@ -116,11 +117,6 @@ export default function HallPage() {
   return (
     <>
       <PageHeader title={t('hall.title')} icon={LayoutGrid} />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {STAT_ORDER.map((s) => (
-          <StatTile key={s} status={s} value={count(s)} total={list.length} />
-        ))}
-      </div>
       {shift.data === null && (
         <div className="border-warning/30 bg-warning/10 text-warning-foreground mb-6 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -131,29 +127,53 @@ export default function HallPage() {
         </div>
       )}
       {list.length === 0 && <Empty>{t('hall.noPcs')}</Empty>}
-      {zoneGroups.map(({ zone, pcs: zonePcs }) => (
-        <section key={zone.id} className="mb-8">
-          <div className="mb-3 flex items-center gap-3">
-            <h2 className="text-base font-bold">{zone.name}</h2>
-            <Badge>{t('hall.pcsInZone', { n: zonePcs.length })}</Badge>
-            <div className="bg-border h-px flex-1" />
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
-            {zonePcs.map((pc) => (
-              <PcCard
-                key={pc.id}
-                pc={pc}
-                session={byPc.get(pc.id)}
-                now={now}
-                hasShift={!!shift.data}
-                onOpenCash={() => setCashFor(pc)}
-                onEnded={(s) => setEnded({ n: pc.number, s })}
-                onConfirm={setConfirm}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
+      <BlockGrid
+        page="hall"
+        blocks={[
+          {
+            id: 'stats',
+            title: t('hall.stats'),
+            span: 12,
+            node: (
+              <div className="@container">
+                <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+                  {STAT_ORDER.map((s) => (
+                    <StatTile key={s} status={s} value={count(s)} total={list.length} />
+                  ))}
+                </div>
+              </div>
+            ),
+          },
+          ...zoneGroups.map(({ zone, pcs: zonePcs }) => ({
+            id: 'zone:' + zone.id,
+            title: zone.name,
+            span: 12,
+            node: (
+              <section>
+                <div className="mb-3 flex items-center gap-3">
+                  <h2 className="text-base font-bold">{zone.name}</h2>
+                  <Badge>{t('hall.pcsInZone', { n: zonePcs.length })}</Badge>
+                  <div className="bg-border h-px flex-1" />
+                </div>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+                  {zonePcs.map((pc) => (
+                    <PcCard
+                      key={pc.id}
+                      pc={pc}
+                      session={byPc.get(pc.id)}
+                      now={now}
+                      hasShift={!!shift.data}
+                      onOpenCash={() => setCashFor(pc)}
+                      onEnded={(s) => setEnded({ n: pc.number, s })}
+                      onConfirm={setConfirm}
+                    />
+                  ))}
+                </div>
+              </section>
+            ),
+          })),
+        ]}
+      />
 
       {cashFor && <OpenCashDialog pc={cashFor} onClose={() => setCashFor(null)} />}
 

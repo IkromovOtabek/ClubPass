@@ -410,6 +410,71 @@ export const uz = {
   'tpl.price': 'Narx: {price} / soat',
   'tpl.online': 'ONLAYN',
   'tpl.leftLabel': 'Qolgan vaqt',
+  // Klubni noldan ulash qo'llanmasi
+  'nav.guide': "Qo'llanma",
+  'guide.title': 'Klubni noldan ulash',
+  'guide.intro': "Kompyuterlarni ClubPass'ga ulash — qadam-baqadam",
+  'guide.introHint':
+    "Belgilar klubingiz holatidan avtomatik qo'yiladi. Kulrang qadamlar qo'lda bajariladi va tekshirilmaydi.",
+  'guide.progress': 'Bajarildi',
+  'guide.done': 'Bajarildi',
+  'guide.todo': 'Bajarilmagan',
+  'guide.manual': "Qo'lda",
+  'guide.copy': 'Nusxalash',
+  'guide.goTo': "{page} sahifasiga o'tish",
+  'guide.s1.title': "Klub ma'lumotlari va texnik PIN",
+  'guide.s1.summary': "Nom, manzil, vaqt mintaqasi va kompyuterlardagi texnik rejim PIN'i",
+  'guide.s1.body':
+    "Sozlamalar → Klub: nom, manzil va vaqt mintaqasini kiriting (hisobotlar shu vaqt bo'yicha).\nTexnik rejim PIN kodini o'rnating (4–8 raqam). Xodim kompyuterda Ctrl+Shift+F12 bosib, shu PIN bilan texnik rejimga kiradi.\nKompyuter ekrani fonini tanlang (standart — Neon).",
+  'guide.s2.title': 'Zonalar va tariflar',
+  'guide.s2.summary': 'Standart, VIP kabi zonalar va har biriga soatlik narx',
+  'guide.s2.body':
+    "Sozlamalar → Zonalar: zalni zonalarga bo'ling (masalan, Standart, VIP, Bootcamp).\nSozlamalar → Tariflar: har bir zonaga soatlik narx qo'shing. Tungi tarif uchun amal qilish vaqtini kiriting (masalan, 22:00–08:00).\nNarx daqiqalik yechiladi: soatlik narx / 60, yuqoriga yaxlitlab.",
+  'guide.s3.title': "Kompyuterlarni qo'shish",
+  'guide.s3.summary': 'Har bir kompyuterga raqam va zona — stol ustidagi raqam bilan bir xil',
+  'guide.s3.body':
+    "Sozlamalar → Kompyuterlar → Kompyuter qo'shish: raqam va zonani tanlang.\nRaqamlar zaldagi stikerlar bilan bir xil bo'lsin — mijoz va kassir shu raqam bilan ishlaydi.\nKompyuter agent ulanmaguncha «Oflayn» bo'lib turadi.",
+  'guide.s4.title': 'Windows kompyuterni tayyorlash',
+  'guide.s4.summary': 'Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq',
+  'guide.s4.body':
+    "Windows 10 yoki 11 (64-bit), internet (kabel tavsiya etiladi).\nIkki akkaunt yarating: administrator (xodim uchun, parol bilan) va oddiy «mijoz» (Standard user) — mijozlar shu akkauntda o'tiradi.\n«mijoz» akkaunti uchun avtomatik kirishni yoqing (netplwiz).\nUyqu va ekran o'chishini o'chiring: Sozlamalar → Tizim → Quvvat → «Hech qachon».\nO'yinlarni o'rnating va .exe yo'llarini yozib oling (masalan, C:\\Games\\CS2\\cs2.exe).",
+  'guide.s5.title': "ClubPass agentini o'rnatish",
+  'guide.s5.summary': 'Ulanish kodi bilan bir buyruqda o‘rnatiladi',
+  'guide.s5.body':
+    "Agent arxivini (ClubPassAgent-win-x64.zip) kompyuterga ko'chiring va Yuklamalar papkasiga chiqaring.\nAdmin panel → Sozlamalar → Kompyuterlar → kerakli PC yonidagi «Ulanish kodi». Kod 10 daqiqa amal qiladi va bir martalik.\nKompyuterda Start → PowerShell → o'ng tugma → «Run as administrator» va pastdagi buyruqni ishga tushiring (<KOD> o'rniga kodni yozing).\n«ClubPass o'rnatildi va ishga tushdi» chiqsa — tayyor. Agent Windows xizmati bo'lib, kompyuter yonganda o'zi ishga tushadi.",
+  'guide.s6.title': 'Ulanishni tekshirish',
+  'guide.s6.summary': 'Kompyuterda qulf ekrani, admin zalida «Bo‘sh»',
+  'guide.s6.body':
+    "Administrator akkauntidan chiqing va «mijoz» bilan kiring — QR kodli qulf ekrani chiqishi kerak.\nAdmin panel → Zal: kompyuter «Bo'sh» holatda ko'rinadi.\nQulf ekranini sinang: Alt+Tab, Win, Ctrl+Esc ishlamasligi kerak.",
+  'guide.s7.title': 'Masofadan yoqish (Wake-on-LAN)',
+  'guide.s7.summary': 'BIOS va tarmoq kartasi sozlamasi — admin paneldan «Yoqish» uchun',
+  'guide.s7.body':
+    "BIOS/UEFI: «Wake on LAN» yoki «Power On By PCI-E» ni yoqing (Enabled).\nWindows: Qurilmalar dispetcheri → Tarmoq adapteri → Xususiyatlar → «Quvvat boshqaruvi»: «Bu qurilma kompyuterni uyg'ota oladi»ni belgilang; «Qo'shimcha»: «Wake on Magic Packet» = Enabled.\nBoshqaruv paneli → Quvvat → «Tez ishga tushirish»ni o'chiring.\nMAC manzilni agent o'zi yuboradi; kerak bo'lsa Sozlamalar → Kompyuterlar'da qo'lda kiriting.\nYoqish uchun shu tarmoqda kamida bitta yoniq kompyuter bo'lishi kerak — signal u orqali yuboriladi.",
+  'guide.s8.title': "O'yinlar katalogi va bar menyusi",
+  'guide.s8.summary': 'Mijoz ekranida faqat shu o‘yinlar; bar buyurtmalari',
+  'guide.s8.body':
+    "O'yinlar: nom, to'liq .exe yo'li va guruh (Shooter, MOBA…). Mijoz ekranida faqat shu ro'yxatdagi faol o'yinlar ko'rinadi.\nMenyu: kategoriyalar va mahsulotlar (narx, rasm). Mijoz kompyuterdan buyurtma beradi, sizga ovozli xabar keladi.",
+  'guide.s9.title': "Telegram bot va onlayn to'lovlar",
+  'guide.s9.summary': 'Mijozlar QR orqali kiradi va hisobini Click/Payme bilan to‘ldiradi',
+  'guide.s9.body':
+    "Bu qadam server sozlamasida bajariladi (ClubPass jamoasi yoki serveringiz administratori).\nTelegram: @BotFather'da bot yaratiladi, token va Mini App manzili serverga yoziladi.\nClick va Payme: merchant shartnomasi tuziladi, kalitlar serverga yoziladi. Kalit yo'q bo'lsa mijoz kassada naqd to'ldiradi.\nMobil ilova havolalari (App Store, Google Play) qulf ekranidagi «yuklab olish» QR'i uchun.",
+  'guide.s10.title': 'Birinchi sinov',
+  'guide.s10.summary': 'Smena → naqd sessiya → QR sessiya → smenani yopish',
+  'guide.s10.body':
+    "Kassa → Smenani ochish (boshlang'ich naqd).\nZal → kompyuter → «Naqd ochish» → masalan 5 000 so'm. Kompyuterda vaqt va summa ko'rinishi kerak.\nTelefonda Telegram orqali boshqa kompyuterdagi QR'ni skanerlang va «Boshlash» — hamyondan sessiya.\nKompyuterdan buyurtma bering — Buyurtmalar sahifasida ovozli xabar chiqadi.\nSessiyalarni yoping va Kassa → Smenani yopish: kutilgan va sanalgan naqd mos kelishi kerak.",
+  'guide.s11.title': 'Muammo bo‘lsa',
+  'guide.s11.summary': 'Eng ko‘p uchraydigan holatlar va yechimi',
+  'guide.s11.body':
+    "Kompyuter «Oflayn»: internetni, server manzilini va antivirus/firewall'ni tekshiring; administrator PowerShell'da: Get-Service ClubPass.\nQR chiqmayapti: agent qayta ishga tushsin (Restart-Service ClubPass) yoki kompyuterni qayta yuklang.\n«Yoqish» ishlamadi: BIOS sozlamasi, kompyuter shu tarmoqda ekani va kamida bitta yoniq kompyuter borligini tekshiring.\nAgentni qayta o'rnatish: install.ps1 -Uninstall, keyin yangi ulanish kodi bilan o'rnating.\nKompyuterdagi nosozliklar (disk, harorat, sichqoncha) Zal sahifasida qizil yozuv bilan ko'rinadi.",
+  'layout.edit': 'Joylashuvni sozlash',
+  'layout.done': 'Tayyor',
+  'layout.reset': 'Standartga qaytarish',
+  'layout.hint':
+    "Bloklarni sichqoncha bilan surib joyini o'zgartiring, o'ng chetidagi tutqichdan tortib kengligini tanlang.",
+  'layout.hidden': 'Yashirilgan:',
+  'layout.hide': 'Yashirish',
+  'layout.resize': "Kenglikni o'zgartirish",
+  'hall.stats': "Holat bo'yicha",
 } as const;
 
 export type TextKey = keyof typeof uz;

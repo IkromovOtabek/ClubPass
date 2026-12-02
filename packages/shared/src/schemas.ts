@@ -284,3 +284,17 @@ export const createPaymentSchema = z.object({
   amount: positiveTiyinSchema,
 });
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
+
+// --- Admin panel joylashuvi (xodim bo'yicha) ---
+const layoutIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/);
+/** Bitta sahifa: bloklar tartibi, kengligi (12 ustunli to'rda 3–12) va yashirilganlari */
+export const pageLayoutSchema = z.object({
+  order: z.array(layoutIdSchema).max(50),
+  spans: z.record(layoutIdSchema, z.number().int().min(3).max(12)),
+  hidden: z.array(layoutIdSchema).max(50),
+});
+export type PageLayout = z.infer<typeof pageLayoutSchema>;
+export const uiLayoutSchema = z
+  .record(layoutIdSchema, pageLayoutSchema)
+  .refine((v) => Object.keys(v).length <= 20, "Juda ko'p sahifa");
+export type UiLayout = z.infer<typeof uiLayoutSchema>;

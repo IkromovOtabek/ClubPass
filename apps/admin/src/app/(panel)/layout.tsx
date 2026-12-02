@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
+  BookOpen,
   Bell,
   BellOff,
   Gamepad2,
@@ -37,6 +38,7 @@ const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: Staf
   { href: '/games', label: 'nav.games', icon: Gamepad2 },
   { href: '/menu', label: 'nav.menu', icon: UtensilsCrossed },
   { href: '/settings', label: 'nav.settings', icon: Settings },
+  { href: '/guide', label: 'nav.guide', icon: BookOpen },
 ];
 
 const noopSubscribe = () => () => {};

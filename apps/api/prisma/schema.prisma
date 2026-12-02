@@ -81,6 +81,8 @@ model User {
   /// Admin panel uchun login (faqat xodimlarda)
   login        String?  @unique
   passwordHash String?
+  /// Admin panel bloklari joylashuvi (sahifa → tartib, kenglik, yashirilganlar); null — standart
+  uiLayout     Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

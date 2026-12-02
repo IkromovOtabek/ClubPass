@@ -16,6 +16,7 @@ import { clubKey, useClub } from '@/lib/club';
 import { formatMinutes, formatSum, isoDay } from '@/lib/money';
 import type { Report } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { BlockGrid } from '@/components/block-grid';
 import { t } from '@/i18n';
 import {
   Button,
@@ -93,136 +94,180 @@ function ReportView({ r }: { r: Report }) {
   const busyPcs = r.occupancy.pcs.filter((p) => p.busyMinutes > 0).length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          icon={TrendingUp}
-          tone="success"
-          label={t('reports.revenue')}
-          value={formatSum(r.totals.revenue)}
-          hint={t('reports.revenueHint')}
-        />
-        <StatCard
-          icon={Monitor}
-          label={t('reports.sessions')}
-          value={formatSum(sessions)}
-          hint={`${r.totals.sessionCount} · ${t('hall.wallet')} ${formatSum(r.totals.walletSessions)} · ${t('hall.cash')} ${formatSum(r.totals.cashSessions)}`}
-        />
-        <StatCard
-          icon={Coffee}
-          tone="warning"
-          label={t('reports.bar')}
-          value={formatSum(bar)}
-          hint={`${t('hall.wallet')} ${formatSum(r.totals.walletOrders)} · ${t('hall.cash')} ${formatSum(r.totals.cashOrders)}`}
-        />
-        <StatCard
-          icon={Activity}
-          tone="violet"
-          label={t('reports.occupancy')}
-          value={r.occupancy.percent + '%'}
-          hint={t('reports.occupancyHint', { busy: busyPcs, pcs: r.occupancy.pcCount })}
-        />
-      </div>
-
-      <Card className="overflow-x-auto">
-        <CardHeader title={t('reports.daily')} icon={CalendarDays}>
-          <p className="text-muted-foreground text-xs">
-            {t('reports.topups')}: {formatSum(r.totals.cashTopups)} — {t('reports.topupsHint')}
-          </p>
-        </CardHeader>
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="text-muted-foreground border-border border-y text-left text-xs">
-            <tr>
-              <th className="px-4 py-2 font-medium">{t('reports.col.date')}</th>
-              <th className="w-1/4 px-4 py-2" />
-              <th className="px-4 py-2 text-right font-medium">
-                {t('reports.col.walletSessions')}
-              </th>
-              <th className="px-4 py-2 text-right font-medium">{t('reports.col.cashSessions')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('reports.col.walletOrders')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('reports.col.cashOrders')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('reports.col.revenue')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-border divide-y">
-            {r.days.map((d) => {
-              const pct = maxDay > 0n ? Number((BigInt(d.revenue) * 100n) / maxDay) : 0;
-              return (
-                <tr key={d.date}>
-                  <td className="px-4 py-2 whitespace-nowrap">{d.date}</td>
-                  <td className="px-4 py-2">
-                    <div className="bg-muted h-2 rounded">
-                      <div className="bg-primary h-2 rounded" style={{ width: pct + '%' }} />
-                    </div>
-                  </td>
-                  <td className="tabular px-4 py-2 text-right">{formatSum(d.walletSessions)}</td>
-                  <td className="tabular px-4 py-2 text-right">{formatSum(d.cashSessions)}</td>
-                  <td className="tabular px-4 py-2 text-right">{formatSum(d.walletOrders)}</td>
-                  <td className="tabular px-4 py-2 text-right">{formatSum(d.cashOrders)}</td>
-                  <td className="tabular px-4 py-2 text-right font-semibold">
-                    {formatSum(d.revenue)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={t('reports.byPc')} icon={Monitor} tone="violet" />
-          <div className="flex flex-col gap-2 px-5 pb-5">
-            {r.occupancy.pcs.length === 0 && <Empty>{t('common.empty')}</Empty>}
-            {r.occupancy.pcs.map((p) => (
-              <div key={p.pcId} className="flex items-center gap-3 text-sm">
-                <span className="w-12 font-medium">#{p.number}</span>
-                <div className="bg-muted h-2 flex-1 rounded">
-                  <div
-                    className={cn('h-2 rounded', p.percent > 0 ? 'bg-success' : '')}
-                    style={{ width: Math.min(100, p.percent) + '%' }}
-                  />
-                </div>
-                <span className="tabular text-muted-foreground w-28 text-right">
-                  {p.percent}% · {formatMinutes(p.busyMinutes)}
-                </span>
+    <BlockGrid
+      page="reports"
+      blocks={[
+        {
+          id: 'stats',
+          title: t('reports.title'),
+          span: 12,
+          node: (
+            <div className="@container">
+              <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
+                <StatCard
+                  icon={TrendingUp}
+                  tone="success"
+                  label={t('reports.revenue')}
+                  value={formatSum(r.totals.revenue)}
+                  hint={t('reports.revenueHint')}
+                />
+                <StatCard
+                  icon={Monitor}
+                  label={t('reports.sessions')}
+                  value={formatSum(sessions)}
+                  hint={`${r.totals.sessionCount} · ${t('hall.wallet')} ${formatSum(r.totals.walletSessions)} · ${t('hall.cash')} ${formatSum(r.totals.cashSessions)}`}
+                />
+                <StatCard
+                  icon={Coffee}
+                  tone="warning"
+                  label={t('reports.bar')}
+                  value={formatSum(bar)}
+                  hint={`${t('hall.wallet')} ${formatSum(r.totals.walletOrders)} · ${t('hall.cash')} ${formatSum(r.totals.cashOrders)}`}
+                />
+                <StatCard
+                  icon={Activity}
+                  tone="violet"
+                  label={t('reports.occupancy')}
+                  value={r.occupancy.percent + '%'}
+                  hint={t('reports.occupancyHint', { busy: busyPcs, pcs: r.occupancy.pcCount })}
+                />
               </div>
-            ))}
-          </div>
-        </Card>
-        <Card className="overflow-x-auto">
-          <CardHeader title={t('reports.top')} icon={Trophy} tone="warning" />
-          {r.topCustomers.length === 0 ? (
-            <Empty>{t('common.empty')}</Empty>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="text-muted-foreground border-border border-y text-left text-xs">
-                <tr>
-                  <th className="px-4 py-2 font-medium">{t('reports.col.customer')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('reports.col.visits')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('reports.col.time')}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t('reports.col.spent')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {r.topCustomers.map((c) => (
-                  <tr key={c.userId}>
-                    <td className="px-4 py-2">
-                      {c.firstName ?? t('topup.noName')}
-                      {c.phone && <span className="text-muted-foreground ml-2">{c.phone}</span>}
-                    </td>
-                    <td className="tabular px-4 py-2 text-right">{c.sessions}</td>
-                    <td className="tabular px-4 py-2 text-right">{formatMinutes(c.minutes)}</td>
-                    <td className="tabular px-4 py-2 text-right font-semibold">
-                      {formatSum(c.total)}
-                    </td>
+            </div>
+          ),
+        },
+        {
+          id: 'daily',
+          title: t('reports.daily'),
+          span: 12,
+          node: (
+            <Card className="h-full overflow-x-auto">
+              <CardHeader title={t('reports.daily')} icon={CalendarDays}>
+                <p className="text-muted-foreground text-xs">
+                  {t('reports.topups')}: {formatSum(r.totals.cashTopups)} —{' '}
+                  {t('reports.topupsHint')}
+                </p>
+              </CardHeader>
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="text-muted-foreground border-border border-y text-left text-xs">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">{t('reports.col.date')}</th>
+                    <th className="w-1/4 px-4 py-2" />
+                    <th className="px-4 py-2 text-right font-medium">
+                      {t('reports.col.walletSessions')}
+                    </th>
+                    <th className="px-4 py-2 text-right font-medium">
+                      {t('reports.col.cashSessions')}
+                    </th>
+                    <th className="px-4 py-2 text-right font-medium">
+                      {t('reports.col.walletOrders')}
+                    </th>
+                    <th className="px-4 py-2 text-right font-medium">
+                      {t('reports.col.cashOrders')}
+                    </th>
+                    <th className="px-4 py-2 text-right font-medium">{t('reports.col.revenue')}</th>
                   </tr>
+                </thead>
+                <tbody className="divide-border divide-y">
+                  {r.days.map((d) => {
+                    const pct = maxDay > 0n ? Number((BigInt(d.revenue) * 100n) / maxDay) : 0;
+                    return (
+                      <tr key={d.date}>
+                        <td className="px-4 py-2 whitespace-nowrap">{d.date}</td>
+                        <td className="px-4 py-2">
+                          <div className="bg-muted h-2 rounded">
+                            <div className="bg-primary h-2 rounded" style={{ width: pct + '%' }} />
+                          </div>
+                        </td>
+                        <td className="tabular px-4 py-2 text-right">
+                          {formatSum(d.walletSessions)}
+                        </td>
+                        <td className="tabular px-4 py-2 text-right">
+                          {formatSum(d.cashSessions)}
+                        </td>
+                        <td className="tabular px-4 py-2 text-right">
+                          {formatSum(d.walletOrders)}
+                        </td>
+                        <td className="tabular px-4 py-2 text-right">{formatSum(d.cashOrders)}</td>
+                        <td className="tabular px-4 py-2 text-right font-semibold">
+                          {formatSum(d.revenue)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+          ),
+        },
+        {
+          id: 'byPc',
+          title: t('reports.byPc'),
+          span: 6,
+          node: (
+            <Card className="h-full">
+              <CardHeader title={t('reports.byPc')} icon={Monitor} tone="violet" />
+              <div className="flex flex-col gap-2 px-5 pb-5">
+                {r.occupancy.pcs.length === 0 && <Empty>{t('common.empty')}</Empty>}
+                {r.occupancy.pcs.map((p) => (
+                  <div key={p.pcId} className="flex items-center gap-3 text-sm">
+                    <span className="w-12 font-medium">#{p.number}</span>
+                    <div className="bg-muted h-2 flex-1 rounded">
+                      <div
+                        className={cn('h-2 rounded', p.percent > 0 ? 'bg-success' : '')}
+                        style={{ width: Math.min(100, p.percent) + '%' }}
+                      />
+                    </div>
+                    <span className="tabular text-muted-foreground w-28 text-right">
+                      {p.percent}% · {formatMinutes(p.busyMinutes)}
+                    </span>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-      </div>
-    </div>
+              </div>
+            </Card>
+          ),
+        },
+        {
+          id: 'top',
+          title: t('reports.top'),
+          span: 6,
+          node: (
+            <Card className="h-full overflow-x-auto">
+              <CardHeader title={t('reports.top')} icon={Trophy} tone="warning" />
+              {r.topCustomers.length === 0 ? (
+                <Empty>{t('common.empty')}</Empty>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="text-muted-foreground border-border border-y text-left text-xs">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">{t('reports.col.customer')}</th>
+                      <th className="px-4 py-2 text-right font-medium">
+                        {t('reports.col.visits')}
+                      </th>
+                      <th className="px-4 py-2 text-right font-medium">{t('reports.col.time')}</th>
+                      <th className="px-4 py-2 text-right font-medium">{t('reports.col.spent')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-border divide-y">
+                    {r.topCustomers.map((c) => (
+                      <tr key={c.userId}>
+                        <td className="px-4 py-2">
+                          {c.firstName ?? t('topup.noName')}
+                          {c.phone && <span className="text-muted-foreground ml-2">{c.phone}</span>}
+                        </td>
+                        <td className="tabular px-4 py-2 text-right">{c.sessions}</td>
+                        <td className="tabular px-4 py-2 text-right">{formatMinutes(c.minutes)}</td>
+                        <td className="tabular px-4 py-2 text-right font-semibold">
+                          {formatSum(c.total)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+          ),
+        },
+      ]}
+    />
   );
 }

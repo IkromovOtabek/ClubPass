@@ -77,3 +77,13 @@ h3 {
     padding-bottom: 0.7rem;
   }
 }
+
+/* BlockGrid: kichik ekranda to'liq kenglik, katta ekranda xodim tanlagan ustunlar soni */
+.block-cell {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1024px) {
+  .block-cell {
+    grid-column: span var(--span) / span var(--span);
+  }
+}
