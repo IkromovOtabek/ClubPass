@@ -2,7 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MoreVertical } from 'lucide-react';
+import {
+  AlertTriangle,
+  Gamepad2,
+  Monitor,
+  MoreVertical,
+  PowerOff,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatElapsed, formatMinutes, formatSum } from '@/lib/money';
 import { useActiveSessions, useClubMutation, usePcs, useShift, useZones } from '@/lib/queries';
@@ -41,6 +49,44 @@ function useNow(): number {
 
 type Confirm = { text: string; danger?: boolean; run: () => void } | null;
 
+const STAT_ORDER: Pc['status'][] = ['IN_USE', 'IDLE', 'MAINTENANCE', 'OFFLINE'];
+
+/** Holat bo'yicha rang: ikonka foni, matn va kartochka yuqorisidagi chiziq */
+const statusStyle: Record<Pc['status'], { icon: LucideIcon; tint: string; bar: string }> = {
+  IN_USE: { icon: Gamepad2, tint: 'bg-primary/12 text-primary', bar: 'bg-primary' },
+  IDLE: { icon: Monitor, tint: 'bg-success/12 text-success', bar: 'bg-success' },
+  MAINTENANCE: { icon: Wrench, tint: 'bg-warning/15 text-warning-foreground', bar: 'bg-warning' },
+  OFFLINE: { icon: PowerOff, tint: 'bg-muted text-muted-foreground', bar: 'bg-border' },
+};
+
+function StatTile({
+  status,
+  value,
+  total,
+}: {
+  status: Pc['status'];
+  value: number;
+  total: number;
+}) {
+  const st = statusStyle[status];
+  return (
+    <Card className="flex items-center gap-4 p-4">
+      <div className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl', st.tint)}>
+        <st.icon className="h-5 w-5" />
+      </div>
+      <div className="min-w-0">
+        <div className="text-muted-foreground truncate text-sm font-medium">
+          {t(`pc.status.${status}`)}
+        </div>
+        <div className="tabular text-2xl leading-tight font-extrabold">
+          {value}
+          <span className="text-muted-foreground text-sm font-semibold"> / {total}</span>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function HallPage() {
   const pcs = usePcs();
   const zones = useZones();
@@ -67,31 +113,30 @@ export default function HallPage() {
 
   return (
     <>
-      <PageHeader
-        title={t('hall.title')}
-        actions={
-          <span className="text-muted-foreground text-sm">
-            {t('hall.summary', {
-              busy: count('IN_USE'),
-              idle: count('IDLE'),
-              offline: count('OFFLINE'),
-            })}
-          </span>
-        }
-      />
+      <PageHeader title={t('hall.title')} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STAT_ORDER.map((s) => (
+          <StatTile key={s} status={s} value={count(s)} total={list.length} />
+        ))}
+      </div>
       {shift.data === null && (
-        <div className="border-warning/40 bg-warning/10 text-warning-foreground mb-4 rounded-md border px-4 py-2 text-sm">
-          {t('hall.noShift')}{' '}
-          <Link href="/cash" className="font-medium underline">
-            {t('cash.openShift')}
+        <div className="border-warning/30 bg-warning/10 text-warning-foreground mb-6 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">{t('hall.noShift')}</span>
+          <Link href="/cash">
+            <Button size="sm">{t('cash.openShift')}</Button>
           </Link>
         </div>
       )}
       {list.length === 0 && <Empty>{t('hall.noPcs')}</Empty>}
       {zoneGroups.map(({ zone, pcs: zonePcs }) => (
-        <section key={zone.id} className="mb-6">
-          <h2 className="text-muted-foreground mb-2 text-sm font-medium">{zone.name}</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <section key={zone.id} className="mb-8">
+          <div className="mb-3 flex items-center gap-3">
+            <h2 className="text-base font-bold">{zone.name}</h2>
+            <Badge>{t('hall.pcsInZone', { n: zonePcs.length })}</Badge>
+            <div className="bg-border h-px flex-1" />
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
             {zonePcs.map((pc) => (
               <PcCard
                 key={pc.id}
@@ -250,15 +295,25 @@ function PcCard({
   return (
     <Card
       className={cn(
-        'flex flex-col gap-3 p-4',
-        pc.status === 'IN_USE' && 'border-primary/50 ring-primary/10 ring-4',
-        pc.status === 'OFFLINE' && 'bg-muted/40',
+        'relative flex flex-col gap-3 overflow-hidden p-4 pt-5 transition-shadow hover:shadow-md',
+        pc.status === 'IN_USE' && 'border-primary/40',
       )}
     >
+      <div className={cn('absolute inset-x-0 top-0 h-1', statusStyle[pc.status].bar)} />
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-lg font-semibold">{t('pc.title', { n })}</div>
-          {!pc.hasAgent && <div className="text-muted-foreground text-xs">{t('pc.noAgent')}</div>}
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              'grid h-10 w-10 place-items-center rounded-xl',
+              statusStyle[pc.status].tint,
+            )}
+          >
+            <Monitor className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-lg leading-tight font-bold">{t('pc.title', { n })}</div>
+            {!pc.hasAgent && <div className="text-muted-foreground text-xs">{t('pc.noAgent')}</div>}
+          </div>
         </div>
         <Badge tone={statusTone[pc.status]}>{t(`pc.status.${pc.status}`)}</Badge>
       </div>

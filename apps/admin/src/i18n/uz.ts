@@ -62,7 +62,7 @@ export const uz = {
   'pc.noAgent': "Agent o'rnatilmagan",
 
   'hall.title': 'Zal',
-  'hall.summary': "{busy} band · {idle} bo'sh · {offline} oflayn",
+  'hall.pcsInZone': '{n} ta PC',
   'hall.noPcs': "Kompyuterlar qo'shilmagan. Sozlamalar → Kompyuterlar",
   'hall.cash': 'Naqd',
   'hall.wallet': 'Hamyon',

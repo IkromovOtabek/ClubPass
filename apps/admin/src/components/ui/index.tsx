@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
-import { X } from 'lucide-react';
+import { Inbox, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 // shadcn/ui uslubidagi minimal komponentlar (Tailwind)
@@ -247,7 +247,14 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="text-muted-foreground py-10 text-center text-sm">{children}</div>;
+  return (
+    <div className="text-muted-foreground flex flex-col items-center gap-3 py-16 text-center text-sm">
+      <div className="bg-muted grid h-14 w-14 place-items-center rounded-2xl">
+        <Inbox className="h-6 w-6" />
+      </div>
+      {children}
+    </div>
+  );
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {

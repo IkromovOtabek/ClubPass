@@ -97,7 +97,7 @@ function Shell({ children }: { children: ReactNode }) {
     <aside className="bg-sidebar border-border text-muted-foreground flex h-full w-60 flex-col border-r">
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground">
-          <span className="bg-primary text-primary-foreground grid h-7 w-7 place-items-center rounded-lg">
+          <span className="from-primary grid h-8 w-8 place-items-center rounded-xl bg-linear-to-br to-violet-500 text-white shadow-md shadow-primary/30">
             <Gamepad2 className="h-4 w-4" />
           </span>
           {t('app.name')}
@@ -183,7 +183,7 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
           <span className="font-semibold">{club.name}</span>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">{children}</main>
+        <main className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">{children}</main>
       </div>
     </div>
   );
