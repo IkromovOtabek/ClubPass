@@ -296,11 +296,13 @@ function PcCard({
   return (
     <Card
       className={cn(
-        'relative flex flex-col gap-3 overflow-hidden p-4 pt-5 transition-shadow hover:shadow-md',
+        'relative flex flex-col gap-3 p-4 pt-5 transition-shadow hover:shadow-md',
         pc.status === 'IN_USE' && 'border-primary/40',
       )}
     >
-      <div className={cn('absolute inset-x-0 top-0 h-1', statusStyle[pc.status].bar)} />
+      <div
+        className={cn('absolute inset-x-0 top-0 h-1 rounded-t-xl', statusStyle[pc.status].bar)}
+      />
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <div
