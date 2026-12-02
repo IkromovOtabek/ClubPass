@@ -39,6 +39,21 @@ ko'rmaydi va sozlamalarni o'zgartira olmaydi.
 
 Buyurtmani sinash: soxta agent terminalida `menu`, so'ng `order 1 2 cash` (1-mahsulotdan 2 ta, naqd).
 
+## Onlayn to'ldirish (Click, Payme)
+
+Mini App → Hamyon: usul va summa tanlanadi → Click/Payme sahifasi ochiladi → provayder serverimizga
+callback yuboradi → pul hamyonga tushadi, Telegram'ga xabar keladi.
+
+- Kalitlar `.env`da (`CLICK_*`, `PAYME_*`, namuna — `.env.example`). Kalit berilmagan provayder Mini App'da ko'rinmaydi.
+- Merchant kabinetida ko'rsatiladigan manzillar:
+  - Click: Prepare `https://<API>/payments/click/prepare`, Complete `https://<API>/payments/click/complete`
+  - Payme: `https://<API>/payments/payme`, hisob maydoni `payment_id`
+- Sandbox sinovi uchun API internetdan ochiq bo'lishi kerak (masalan `cloudflared tunnel --url http://localhost:4000`).
+  Payme: `PAYME_TEST_MODE=true` (checkout.test.paycom.uz) va test kassa kaliti; sinov — Payme sandbox
+  sahifasidagi barcha holatlar (merchant kabinet → "Песочница").
+- Fiskal chek: `PAYME_FISCAL_IKPU` (MXIK, 17 raqam) va `PAYME_FISCAL_PACKAGE_CODE` berilsa,
+  CheckPerformTransaction javobida `detail` qaytariladi.
+
 ## Haqiqiy Telegram'da sinash (test bot + tunnel)
 
 Bir marta sozlanadi:

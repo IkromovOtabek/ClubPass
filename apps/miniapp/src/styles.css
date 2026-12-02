@@ -303,3 +303,51 @@ h2 {
   text-align: center;
   padding: 4px;
 }
+
+/* Hisobni to'ldirish */
+.topup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.topup h2 {
+  margin: 0 0 4px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 8px 14px;
+  border: 1px solid var(--separator);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+.error-text {
+  color: var(--destructive);
+}

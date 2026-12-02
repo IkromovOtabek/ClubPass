@@ -46,6 +46,7 @@ interface WebApp {
   showScanQrPopup(params: { text?: string }, cb: (text: string) => boolean | void): void;
   closeScanQrPopup(): void;
   requestContact(cb: (sent: boolean, result?: RequestContactResult) => void): void;
+  openLink(url: string): void;
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
 }
@@ -97,6 +98,12 @@ export const tg = {
   canScanQr(): boolean {
     const wa = getWebApp();
     return Boolean(wa?.isVersionAtLeast('6.4'));
+  },
+  /** Tashqi sahifa (to'lov): Telegram ichki brauzerida yoki yangi oynada */
+  openLink(url: string) {
+    const wa = getWebApp();
+    if (wa) wa.openLink(url);
+    else window.open(url, '_blank', 'noopener');
   },
   requestContact(): Promise<RequestContactResult | null> {
     const wa = getWebApp();

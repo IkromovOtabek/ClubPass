@@ -28,6 +28,36 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   BILLING_TICK_SEC: z.coerce.number().int().min(1).max(60).default(5),
+
+  // --- Onlayn to'ldirish (Click, Payme). Kalit berilmagan provayder o'chiq hisoblanadi. ---
+  /** Bir martalik to'ldirish chegaralari, tiyinda */
+  PAYMENT_MIN_TIYIN: z.coerce.bigint().positive().default(500_000n),
+  PAYMENT_MAX_TIYIN: z.coerce.bigint().positive().default(200_000_000n),
+  /** To'lovdan keyin qaytish manzili (Mini App havolasi). Bo'sh bo'lsa t.me/<bot>/<app> */
+  PAYMENT_RETURN_URL: z.url().optional(),
+  CLICK_SERVICE_ID: z.string().regex(/^\d+$/).optional(),
+  CLICK_MERCHANT_ID: z.string().regex(/^\d+$/).optional(),
+  CLICK_SECRET_KEY: z.string().min(1).optional(),
+  PAYME_MERCHANT_ID: z.string().min(1).optional(),
+  /** Kassa kaliti (test rejimida — test kaliti) */
+  PAYME_KEY: z.string().min(1).optional(),
+  /** true — checkout.test.paycom.uz (sandbox) */
+  PAYME_TEST_MODE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** Fiskal chek: xizmat MXIK (IKPU) kodi va o'lchov birligi (package) kodi */
+  PAYME_FISCAL_IKPU: z
+    .string()
+    .regex(/^\d{17}$/)
+    .optional(),
+  PAYME_FISCAL_PACKAGE_CODE: z.string().min(1).optional(),
+  /** Yaratilgan, lekin bajarilmagan Payme tranzaksiyasi shuncha vaqtdan keyin bekor (Payme talabi: 12 soat) */
+  PAYME_TX_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(12 * 3600 * 1000),
 });
 
 export type Env = z.infer<typeof envSchema>;

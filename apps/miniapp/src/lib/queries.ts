@@ -7,6 +7,7 @@ export const qk = {
   session: ['me', 'session'] as const,
   history: ['me', 'sessions'] as const,
   ledger: ['me', 'ledger'] as const,
+  paymentOptions: ['me', 'payments', 'options'] as const,
 };
 
 export function useMe() {

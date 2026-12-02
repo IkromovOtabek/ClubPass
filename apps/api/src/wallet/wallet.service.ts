@@ -36,6 +36,7 @@ const DEBIT_TYPES: LedgerType[] = [
   LedgerType.SESSION_CHARGE,
   LedgerType.ORDER_CHARGE,
   LedgerType.MANUAL,
+  LedgerType.TOPUP_REVERSAL,
 ];
 
 /**

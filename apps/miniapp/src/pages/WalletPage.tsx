@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useState } from 'react';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
+import { TopUp } from '../components/TopUp';
 import { t, tMaybe } from '../i18n';
 import { endpoints } from '../lib/api';
 import { formatDateTime } from '../lib/format';
@@ -57,9 +58,7 @@ export function WalletPage() {
       </Card>
 
       {hasPhone ? (
-        <Card className="hint">
-          <p>{t('wallet.topUpSoon')}</p>
-        </Card>
+        <TopUp />
       ) : (
         <Card className="warning">
           <p>{t('wallet.phoneRequired')}</p>

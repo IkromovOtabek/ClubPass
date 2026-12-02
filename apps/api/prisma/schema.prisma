@@ -17,6 +17,8 @@ enum LedgerType {
   ORDER_CHARGE
   REFUND
   MANUAL
+  /// Onlayn to'ldirish provayder tomonidan bekor qilindi (Payme CancelTransaction bajarilgandan keyin)
+  TOPUP_REVERSAL
 }
 
 /// Sessiya to'lovi: QR orqali — hamyondan daqiqalik; admin ochgan — naqd (kassa smenasiga)
@@ -128,21 +130,33 @@ model LedgerEntry {
 }
 
 model Payment {
-  id          String          @id @default(uuid()) @db.Uuid
-  userId      String          @db.Uuid
-  provider    PaymentProvider
-  amount      BigInt
-  status      PaymentStatus   @default(PENDING)
-  /// Provayder tranzaksiya ID'si (Click/Payme). CASH'da null.
-  externalId  String?
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @db.Uuid
+  provider      PaymentProvider
+  amount        BigInt
+  status        PaymentStatus   @default(PENDING)
+  /// Click uchun raqamli ID (merchant_prepare_id)
+  seq           Int             @unique @default(autoincrement())
+  /// Provayder tranzaksiya ID'si (Click: click_trans_id, Payme: transaction id). CASH'da — kassir so'rov ID'si.
+  externalId    String?
+  /// Payme tranzaksiya holati: 1 yaratilgan, 2 bajarilgan, -1 bajarilmasdan bekor, -2 bajarilgandan keyin bekor
+  providerState Int?
+  /// Payme `time` (ms) — tranzaksiya Payme'da yaratilgan payt
+  providerTime  BigInt?
+  /// Provayder tranzaksiyasi bizda ochilgan payt (Click prepare / Payme CreateTransaction)
+  txCreatedAt   DateTime?
+  performedAt   DateTime?
+  cancelledAt   DateTime?
+  /// Payme bekor qilish sababi (kod)
+  cancelReason  Int?
   /// Naqd to'lov qaysi klub kassasida qabul qilingan
-  clubId      String?         @db.Uuid
+  clubId        String?         @db.Uuid
   /// Naqd to'lovni qabul qilgan xodim
-  createdById String?         @db.Uuid
+  createdById   String?         @db.Uuid
   /// Naqd to'lov qaysi kassa smenasida qabul qilingan
-  shiftId     String?         @db.Uuid
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  shiftId       String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
   user  User       @relation(fields: [userId], references: [id])
   club  Club?      @relation(fields: [clubId], references: [id])
@@ -150,6 +164,7 @@ model Payment {
 
   @@unique([provider, externalId])
   @@index([userId, createdAt])
+  @@index([provider, providerTime])
 }
 
 model Club {

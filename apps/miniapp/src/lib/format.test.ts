@@ -1,4 +1,4 @@
-import { formatDuration, minutesLeft } from './format';
+import { formatDuration, minutesLeft, sumInputToTiyin } from './format';
 
 describe('format', () => {
   it('davomiylik', () => {
@@ -13,5 +13,13 @@ describe('format', () => {
     expect(minutesLeft(1000n, 100n, paidUntil, now)).toBe(10);
     expect(minutesLeft(50n, 100n, new Date('2026-11-30T10:01:00Z'), now)).toBe(1);
     expect(minutesLeft(1000n, 0n, paidUntil, now)).toBe(0);
+  });
+
+  it("so'm kiritish → tiyin", () => {
+    expect(sumInputToTiyin('10 000')).toBe('1000000');
+    expect(sumInputToTiyin('5000,5')).toBe('500050');
+    expect(sumInputToTiyin('0')).toBeNull();
+    expect(sumInputToTiyin('1.234')).toBeNull();
+    expect(sumInputToTiyin('abc')).toBeNull();
   });
 });

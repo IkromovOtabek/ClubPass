@@ -91,6 +91,23 @@ export interface LedgerEntryDto {
   createdAt: string;
 }
 
+export type OnlineProvider = 'CLICK' | 'PAYME';
+
+export interface PaymentDto {
+  id: string;
+  provider: OnlineProvider | 'CASH';
+  amount: string;
+  status: 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
+  createdAt: string;
+  performedAt: string | null;
+}
+
+export interface PaymentOptions {
+  providers: OnlineProvider[];
+  min: string;
+  max: string;
+}
+
 export const endpoints = {
   me: () => api<Me>('/me'),
   activeSession: () => api<{ session: SessionDto | null }>('/me/session'),
@@ -102,6 +119,13 @@ export const endpoints = {
   qrPreview: (token: string) => api<QrPreview>('/sessions/qr/' + encodeURIComponent(token)),
   start: (token: string) => api<SessionDto>('/sessions/start', { method: 'POST', body: { token } }),
   end: (id: string) => api<SessionDto>('/sessions/' + id + '/end', { method: 'POST' }),
+  paymentOptions: () => api<PaymentOptions>('/me/payments/options'),
+  createPayment: (provider: OnlineProvider, amount: string) =>
+    api<{ payment: PaymentDto; checkoutUrl: string }>('/me/payments', {
+      method: 'POST',
+      body: { provider, amount },
+    }),
+  payment: (id: string) => api<PaymentDto>('/me/payments/' + id),
   submitPhone: (response: string) =>
     api<{ phone: string }>('/me/phone', { method: 'POST', body: { response } }),
 };

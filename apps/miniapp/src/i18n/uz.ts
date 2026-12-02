@@ -59,8 +59,20 @@ export const uz = {
     phoneSaved: 'Raqam saqlandi',
     phoneCancelled: 'Raqam ulashilmadi',
     phone: 'Telefon',
-    topUpSoon:
-      'Click va Payme orqali to‘ldirish tez orada qo‘shiladi. Hozircha klub kassasida to‘ldiring — kassirga telefon raqamingizni ayting.',
+    topUpOffline:
+      'Onlayn to‘lov hozircha ulanmagan. Klub kassasida to‘ldiring — kassirga telefon raqamingizni ayting.',
+    topUpTitle: 'Hisobni to‘ldirish',
+    method: 'To‘lov usuli',
+    amount: 'Summa (so‘m)',
+    amountCustom: 'Boshqa summa',
+    limits: '{min} – {max}',
+    amountInvalid: 'Summa {min} va {max} oralig‘ida bo‘lishi kerak',
+    pay: '{sum} to‘lash',
+    payOpening: 'To‘lov sahifasi ochilmoqda…',
+    pending: 'To‘lov kutilmoqda… To‘lovni tugatgach shu yerga qayting.',
+    paid: 'To‘lov qabul qilindi: +{sum}',
+    cancelled: 'To‘lov bekor qilindi',
+    orCash: 'Kassada naqd ham to‘ldirish mumkin.',
     history: 'Amallar tarixi',
     empty: 'Hozircha amallar yo‘q',
     types: {
@@ -68,6 +80,8 @@ export const uz = {
       SESSION_CHARGE: 'O‘yin vaqti',
       REFUND: 'Qaytarildi',
       MANUAL: 'Kassa',
+      ORDER_CHARGE: 'Bar buyurtmasi',
+      TOPUP_REVERSAL: 'To‘lov bekor qilindi',
     },
   },
   history: {

@@ -261,3 +261,13 @@ export const reportQuerySchema = z
     message: 'Oraliq 1 yildan oshmasligi kerak',
   });
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
+
+// --- Onlayn to'ldirish (Mini App) ---
+export const OnlineProviderValues = ['CLICK', 'PAYME'] as const;
+export type OnlineProvider = (typeof OnlineProviderValues)[number];
+
+export const createPaymentSchema = z.object({
+  provider: z.enum(OnlineProviderValues),
+  amount: positiveTiyinSchema,
+});
+export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;

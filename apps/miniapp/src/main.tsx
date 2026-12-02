@@ -18,7 +18,12 @@ wa?.setBackgroundColor('secondary_bg_color');
 const startParam =
   wa?.initDataUnsafe.start_param ?? new URLSearchParams(location.search).get('startapp');
 const token = parsePcStartParam(startParam);
-const initial: Route[] = token ? [{ name: 'home' }, { name: 'start', token }] : [{ name: 'home' }];
+// To'lovdan qaytish: ?startapp=wallet
+const initial: Route[] = token
+  ? [{ name: 'home' }, { name: 'start', token }]
+  : startParam === 'wallet'
+    ? [{ name: 'home' }, { name: 'wallet' }]
+    : [{ name: 'home' }];
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -204,6 +204,8 @@ Pul har doim butun son (tiyin) sifatida saqlanadi, float ishlatilmaydi.
 
 **Tayyor bo'lish mezonlari:** Ikkala provayderning sandbox testlari o'tadi, takroriy callback balansni ikki marta oshirmaydi.
 
+**Holat (2026-12-02):** Click va Payme protokollari, Mini App to'ldirish ekrani tayyor; protokol holatlari (imzo/kalit, summa, takroriy callback, 12 soat muddati, bajarilgandan keyin bekor) e2e testlarda va dev'da qo'lda yuborilgan callback'lar bilan tekshirildi. Haqiqiy sandbox sinovi — merchant kalitlari va tunnel kerak (tekshirilmagan).
+
 ### Bosqich 7 — Pilot (2 hafta)
 
 - 1–2 haqiqiy klubga o'rnatish, Sentry (xatolar), oddiy monitoring.

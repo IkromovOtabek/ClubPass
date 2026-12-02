@@ -11,6 +11,7 @@ import { HealthModule } from './health/health.module';
 import { InfraModule } from './infra/infra.module';
 import { NotificationsModule } from './notifications/notifications.service';
 import { OrdersModule } from './orders/orders.module';
+import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { SessionsModule } from './sessions/sessions.module';
@@ -39,6 +40,7 @@ import { WalletModule } from './wallet/wallet.module';
     CatalogModule,
     OrdersModule,
     ReportsModule,
+    PaymentsModule,
     ClubsModule,
   ],
 })

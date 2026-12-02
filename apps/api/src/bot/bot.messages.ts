@@ -1,6 +1,8 @@
 import { formatSum, SessionEndReason, type SessionEndReasonValue } from '@clubpass/shared';
 
 /** Bot matnlari (o'zbekcha). Ko'p tillilik qo'shilganda shu lug'at kengaytiriladi. */
+const topupSource = { CASH: 'naqd, klub kassasi', CLICK: 'Click', PAYME: 'Payme' } as const;
+
 export const botText = {
   start: (name: string | undefined) =>
     'Assalomu alaykum' +
@@ -24,10 +26,12 @@ export const botText = {
     ' daqiqaga yetadi (' +
     formatSum(balance) +
     ').\nSessiya to‘xtab qolmasligi uchun hamyonni to‘ldiring.',
-  topup: (amount: string, balance: string) =>
+  topup: (amount: string, balance: string, source: 'CASH' | 'CLICK' | 'PAYME') =>
     '✅ Hisobingiz ' +
     formatSum(amount) +
-    ' ga to‘ldirildi (naqd, klub kassasi).\nBalans: ' +
+    ' ga to‘ldirildi (' +
+    topupSource[source] +
+    ').\nBalans: ' +
     formatSum(balance),
   sessionEnded: (p: {
     reason: SessionEndReasonValue;

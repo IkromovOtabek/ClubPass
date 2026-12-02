@@ -24,7 +24,11 @@ export class NotificationsService {
     });
   }
 
-  async topup(userId: string, amount: bigint): Promise<void> {
+  async topup(
+    userId: string,
+    amount: bigint,
+    source: 'CASH' | 'CLICK' | 'PAYME' = 'CASH',
+  ): Promise<void> {
     await this.safe(async () => {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -33,7 +37,7 @@ export class NotificationsService {
       if (user?.telegramId) {
         await this.bot.send(
           user.telegramId,
-          botText.topup(amount.toString(), (user.wallet?.balance ?? 0n).toString()),
+          botText.topup(amount.toString(), (user.wallet?.balance ?? 0n).toString(), source),
         );
       }
     });

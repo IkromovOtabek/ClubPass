@@ -33,3 +33,14 @@ export function minutesLeft(
   const paidMin = Math.max(0, (paidUntil.getTime() - now.getTime()) / 60_000);
   return Math.floor(Number(balance / pricePerMinute) + paidMin);
 }
+
+/**
+ * Kiritilgan so'm ("12 500", "12500,50") → tiyin satri. Float ishlatilmaydi; noto'g'ri bo'lsa null.
+ */
+export function sumInputToTiyin(input: string): string | null {
+  const clean = input.replace(/[\s\u00a0]/g, '');
+  const m = /^(\d{1,14})(?:[.,](\d{1,2}))?$/.exec(clean);
+  if (!m) return null;
+  const tiyin = BigInt(m[1]!) * 100n + BigInt((m[2] ?? '').padEnd(2, '0'));
+  return tiyin > 0n ? tiyin.toString() : null;
+}

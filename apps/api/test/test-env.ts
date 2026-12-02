@@ -21,6 +21,8 @@ function testRedisUrl(): string {
 }
 
 export const TEST_BOT_TOKEN = '123456:TEST-bot-token';
+export const TEST_CLICK_SECRET = 'test-click-secret';
+export const TEST_PAYME_KEY = 'test-payme-key';
 
 export function testEnv(): Record<string, string> {
   return {
@@ -36,5 +38,12 @@ export function testEnv(): Record<string, string> {
     TELEGRAM_INITDATA_MAX_AGE_SEC: '86400',
     // e2e'da ko'p login bor; limitning o'zi alohida testda tekshiriladi
     AUTH_THROTTLE_LIMIT: '1000',
+    // Onlayn to'lovlar: soxta merchant kalitlari (provayderlarga ulanilmaydi)
+    CLICK_SERVICE_ID: '1111',
+    CLICK_MERCHANT_ID: '2222',
+    CLICK_SECRET_KEY: TEST_CLICK_SECRET,
+    PAYME_MERCHANT_ID: 'test-payme-merchant',
+    PAYME_KEY: TEST_PAYME_KEY,
+    PAYME_TEST_MODE: 'true',
   };
 }
