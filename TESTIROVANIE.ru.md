@@ -7,11 +7,12 @@ pnpm db:up      # Postgres и Redis в Docker
 pnpm dev        # API, Mini App, админ-панель
 ```
 
-| Что               | Адрес                                          |
-| ----------------- | ---------------------------------------------- |
-| Админ-панель      | http://localhost:3100                          |
-| Mini App (клиент) | http://localhost:5173/?id=900000001&name=Smoke |
-| API / Swagger     | http://localhost:4000/docs                     |
+| Что               | Адрес                                               |
+| ----------------- | --------------------------------------------------- |
+| Админ-панель      | http://localhost:3100                               |
+| Mini App (клиент) | http://localhost:5173/?id=900000001&name=Smoke      |
+| API / Swagger     | http://localhost:4000/docs                          |
+| Экран ПК клиента  | http://localhost:3100/pc-preview?key=dev-agent-pc-3 |
 
 Имитация компьютера клуба (без Windows), в отдельном терминале:
 
@@ -46,6 +47,8 @@ pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1
 **Пополнение наличными**: Касса → поиск клиента (телефон / Telegram ID / имя) → сумма → «To'ldirish». Баланс клиента в Mini App обновится.
 
 **Сессия с кошелька (QR)**
+
+Экран компьютера клиента можно открыть в браузере (без Windows): `/pc-preview?key=dev-agent-pc-3` — блокировка с QR, список игр, панель сессии, заказ. Кнопка «Dev: QR'ni Mini App'da ochish» сразу открывает Mini App с этим QR (QR обновляется каждые 30 с).
 
 1. На экране свободного ПК показан QR. В браузере его не отсканировать — напишите Claude «QR sessiya och»: он возьмёт токен и откроет Mini App по ссылке вида `...&startapp=pc_<токен>`.
 2. В Mini App → «Boshlash» (начать).

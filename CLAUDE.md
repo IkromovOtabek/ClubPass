@@ -15,6 +15,7 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - Windows agent (.NET 8, `apps/agent`, pnpm'dan tashqari): SDK `~/.dotnet` (`export PATH="$HOME/.dotnet:$PATH"`). `dotnet test apps/agent/tests/ClubPass.Core.Tests`, `dotnet build apps/agent/ClubPass.Agent.sln` (Windows loyihalari Mac'da ham yig'iladi), `apps/agent/installer/publish.sh [x64|arm64]`. Yadroni Windows'siz sinash: `dotnet run --project apps/agent/tools/ClubPass.DevAgent -- run --key dev-agent-pc-2`. Batafsil: `apps/agent/README.md`.
 - Dev balans: `pnpm --filter @clubpass/api dev:topup -- --tg <telegramId> --sum 50000` (MANUAL ledger yozuvi).
 - Admin panel: `http://localhost:3100` (`pnpm dev` ichida; alohida: `pnpm --filter @clubpass/admin dev`).
+- Mijoz kompyuteri ekrani (dev, Windows'siz): `http://localhost:3100/pc-preview?key=dev-agent-pc-3` — brauzerdagi agent (qulf/QR, o'yinlar, sessiya paneli, buyurtma). Har rolni alohida tabda: `owner.localhost:3100`, `admin.localhost:3100`, `kassir.localhost:3100`.
 - Mini App brauzerda (dev): `http://localhost:5173/?id=<tgId>&name=<ism>&startapp=pc_<token>` — initData'ni Vite plagini imzolaydi. Haqiqiy Telegram sinovi: README.
 
 ## Arxitektura eslatmalari
