@@ -62,7 +62,7 @@ installer/publish.sh x64                 # oddiy kompyuterlar uchun
 
 ## Windows'da sinash (Bosqich 4 tayyorlik mezoni)
 
-Windows 11 virtual mashina (Mac'da: UTM yoki Parallels, Windows 11 ARM).
+Windows 11 virtual mashina (Mac'da: UTM yoki Parallels, Windows 11 ARM). Bosqichma-bosqich qo'llanma: [VM-SINOV.md](VM-SINOV.md).
 
 1. Mac'da: `installer/publish.sh arm64`, `publish/win-arm64` papkasini VM'ga ko'chiring.
 2. VM'da oddiy (admin bo'lmagan) foydalanuvchi yarating — mijoz shu akkauntda o'tiradi.
