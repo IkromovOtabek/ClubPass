@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
-import { Inbox, X } from 'lucide-react';
+import { Inbox, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 // shadcn/ui uslubidagi minimal komponentlar (Tailwind)
@@ -128,25 +128,92 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   );
 }
 
+/** Rangli ikonka foni (statistika, sarlavhalar) */
+export const tones = {
+  primary: 'bg-primary/12 text-primary',
+  success: 'bg-success/12 text-success',
+  warning: 'bg-warning/15 text-warning-foreground',
+  danger: 'bg-danger/12 text-danger',
+  violet: 'bg-violet-500/12 text-violet-600 dark:text-violet-400',
+  sky: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
+  neutral: 'bg-muted text-muted-foreground',
+} as const;
+export type Tone = keyof typeof tones;
+
+export function IconTile({
+  icon: Icon,
+  tone = 'primary',
+  size = 'md',
+}: {
+  icon: LucideIcon;
+  tone?: Tone;
+  size?: 'sm' | 'md';
+}) {
+  return (
+    <div
+      className={cn(
+        'grid shrink-0 place-items-center',
+        size === 'sm' ? 'h-8 w-8 rounded-lg' : 'h-11 w-11 rounded-xl',
+        tones[tone],
+      )}
+    >
+      <Icon className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
+    </div>
+  );
+}
+
 export function CardHeader({
   title,
+  icon,
+  tone,
   action,
   className,
   children,
 }: {
   title: ReactNode;
+  icon?: LucideIcon;
+  tone?: Tone;
   action?: ReactNode;
   className?: string;
   children?: ReactNode;
 }) {
   return (
     <div className={cn('flex items-start justify-between gap-3 px-5 pt-4 pb-3', className)}>
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        {children}
+      <div className="flex items-center gap-3">
+        {icon && <IconTile icon={icon} tone={tone} size="sm" />}
+        <div>
+          <h2 className="text-base font-bold">{title}</h2>
+          {children}
+        </div>
       </div>
       {action}
     </div>
+  );
+}
+
+/** Ko'rsatkich kartochkasi: ikonka, nom, katta qiymat va izoh */
+export function StatCard({
+  icon,
+  tone = 'primary',
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  tone?: Tone;
+  label: ReactNode;
+  value: ReactNode;
+  hint?: ReactNode;
+}) {
+  return (
+    <Card className="flex items-start gap-4 p-4">
+      <IconTile icon={icon} tone={tone} />
+      <div className="min-w-0">
+        <div className="text-muted-foreground truncate text-sm font-medium">{label}</div>
+        <div className="tabular mt-0.5 text-2xl leading-tight font-extrabold">{value}</div>
+        {hint && <div className="text-muted-foreground mt-1 text-xs">{hint}</div>}
+      </div>
+    </Card>
   );
 }
 
@@ -270,10 +337,25 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
   );
 }
 
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  icon: Icon,
+  actions,
+}: {
+  title: string;
+  icon?: LucideIcon;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        {Icon && (
+          <div className="from-primary shadow-primary/25 grid h-10 w-10 place-items-center rounded-xl bg-linear-to-br to-violet-500 text-white shadow-md">
+            <Icon className="h-5 w-5" />
+          </div>
+        )}
+        <h1 className="text-2xl font-extrabold">{title}</h1>
+      </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );

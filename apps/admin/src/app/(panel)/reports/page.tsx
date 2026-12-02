@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Activity,
+  BarChart3,
+  CalendarDays,
+  Coffee,
+  Monitor,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -16,6 +25,7 @@ import {
   ErrorBox,
   Input,
   PageHeader,
+  StatCard,
   Spinner,
 } from '@/components/ui';
 
@@ -38,6 +48,7 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title={t('reports.title')}
+        icon={BarChart3}
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => preset(1)}>
@@ -75,16 +86,6 @@ export default function ReportsPage() {
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Card className="p-4">
-      <div className="text-muted-foreground text-sm">{label}</div>
-      <div className="tabular mt-1 text-2xl font-semibold">{value}</div>
-      {hint && <div className="text-muted-foreground mt-1 text-xs">{hint}</div>}
-    </Card>
-  );
-}
-
 function ReportView({ r }: { r: Report }) {
   const sessions = BigInt(r.totals.walletSessions) + BigInt(r.totals.cashSessions);
   const bar = BigInt(r.totals.walletOrders) + BigInt(r.totals.cashOrders);
@@ -94,22 +95,29 @@ function ReportView({ r }: { r: Report }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
+        <StatCard
+          icon={TrendingUp}
+          tone="success"
           label={t('reports.revenue')}
           value={formatSum(r.totals.revenue)}
           hint={t('reports.revenueHint')}
         />
-        <Stat
+        <StatCard
+          icon={Monitor}
           label={t('reports.sessions')}
           value={formatSum(sessions)}
           hint={`${r.totals.sessionCount} · ${t('hall.wallet')} ${formatSum(r.totals.walletSessions)} · ${t('hall.cash')} ${formatSum(r.totals.cashSessions)}`}
         />
-        <Stat
+        <StatCard
+          icon={Coffee}
+          tone="warning"
           label={t('reports.bar')}
           value={formatSum(bar)}
           hint={`${t('hall.wallet')} ${formatSum(r.totals.walletOrders)} · ${t('hall.cash')} ${formatSum(r.totals.cashOrders)}`}
         />
-        <Stat
+        <StatCard
+          icon={Activity}
+          tone="violet"
           label={t('reports.occupancy')}
           value={r.occupancy.percent + '%'}
           hint={t('reports.occupancyHint', { busy: busyPcs, pcs: r.occupancy.pcCount })}
@@ -117,7 +125,7 @@ function ReportView({ r }: { r: Report }) {
       </div>
 
       <Card className="overflow-x-auto">
-        <CardHeader title={t('reports.daily')}>
+        <CardHeader title={t('reports.daily')} icon={CalendarDays}>
           <p className="text-muted-foreground text-xs">
             {t('reports.topups')}: {formatSum(r.totals.cashTopups)} — {t('reports.topupsHint')}
           </p>
@@ -163,7 +171,7 @@ function ReportView({ r }: { r: Report }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title={t('reports.byPc')} />
+          <CardHeader title={t('reports.byPc')} icon={Monitor} tone="violet" />
           <div className="flex flex-col gap-2 px-5 pb-5">
             {r.occupancy.pcs.length === 0 && <Empty>{t('common.empty')}</Empty>}
             {r.occupancy.pcs.map((p) => (
@@ -183,7 +191,7 @@ function ReportView({ r }: { r: Report }) {
           </div>
         </Card>
         <Card className="overflow-x-auto">
-          <CardHeader title={t('reports.top')} />
+          <CardHeader title={t('reports.top')} icon={Trophy} tone="warning" />
           {r.topCustomers.length === 0 ? (
             <Empty>{t('common.empty')}</Empty>
           ) : (

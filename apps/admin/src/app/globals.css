@@ -52,3 +52,28 @@ h3 {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* Jadvallar: sarlavha fon bilan, qator ustiga kelganda yengil urg'u */
+@layer base {
+  thead {
+    background: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  }
+  thead th {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+  tbody tr {
+    transition: background-color 120ms;
+  }
+  tbody tr:hover {
+    background: color-mix(in srgb, var(--color-muted) 55%, transparent);
+  }
+  tbody td {
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+  }
+}

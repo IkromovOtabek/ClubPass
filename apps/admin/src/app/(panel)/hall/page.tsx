@@ -10,6 +10,7 @@ import {
   PowerOff,
   Wrench,
   type LucideIcon,
+  LayoutGrid,
 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatElapsed, formatMinutes, formatSum } from '@/lib/money';
@@ -113,7 +114,7 @@ export default function HallPage() {
 
   return (
     <>
-      <PageHeader title={t('hall.title')} />
+      <PageHeader title={t('hall.title')} icon={LayoutGrid} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {STAT_ORDER.map((s) => (
           <StatTile key={s} status={s} value={count(s)} total={list.length} />

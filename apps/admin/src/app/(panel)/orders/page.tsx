@@ -1,5 +1,6 @@
 'use client';
 
+import { ShoppingBag, Monitor } from 'lucide-react';
 import { useState } from 'react';
 import { formatDateTime, formatSum } from '@/lib/money';
 import { useClubMutation, useOrders } from '@/lib/queries';
@@ -15,6 +16,7 @@ import {
   ErrorBox,
   Field,
   Input,
+  IconTile,
   PageHeader,
   Spinner,
 } from '@/components/ui';
@@ -44,16 +46,19 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title={t('orders.title')}
+        icon={ShoppingBag}
         actions={
-          <div className="border-border flex rounded-md border p-0.5">
+          <div className="border-border bg-card flex rounded-xl border p-1">
             {(['active', 'history'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
                 className={cn(
-                  'rounded px-3 py-1 text-sm',
-                  tab === k ? 'bg-primary text-white' : 'text-muted-foreground',
+                  'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors',
+                  tab === k
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {t(k === 'active' ? 'orders.active' : 'orders.history')}
@@ -65,7 +70,7 @@ export default function OrdersPage() {
       {orders.isPending && <Spinner />}
       {orders.isError && <ErrorBox error={orders.error} onRetry={() => void orders.refetch()} />}
       {orders.isSuccess && list.length === 0 && <Empty>{t('orders.empty')}</Empty>}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
         {list.map((o) => (
           <OrderCard key={o.id} order={o} onCancel={() => setCancelFor(o)} />
         ))}
@@ -84,11 +89,27 @@ function OrderCard({ order: o, onCancel }: { order: OrderView; onCancel: () => v
   const canPay = o.payMethod === 'CASH' && !o.paid && o.status !== 'CANCELLED';
 
   return (
-    <Card className={cn('flex flex-col gap-3 p-4', o.status === 'NEW' && 'border-danger/40')}>
+    <Card
+      className={cn(
+        'relative flex flex-col gap-3 overflow-hidden p-4 pt-5',
+        o.status === 'NEW' && 'border-danger/40',
+      )}
+    >
+      <div
+        className={cn(
+          'absolute inset-x-0 top-0 h-1',
+          o.status === 'NEW' ? 'bg-danger' : o.status === 'CANCELLED' ? 'bg-border' : 'bg-primary',
+        )}
+      />
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-lg font-semibold">{t('pc.title', { n: o.pcNumber })}</div>
-          <div className="text-muted-foreground text-xs">{formatDateTime(o.createdAt)}</div>
+        <div className="flex items-center gap-3">
+          <IconTile icon={Monitor} tone={o.status === 'NEW' ? 'danger' : 'primary'} size="sm" />
+          <div>
+            <div className="text-lg leading-tight font-bold">
+              {t('pc.title', { n: o.pcNumber })}
+            </div>
+            <div className="text-muted-foreground text-xs">{formatDateTime(o.createdAt)}</div>
+          </div>
         </div>
         <Badge tone={statusTone[o.status]}>{t(`orders.status.${o.status}`)}</Badge>
       </div>
@@ -117,7 +138,7 @@ function OrderCard({ order: o, onCancel }: { order: OrderView; onCancel: () => v
             </Badge>
           )}
         </span>
-        <span className="tabular text-base font-semibold">{formatSum(o.total)}</span>
+        <span className="tabular text-lg font-extrabold">{formatSum(o.total)}</span>
       </div>
       {(cancellable || canPay) && (
         <div className="flex flex-wrap gap-2">

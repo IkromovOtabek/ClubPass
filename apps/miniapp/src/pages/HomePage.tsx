@@ -2,6 +2,7 @@ import { formatSum } from '@clubpass/shared/format';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
+import { QrIcon } from '../components/QrIcon';
 import { t } from '../i18n';
 import { endpoints, type SessionDto } from '../lib/api';
 import { formatDuration, minutesLeft } from '../lib/format';
@@ -42,8 +43,8 @@ export function HomePage() {
       ) : (
         <>
           <Card className="hint">
-            <div className="qr-icon" aria-hidden>
-              ▣
+            <div className="qr-icon">
+              <QrIcon />
             </div>
             <p>{t('home.noSession')}</p>
           </Card>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, UtensilsCrossed } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatSum, sumInputToTiyin, tiyinToSumInput } from '@/lib/money';
 import { useClubMutation, useMenu } from '@/lib/queries';
@@ -37,6 +37,7 @@ export default function MenuPage() {
     <>
       <PageHeader
         title={t('menu.title')}
+        icon={UtensilsCrossed}
         actions={
           isManager && (
             <Button variant="outline" onClick={() => setCategory('new')}>

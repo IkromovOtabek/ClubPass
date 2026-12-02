@@ -2,7 +2,17 @@
 
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  KeyRound,
+  Pencil,
+  Plus,
+  Trash2,
+  Settings,
+  Building2,
+  Clock,
+  Layers,
+  Monitor,
+} from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin, tiyinToSumInput } from '@/lib/money';
 import { useClubMutation, usePcs, useTariffs, useZones } from '@/lib/queries';
@@ -30,7 +40,7 @@ export default function SettingsPage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   return (
     <>
-      <PageHeader title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} icon={Settings} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ClubCard />
         <ZonesCard onConfirm={setConfirm} />
@@ -98,7 +108,7 @@ function ClubCard() {
 
   return (
     <Card>
-      <CardHeader title={t('settings.club')}>
+      <CardHeader title={t('settings.club')} icon={Building2}>
         {!owner && <p className="text-muted-foreground text-xs">{t('settings.ownerOnly')}</p>}
       </CardHeader>
       <div className="flex flex-col gap-3 px-5 pb-5">
@@ -192,6 +202,8 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
     <Card>
       <CardHeader
         title={t('settings.zones')}
+        icon={Layers}
+        tone="violet"
         action={
           isManager && (
             <Button size="sm" variant="outline" onClick={() => setEdit('new')}>
@@ -312,6 +324,8 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
     <Card>
       <CardHeader
         title={t('settings.tariffs')}
+        icon={Clock}
+        tone="warning"
         action={
           isManager && (
             <Button
@@ -512,6 +526,8 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
     <Card>
       <CardHeader
         title={t('settings.pcs')}
+        icon={Monitor}
+        tone="sky"
         action={
           isManager && (
             <Button

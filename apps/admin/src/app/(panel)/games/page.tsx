@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Gamepad2 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { useClubMutation, useGames } from '@/lib/queries';
 import type { Game } from '@/lib/types';
@@ -34,6 +34,7 @@ export default function GamesPage() {
     <>
       <PageHeader
         title={t('games.title')}
+        icon={Gamepad2}
         actions={
           isManager && (
             <Button onClick={() => setEdit('new')}>

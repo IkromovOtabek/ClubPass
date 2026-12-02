@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Search, Wallet, History, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin } from '@/lib/money';
@@ -28,10 +28,10 @@ export default function CashPage() {
   const shift = useShift();
   return (
     <>
-      <PageHeader title={t('cash.title')} />
+      <PageHeader title={t('cash.title')} icon={Wallet} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title={t('cash.shift')} />
+          <CardHeader title={t('cash.shift')} icon={Wallet} />
           <div className="px-5 pb-5">
             {shift.isPending && <Spinner />}
             {shift.isError && <ErrorBox error={shift.error} onRetry={() => void shift.refetch()} />}
@@ -232,7 +232,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
 
   return (
     <Card>
-      <CardHeader title={t('topup.title')} />
+      <CardHeader title={t('topup.title')} icon={UserPlus} tone="success" />
       <div className="flex flex-col gap-3 px-5 pb-5">
         {!hasShift && (
           <p className="bg-warning/10 text-warning-foreground rounded px-3 py-2 text-sm">
@@ -352,7 +352,7 @@ function ShiftHistory() {
   });
   return (
     <Card className="mt-4">
-      <CardHeader title={t('cash.history')} />
+      <CardHeader title={t('cash.history')} icon={History} tone="violet" />
       <div className="overflow-x-auto px-5 pb-5">
         {shifts.isPending && <Spinner />}
         {shifts.isError && <ErrorBox error={shifts.error} />}

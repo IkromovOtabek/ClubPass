@@ -1,5 +1,6 @@
 'use client';
 
+import { History } from 'lucide-react';
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -44,7 +45,7 @@ export default function SessionsPage() {
 
   return (
     <>
-      <PageHeader title={t('sessions.title')} />
+      <PageHeader title={t('sessions.title')} icon={History} />
       <Card className="mb-4 grid grid-cols-2 gap-3 p-4 md:grid-cols-4">
         <Field label={t('common.from')}>
           <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
