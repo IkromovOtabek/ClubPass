@@ -48,6 +48,8 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
 (auto-logon) yoqilgan. Administrator akkaunti bilan xizmatni to'xtatish va siyosatlarni o'zgartirish mumkin.
 
+Qadamma-qadam o'rnatish (Mac, Windows VM, klub kompyuteri): [QOLLANMA.md](QOLLANMA.md).
+
 ## Mac'da ishlash
 
 ```bash
