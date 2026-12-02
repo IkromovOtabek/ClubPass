@@ -14,6 +14,7 @@ import {
   Monitor,
   Check,
   Image as ImageIcon,
+  Upload,
 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin, tiyinToSumInput } from '@/lib/money';
@@ -117,8 +118,34 @@ function BackgroundCard() {
   const qc = useQueryClient();
   const owner = can('OWNER');
   const current = club.pcBackground;
-  const [url, setUrl] = useState(isPreset(current) ? '' : (current ?? ''));
+  const [url, setUrl] = useState(current?.startsWith('https://') ? current : '');
   const urlOk = /^https:\/\/\S+$/.test(url.trim());
+  const [dragOver, setDragOver] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const upload = useClubMutation<File>(
+    (file) => {
+      const form = new FormData();
+      form.append('file', file);
+      return { path: '/background', body: form };
+    },
+    {
+      success: t('settings.bgUploaded'),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ['clubs'] }),
+    },
+  );
+  const pickFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFileError(t('settings.bgFileType'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFileError(t('settings.bgFileSize'));
+      return;
+    }
+    setFileError(null);
+    upload.mutate(file);
+  };
 
   const save = useClubMutation<string | null>(
     (pcBackground) => ({ path: '', method: 'PATCH', body: { pcBackground } }),
@@ -162,8 +189,48 @@ function BackgroundCard() {
             </button>
           ))}
         </div>
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">{t('settings.bgCustom')}</span>
+          <label
+            onDragOver={(e) => {
+              if (!owner) return;
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              if (owner) pickFile(e.dataTransfer.files[0]);
+            }}
+            className={cn(
+              'flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors',
+              owner ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
+              dragOver ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50',
+            )}
+          >
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={!owner || upload.isPending}
+              onChange={(e) => {
+                pickFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            {upload.isPending ? (
+              <span className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+            ) : (
+              <Upload className="text-primary h-6 w-6" />
+            )}
+            <span className="font-semibold">{t('settings.bgUpload')}</span>
+            <span className="text-muted-foreground text-xs">{t('settings.bgUploadHint')}</span>
+          </label>
+          {fileError && <span className="text-danger text-xs">{fileError}</span>}
+        </div>
         <Field
-          label={t('settings.bgCustom')}
+          label={t('settings.bgUrl')}
           error={url.trim() && !urlOk ? t('settings.bgUrlInvalid') : null}
         >
           <div className="flex gap-2">

@@ -89,9 +89,18 @@ export type AgentPin = z.infer<typeof agentPinSchema>;
 /** Kompyuter ekrani uchun tayyor fonlar (birinchisi — standart) */
 export const PC_BACKGROUND_PRESETS = ['neon', 'aurora', 'midnight', 'sunset', 'grid'] as const;
 export type PcBackgroundPreset = (typeof PC_BACKGROUND_PRESETS)[number];
-/** Fon: tayyor fon kaliti yoki https rasm havolasi */
+/** Yuklangan fon: `asset:<uuid>` — rasm `GET /assets/<uuid>` manzilida (agent server manziliga qo'shadi) */
+export const ASSET_BACKGROUND_PREFIX = 'asset:';
+export function backgroundAssetId(v: string | null | undefined): string | null {
+  return v && v.startsWith(ASSET_BACKGROUND_PREFIX)
+    ? v.slice(ASSET_BACKGROUND_PREFIX.length)
+    : null;
+}
+
+/** Fon: tayyor fon kaliti, yuklangan rasm (asset:<uuid>) yoki https rasm havolasi */
 export const pcBackgroundSchema = z.union([
   z.enum(PC_BACKGROUND_PRESETS),
+  z.string().regex(/^asset:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
   z
     .string()
     .trim()

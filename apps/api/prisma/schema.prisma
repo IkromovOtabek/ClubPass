@@ -194,6 +194,7 @@ model Club {
   games          Game[]
   menuCategories MenuCategory[]
   menuItems      MenuItem[]
+  assets         ClubAsset[]
   orders         Order[]
   shifts         CashShift[]
 }
@@ -436,4 +437,19 @@ model CashShift {
   payments Payment[]
 
   @@index([clubId, openedAt])
+}
+
+/// Klub yuklagan fayllar (hozircha kompyuter ekrani foni). Bazada saqlanadi — server diskiga bog'liq emas.
+/// Ochiq manzil: GET /assets/:id (id taxmin qilinmaydigan uuid; fon maxfiy ma'lumot emas).
+model ClubAsset {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @db.Uuid
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@index([clubId])
 }

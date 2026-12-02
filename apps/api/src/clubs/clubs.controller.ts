@@ -1,6 +1,19 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ServerToAgentEvent, updateClubSchema, type UpdateClubInput } from '@clubpass/shared';
+import {
+  ServerToAgentEvent,
+  backgroundAssetId,
+  updateClubSchema,
+  type UpdateClubInput,
+} from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, CurrentAdmin } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
@@ -68,7 +81,19 @@ export class ClubsController {
       ...rest,
       ...(agentPin !== undefined && { agentPinHash: agentPin ? hashAgentPin(agentPin) : null }),
     };
+    // Yuklangan fon (asset:<id>) faqat shu klubniki bo'lishi mumkin
+    const assetId = backgroundAssetId(body.pcBackground);
+    if (assetId) {
+      const own = await this.prisma.clubAsset.count({ where: { id: assetId, clubId } });
+      if (!own) throw new BadRequestException('Fon fayli topilmadi');
+    }
     const club = await this.prisma.club.update({ where: { id: clubId }, data, select: clubSelect });
+    // Boshqa fonga o'tilsa — keraksiz yuklangan fayllar o'chiriladi
+    if (body.pcBackground !== undefined) {
+      await this.prisma.clubAsset.deleteMany({
+        where: { clubId, ...(assetId && { id: { not: assetId } }) },
+      });
+    }
     if (agentPin !== undefined || body.pcBackground !== undefined) {
       this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
         adminPin: parseAgentPin(club.agentPinHash),

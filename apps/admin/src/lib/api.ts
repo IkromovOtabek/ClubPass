@@ -41,10 +41,17 @@ export async function api<T>(
   const res = await fetch('/api' + path + (qs.size ? '?' + qs.toString() : ''), {
     method: opts.method ?? 'GET',
     headers: {
-      ...(opts.body !== undefined && { 'Content-Type': 'application/json' }),
+      // FormData (fayl yuklash) — brauzer multipart chegarasini o'zi qo'yadi
+      ...(opts.body !== undefined &&
+        !(opts.body instanceof FormData) && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: 'Bearer ' + token }),
     },
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body:
+      opts.body === undefined
+        ? undefined
+        : opts.body instanceof FormData
+          ? opts.body
+          : JSON.stringify(opts.body),
   });
   if (res.status === 401 && path !== '/auth/admin/login') {
     setToken(null);

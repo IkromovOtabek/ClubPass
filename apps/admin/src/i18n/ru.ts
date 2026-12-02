@@ -488,4 +488,10 @@ export const ru: Dictionary = {
   'staff.newPassword': 'Новый пароль',
   'staff.newPasswordHint': 'Если оставить пустым — пароль не изменится',
   'staff.deleteConfirm': 'Удалить {name} из сотрудников? Доступ к панели пропадёт сразу.',
+  'settings.bgUpload': 'Выберите файл изображения или перетащите его сюда',
+  'settings.bgUploadHint': 'JPG, PNG или WEBP, до 5 МБ. Рекомендуется 1920×1080.',
+  'settings.bgUploaded': 'Фон загружен — сразу отправлен на компьютеры',
+  'settings.bgFileType': 'Только изображения JPG, PNG или WEBP',
+  'settings.bgFileSize': 'Файл больше 5 МБ',
+  'settings.bgUrl': 'Или ссылка на изображение (https)',
 };

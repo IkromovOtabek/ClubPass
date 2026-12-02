@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AgentPairingController } from './agent-pairing.controller';
 import { AgentPairingService } from './agent-pairing.service';
+import { ClubAssetsController } from './club-assets.controller';
 import { ClubScopeService } from './club-scope.service';
 import { ClubsController } from './clubs.controller';
 import { PcsController } from './pcs.controller';
@@ -17,6 +18,7 @@ import { ZonesController } from './zones.controller';
     PcsController,
     AgentPairingController,
     StaffController,
+    ClubAssetsController,
   ],
   providers: [ClubScopeService, AgentPairingService],
 })

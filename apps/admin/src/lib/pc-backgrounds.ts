@@ -1,5 +1,9 @@
 import type { CSSProperties } from 'react';
-import { PC_BACKGROUND_PRESETS, type PcBackgroundPreset } from '@clubpass/shared';
+import {
+  PC_BACKGROUND_PRESETS,
+  backgroundAssetId,
+  type PcBackgroundPreset,
+} from '@clubpass/shared';
 
 export { PC_BACKGROUND_PRESETS, type PcBackgroundPreset };
 
@@ -21,6 +25,13 @@ export function isPreset(v: string | null | undefined): v is PcBackgroundPreset 
 
 /** Klub sozlamasidagi qiymat → CSS fon. null/noma'lum — standart (neon). */
 export function pcBackgroundStyle(value: string | null | undefined): CSSProperties {
+  // Yuklangan rasm: API'dagi ochiq manzil (panel va dev PC ekrani /api proksisi orqali)
+  const assetId = backgroundAssetId(value);
+  if (assetId) {
+    return {
+      background: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.55)), url("/api/assets/${assetId}") center / cover no-repeat, #05060a`,
+    };
+  }
   if (value && value.startsWith('https://')) {
     return {
       background: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.55)), url("${encodeURI(value)}") center / cover no-repeat, #05060a`,

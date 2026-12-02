@@ -490,6 +490,12 @@ export const uz = {
   'staff.newPasswordHint': "Bo'sh qoldirilsa — parol o'zgarmaydi",
   'staff.deleteConfirm':
     "{name} xodimlar ro'yxatidan o'chirilsinmi? U darhol panelga kira olmaydi.",
+  'settings.bgUpload': 'Rasm faylini tanlang yoki shu yerga sudrab tashlang',
+  'settings.bgUploadHint': 'JPG, PNG yoki WEBP, 5 MB gacha. 1920×1080 tavsiya etiladi.',
+  'settings.bgUploaded': 'Fon yuklandi — kompyuterlarga darhol yuborildi',
+  'settings.bgFileType': 'Faqat JPG, PNG yoki WEBP rasm',
+  'settings.bgFileSize': 'Fayl 5 MB dan katta',
+  'settings.bgUrl': 'Yoki rasm havolasi (https)',
 } as const;
 
 export type TextKey = keyof typeof uz;

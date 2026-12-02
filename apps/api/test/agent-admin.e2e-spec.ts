@@ -465,4 +465,76 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
       expect(s.status).toBe(SessionStatus.ACTIVE);
     });
   });
+  describe('fon rasmini yuklash', () => {
+    const PNG = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    it("egasi rasm yuklaydi: agentga boradi, ochiq o'qiladi, eskisi tozalanadi", async () => {
+      const { agentKey, auth, club } = await setup();
+      const agent = await connect(agentKey);
+      const url = '/clubs/' + club.id + '/background';
+
+      const config = waitFor<{ background: string | null }>(agent, 'config');
+      const first = await http
+        .post(url)
+        .set(auth)
+        .attach('file', PNG, { filename: 'fon.png', contentType: 'image/png' })
+        .expect(201);
+      const bg1 = first.body.pcBackground as string;
+      expect(bg1).toMatch(/^asset:[0-9a-f-]{36}$/);
+      expect((await config).background).toBe(bg1);
+
+      const id1 = bg1.slice('asset:'.length);
+      const file = await http.get('/assets/' + id1).expect(200);
+      expect(file.headers['content-type']).toBe('image/png');
+      expect(Buffer.compare(file.body as Buffer, PNG)).toBe(0);
+
+      // Rasm emas (mimetype aldangan bo'lsa ham) va fayl yo'q — 400
+      await http
+        .post(url)
+        .set(auth)
+        .attach('file', Buffer.from('<svg/>'), { filename: 'x.png', contentType: 'image/png' })
+        .expect(400);
+      await http.post(url).set(auth).expect(400);
+
+      // Ikkinchi yuklash — birinchisi o'chiriladi
+      const second = await http
+        .post(url)
+        .set(auth)
+        .attach('file', PNG, { filename: 'fon2.png', contentType: 'image/png' })
+        .expect(201);
+      await http.get('/assets/' + id1).expect(404);
+
+      // Boshqa klubning fayli bilan PATCH — 400; tayyor fonga o'tilsa fayl o'chadi
+      const other = await setup();
+      const otherUp = await http
+        .post('/clubs/' + other.club.id + '/background')
+        .set(other.auth)
+        .attach('file', PNG, { filename: 'o.png', contentType: 'image/png' })
+        .expect(201);
+      await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcBackground: otherUp.body.pcBackground })
+        .expect(400);
+      await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcBackground: 'neon' })
+        .expect(200);
+      const id2 = (second.body.pcBackground as string).slice('asset:'.length);
+      await http.get('/assets/' + id2).expect(404);
+    });
+
+    it('administrator va kassir rasm yuklay olmaydi', async () => {
+      const { auth, club } = await setup('ADMIN');
+      await http
+        .post('/clubs/' + club.id + '/background')
+        .set(auth)
+        .attach('file', PNG, { filename: 'fon.png', contentType: 'image/png' })
+        .expect(403);
+    });
+  });
 });
