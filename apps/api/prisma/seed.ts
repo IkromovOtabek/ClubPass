@@ -45,6 +45,24 @@ async function main(): Promise<void> {
     create: { clubId: club.id, userId: owner.id, role: StaffRole.OWNER },
   });
 
+  // Dev: har bir rolni sinash uchun xodimlar (parol — egasiniki bilan bir xil)
+  const devStaff: [string, string, StaffRole][] = [
+    ['admin', 'Administrator', StaffRole.ADMIN],
+    ['kassir', 'Kassir', StaffRole.CASHIER],
+  ];
+  for (const [staffLogin, firstName, role] of devStaff) {
+    const user = await prisma.user.upsert({
+      where: { login: staffLogin },
+      update: {},
+      create: { login: staffLogin, passwordHash: await hashPassword(password), firstName },
+    });
+    await prisma.staff.upsert({
+      where: { clubId_userId: { clubId: club.id, userId: user.id } },
+      update: {},
+      create: { clubId: club.id, userId: user.id, role },
+    });
+  }
+
   const zones = [
     { name: 'Standart', price: 10_000, pcs: [1, 2, 3] },
     { name: 'VIP', price: 18_000, pcs: [4, 5] },
@@ -139,6 +157,7 @@ async function main(): Promise<void> {
   }
 
   console.log("Seed tayyor: klub '" + club.name + "', egasi login: " + login);
+  console.log('Dev xodimlar: admin (ADMIN), kassir (CASHIER) — parol egasiniki bilan bir xil');
   console.log('Soxta agent kalitlari: dev-agent-pc-1 ... dev-agent-pc-5');
 }
 

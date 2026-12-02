@@ -8,7 +8,7 @@ Reja va bosqichlar: [PLAN.md](PLAN.md). Bosqichni "Tayyor bo'lish mezonlari" baj
 - `pnpm db:up` / `pnpm db:down` — Postgres (5441) va Redis (6381) Docker'da
 - `pnpm dev` — barcha ilovalar (api: http://localhost:4000, Mini App: http://localhost:5173)
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
-- Prisma: `pnpm --filter @clubpass/api prisma:migrate`, `prisma:generate`, `db:seed` (klub egasi: `.env`'dagi `SEED_OWNER_LOGIN`/`SEED_OWNER_PASSWORD`)
+- Prisma: `pnpm --filter @clubpass/api prisma:migrate`, `prisma:generate`, `db:seed` (klub egasi: `.env`'dagi `SEED_OWNER_LOGIN`/`SEED_OWNER_PASSWORD`; dev xodimlar `admin` (ADMIN) va `kassir` (CASHIER) — parol o'sha)
 - Swagger: http://localhost:4000/docs
 - Testlar alohida `clubpass_test` bazada va Redis'ning 1-bazasida ishlaydi (vitest globalSetup o'zi yaratadi va tozalaydi), `pnpm db:up` kerak.
 - Soxta agent: `pnpm --filter @clubpass/api fake-agent -- --key dev-agent-pc-1 [--qr]` (seed PC 1–5 uchun `dev-agent-pc-<n>` kalitlari; stdin: `end`, `menu`, `order <N> [soni] [cash|wallet]`, `q`; `--qr` — terminalda QR).
