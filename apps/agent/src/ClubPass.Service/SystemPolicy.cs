@@ -143,4 +143,14 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
             CreateNoWindow = true,
         });
     }
+
+    public void Shutdown()
+    {
+        log.LogWarning("Admin buyrug'i: o'chirish");
+        using var p = Process.Start(new ProcessStartInfo("shutdown.exe", "/s /f /t 5 /c \"ClubPass: o'chirish\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        });
+    }
 }

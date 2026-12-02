@@ -65,5 +65,14 @@ public sealed record ShellView
 
     public bool PinConfigured { get; init; }
 
+    /// <summary>Server manzili (fon rasmi, ilovani yuklab olish QR'i, tezlik o'lchovi uchun)</summary>
+    public string? ServerUrl { get; init; }
+
+    /// <summary>Ekran foni: tayyor fon kaliti, `asset:&lt;uuid&gt;` yoki https havola; null — neon</summary>
+    public string? Background { get; init; }
+
+    /// <summary>Naqd, summa bilan ochilgan sessiya: mijoz bergan summa</summary>
+    public long? PrepaidAmountTiyin { get; init; }
+
     public bool IsLocked => Mode is ShellMode.Connecting or ShellMode.Locked or ShellMode.Maintenance;
 }

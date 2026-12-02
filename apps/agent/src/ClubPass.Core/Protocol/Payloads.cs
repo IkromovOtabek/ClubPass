@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ClubPass.Core.Protocol;
 
@@ -7,7 +8,8 @@ namespace ClubPass.Core.Protocol;
 
 public sealed record AgentPin(string Salt, int Iterations, string Hash);
 
-public sealed record AgentConfigPayload(AgentPin? AdminPin);
+/// <summary>Background: tayyor fon kaliti (neon, aurora…), `asset:&lt;uuid&gt;` (yuklangan rasm) yoki https havola; null — standart</summary>
+public sealed record AgentConfigPayload(AgentPin? AdminPin, string? Background = null);
 
 public sealed record AgentReadyPayload(
     string PcId,
@@ -38,17 +40,21 @@ public sealed record SessionStartPayload(
     string TotalCharged,
     int? PrepaidMinutes,
     string Signature,
-    DateTimeOffset ServerTime);
+    DateTimeOffset ServerTime,
+    string? PrepaidAmount = null);
 
+/// <summary>PricePerMinute — tarif sessiya o'rtasida almashsa yangi narx</summary>
 public sealed record SessionTickPayload(
     string SessionId,
     DateTimeOffset PaidUntil,
     string Balance,
     string TotalCharged,
     string Signature,
-    DateTimeOffset ServerTime);
+    DateTimeOffset ServerTime,
+    string? PricePerMinute = null);
 
-public sealed record CatalogGame(string Id, string Name, string ExePath, string? Args, string? IconUrl);
+/// <summary>Group — launcher guruhi (Shooter, MOBA…); null — "Boshqa"</summary>
+public sealed record CatalogGame(string Id, string Name, string ExePath, string? Args, string? IconUrl, string? Group = null);
 
 public sealed record CatalogMenuItem(string Id, string Name, string Price, string? PhotoUrl);
 
@@ -91,6 +97,22 @@ public sealed record SessionEndPayload(string SessionId, string Reason);
 public sealed record PcLockPayload(bool Maintenance);
 
 public sealed record AgentHelloPayload(string Version, string? Hostname);
+
+/// <summary>`pc.wake`: shu tarmoqdagi boshqa PC'ga Wake-on-LAN paketi yuborish</summary>
+public sealed record PcWakePayload(string TargetPcId, string Mac);
+
+/// <summary>
+/// `agent.health` (har daqiqada). Server sxemasida maydonlar ixtiyoriy, null qabul qilinmaydi —
+/// noma'lum qiymat yuborilmaydi.
+/// </summary>
+public sealed record AgentHealthPayload(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MacAddress,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? CpuTempC,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? DiskFreePct,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? RamUsedPct,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Mouse,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Keyboard,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PingMs);
 
 public sealed record SessionEndRequestPayload(string SessionId);
 

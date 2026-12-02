@@ -12,6 +12,9 @@ public enum AgentEffect
 
     /// <summary>Kompyuterni qayta yuklash</summary>
     Reboot,
+
+    /// <summary>Kompyuterni o'chirish (admin buyrug'i)</summary>
+    Shutdown,
 }
 
 /// <summary>
@@ -52,6 +55,9 @@ public sealed class AgentCore
     public event Action<ShellView>? ViewChanged;
     public event Action<AgentEffect>? Effect;
 
+    /// <summary>Server shu tarmoqdagi boshqa PC'ni uyg'otishni so'radi (MAC)</summary>
+    public event Action<string>? WakeRequested;
+
     public ShellView View
     {
         get
@@ -65,6 +71,10 @@ public sealed class AgentCore
     // ------------------------------------------------------------ Aloqa
 
     public void OnConnectionLost() => Mutate(() => _view = _view with { Connected = false });
+
+    /// <summary>Qobiq server manzilini biladi (fon rasmi, QR, tezlik o'lchovi)</summary>
+    public void SetServerUrl(string serverUrl) =>
+        Mutate(() => _view = _view with { ServerUrl = serverUrl.TrimEnd('/') });
 
     public void OnReady(AgentReadyPayload p) => Mutate(() =>
     {
@@ -81,6 +91,7 @@ public sealed class AgentCore
             ClubName = p.ClubName,
             ZoneName = p.ZoneName,
             PinConfigured = _adminPin is not null,
+            Background = p.Config.Background,
         };
         Recompute();
     });
@@ -88,7 +99,7 @@ public sealed class AgentCore
     public void OnConfig(AgentConfigPayload p) => Mutate(() =>
     {
         _adminPin = p.AdminPin;
-        _view = _view with { PinConfigured = _adminPin is not null };
+        _view = _view with { PinConfigured = _adminPin is not null, Background = p.Background };
     });
 
     public void OnQrToken(QrTokenPayload p) => Mutate(() => _view = _view with { QrUrl = p.Url });
@@ -112,6 +123,7 @@ public sealed class AgentCore
             PricePerMinuteTiyin = Money.ParseTiyin(p.PricePerMinute),
             TotalChargedTiyin = Money.ParseTiyin(p.TotalCharged),
             PrepaidMinutes = p.PrepaidMinutes,
+            PrepaidAmountTiyin = p.PrepaidAmount is { } amount ? Money.ParseTiyin(amount) : null,
             WarningMinutesLeft = sameSession ? _view.WarningMinutesLeft : null,
             Orders = sameSession ? _view.Orders : [],
             LastEndReason = null,
@@ -129,6 +141,8 @@ public sealed class AgentCore
         {
             BalanceTiyin = _view.PayMode == PayMode.Cash ? null : Money.ParseTiyin(p.Balance),
             TotalChargedTiyin = Money.ParseTiyin(p.TotalCharged),
+            // Tarif sessiya o'rtasida almashsa (kunduzgi ↔ tungi) — qolgan vaqt yangi narxdan
+            PricePerMinuteTiyin = p.PricePerMinute is { } price ? Money.ParseTiyin(price) : _view.PricePerMinuteTiyin,
         };
         Recompute();
     });
@@ -183,6 +197,14 @@ public sealed class AgentCore
 
     public void OnPcReboot() => Effect?.Invoke(AgentEffect.Reboot);
 
+    public void OnPcShutdown() => Effect?.Invoke(AgentEffect.Shutdown);
+
+    public void OnPcWake(PcWakePayload p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        WakeRequested?.Invoke(p.Mac);
+    }
+
     // ------------------------------------------------------------ Lokal amallar
 
     /// <summary>Mijoz "Tugatish"ni bosdi — serverga yuboriladigan sessionId (yo'q bo'lsa null).</summary>
@@ -234,6 +256,7 @@ public sealed class AgentCore
             UsedSeconds = null,
             TotalChargedTiyin = null,
             PrepaidMinutes = null,
+            PrepaidAmountTiyin = null,
             Orders = [],
             PaidSecondsLeft = null,
             MinutesLeft = null,

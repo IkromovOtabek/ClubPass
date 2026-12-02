@@ -19,7 +19,8 @@ internal sealed class AgentWorker(
     SettingsStore store,
     ShellWatchdog watchdog,
     ShellPipeServer pipe,
-    SystemPolicy policy) : BackgroundService
+    SystemPolicy policy,
+    HealthProbe health) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -35,7 +36,9 @@ internal sealed class AgentWorker(
 
         var core = new AgentCore(settings.AgentKey, new StopwatchClock());
         var version = typeof(AgentWorker).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-        var connection = new AgentConnection(settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version);
+        var connection = new AgentConnection(
+            settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect);
+        core.SetServerUrl(settings.ServerUrl);
 
         core.ViewChanged += view =>
         {
@@ -55,8 +58,26 @@ internal sealed class AgentWorker(
                 case AgentEffect.Reboot:
                     policy.Reboot();
                     break;
+                case AgentEffect.Shutdown:
+                    policy.Shutdown();
+                    break;
             }
         };
+        // Server shu tarmoqdagi o'chiq PC'ni uyg'otishni so'radi — magic packet shu kompyuterdan yuboriladi
+        core.WakeRequested += mac => _ = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    await WakeOnLan.SendAsync(mac, ct);
+                    log.LogInformation("Wake-on-LAN yuborildi: {Mac}", mac);
+                }
+                catch (Exception e)
+                {
+                    log.LogWarning("Wake-on-LAN yuborilmadi ({Mac}): {Message}", mac, e.Message);
+                }
+            },
+            ct);
         connection.CatalogReceived += pipe.PublishCatalog;
         pipe.CommandReceived += (channel, msg) => HandleShellCommandAsync(core, connection, channel, msg, ct);
         pipe.Publish(core.View);

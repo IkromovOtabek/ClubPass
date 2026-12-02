@@ -25,6 +25,7 @@ builder.Services.AddWindowsService(o => o.ServiceName = "ClubPass");
 builder.Logging.AddEventLog(o => o.SourceName = "ClubPass");
 builder.Services.AddSingleton(store);
 builder.Services.AddSingleton<SystemPolicy>();
+builder.Services.AddSingleton<HealthProbe>();
 builder.Services.AddSingleton<ShellWatchdog>();
 builder.Services.AddSingleton<ShellPipeServer>();
 builder.Services.AddHostedService<AgentWorker>();

@@ -20,16 +20,31 @@ public sealed class AgentConnection
     private readonly AgentCore _core;
     private readonly ILogger _log;
     private readonly string _version;
+    private readonly Func<int?, AgentHealthPayload>? _health;
     private SocketIOClient.SocketIO? _client;
 
-    public AgentConnection(string serverUrl, string agentKey, AgentCore core, ILogger log, string version)
+    /// <summary>Oxirgi heartbeat'ning borib-kelish vaqti (ms) — holatdagi ping</summary>
+    private int? _pingMs;
+
+    /// <param name="health">Kompyuter holati (ping beriladi); null — holat yuborilmaydi</param>
+    public AgentConnection(
+        string serverUrl,
+        string agentKey,
+        AgentCore core,
+        ILogger log,
+        string version,
+        Func<int?, AgentHealthPayload>? health = null)
     {
         _serverUrl = serverUrl.TrimEnd('/');
         _agentKey = agentKey;
         _core = core;
         _log = log;
         _version = version;
+        _health = health;
     }
+
+    /// <summary>Holat yuborish oralig'i</summary>
+    public static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(60);
 
     /// <summary>Launcher o'yinlari va menyu keldi (ulanganda va `catalog.updated`da)</summary>
     public event Action<CatalogPayload>? CatalogReceived;
@@ -53,6 +68,7 @@ public sealed class AgentConnection
 
                 using var heartbeat = new PeriodicTimer(TimeSpan.FromSeconds(AgentProtocol.HeartbeatSec));
                 var hbLoop = HeartbeatLoopAsync(client, heartbeat, ct);
+                var healthLoop = HealthLoopAsync(client, ct);
                 var reason = await disconnected.Task.WaitAsync(ct).ConfigureAwait(false);
                 _log.LogWarning("Aloqa uzildi: {Reason}", reason);
             }
@@ -169,6 +185,8 @@ public sealed class AgentConnection
         Handle<PcLockPayload>(client, ServerToAgent.PcLock, _core.OnPcLock);
         client.On(ServerToAgent.PcUnlock, _ => _core.OnPcUnlock());
         client.On(ServerToAgent.PcReboot, _ => _core.OnPcReboot());
+        client.On(ServerToAgent.PcShutdown, _ => _core.OnPcShutdown());
+        Handle<PcWakePayload>(client, ServerToAgent.PcWake, _core.OnPcWake);
         return client;
     }
 
@@ -196,10 +214,12 @@ public sealed class AgentConnection
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false) && client.Connected)
             {
+                var sent = System.Diagnostics.Stopwatch.StartNew();
                 await client.EmitAsync(
                     AgentToServer.Heartbeat,
                     res =>
                     {
+                        _pingMs = (int)sent.ElapsedMilliseconds;
                         if (res.GetValue<AckPayload>(0)?.ServerTime is { } t) _core.OnServerTime(t);
                     },
                     new { }).ConfigureAwait(false);
@@ -212,6 +232,41 @@ public sealed class AgentConnection
         catch (Exception e)
         {
             _log.LogWarning("Heartbeat yuborilmadi: {Message}", e.Message);
+        }
+    }
+
+    /// <summary>Kompyuter holati: ulangandan 5 s keyin va har <see cref="HealthInterval"/>da.</summary>
+    private async Task HealthLoopAsync(SocketIOClient.SocketIO client, CancellationToken ct)
+    {
+        if (_health is null) return;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+            using var timer = new PeriodicTimer(HealthInterval);
+            do
+            {
+                if (!client.Connected) break;
+                AgentHealthPayload payload;
+                try
+                {
+                    payload = _health(_pingMs);
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning("Holat yig'ilmadi: {Message}", e.Message);
+                    continue;
+                }
+                await client.EmitAsync(AgentToServer.Health, payload).ConfigureAwait(false);
+            }
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            // to'xtatildi
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Holat yuborilmadi: {Message}", e.Message);
         }
     }
 }
