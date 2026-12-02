@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,29 +11,56 @@ using ClubPass.Core.State;
 namespace ClubPass.Shell;
 
 /// <summary>
-/// O'ng burchakdagi doimiy panel (ochiq rejimda yopilmaydi): foydalanilgan vaqt, hisobdagi summa,
-/// bar buyurtmasi (menyu, hamyon/naqd), mening buyurtmalarim, "Chiqish".
+/// O'ng tepadagi doimiy panel (Neon; ochiq rejimda yopilmaydi): sozlamalar qatori (ovoz, mikrofon,
+/// sichqoncha, yorqinlik, klaviatura tili), joy/klub/zona, o'tgan va qolgan vaqt, summa
+/// (hamyon / naqd: to'langan · ishlatildi · qolgan), bar buyurtmasi, mening buyurtmalarim, "Chiqish".
 /// </summary>
 public partial class SessionWindow : Window
 {
+    private enum Tab
+    {
+        None,
+        Order,
+        Orders,
+    }
+
+    private enum SettingsSection
+    {
+        None,
+        Sound,
+        Mic,
+        Mouse,
+        Brightness,
+        Keyboard,
+    }
+
     private readonly Dictionary<string, int> _cart = [];
     private readonly Dictionary<string, CatalogMenuItem> _items = [];
-    private ShellMode _mode;
+    private CatalogPayload? _catalog;
+    private ShellView _view = new();
     private string? _payMode;
     private IReadOnlyList<OrderView>? _renderedOrders;
     private bool _sending;
+    private bool _collapsed;
+    private Tab _tab;
+    private SettingsSection _section;
+    private double _brightness = 100;
 
     public SessionWindow()
     {
         InitializeComponent();
-        UsedLabel.Text = Texts.Get("panel.used");
-        OrderButton.Content = Texts.Get("panel.order");
-        CartTotalLabel.Text = Texts.Get("order.total");
-        PayWallet.Content = Texts.Get("order.payWallet");
-        PayCash.Content = Texts.Get("order.payCash");
-        SubmitButton.Content = Texts.Get("order.submit");
-        OrdersTitle.Text = Texts.Get("order.mine");
         SizeChanged += (_, _) => PlaceInCorner();
+        NoteBox.TextChanged += (_, _) => NoteHint.Visibility = NoteBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Texts.Changed += () =>
+        {
+            ApplyTexts();
+            if (_catalog is not null) SetCatalog(_catalog);
+            _renderedOrders = null;
+            Render(_view);
+            BuildSettings();
+        };
+        ApplyTexts();
+        BuildSettings();
         UpdateCart();
     }
 
@@ -40,31 +68,73 @@ public partial class SessionWindow : Window
     public event Action? TechExitRequested;
     public event Action<OrderRequestData>? OrderRequested;
 
+    private void ApplyTexts()
+    {
+        SeatLabel.Text = Texts.Get("session.seat");
+        UsedLabel.Text = Texts.Get("panel.used");
+        LeftLabel.Text = Texts.Get("panel.left");
+        OrderTab.Content = Texts.Get("panel.order");
+        OrdersTab.Content = Texts.Get("panel.myOrders");
+        CartTotalLabel.Text = Texts.Get("order.total");
+        PayWallet.Content = Texts.Get("order.payWallet");
+        PayCash.Content = Texts.Get("order.payCash");
+        SubmitButton.Content = Texts.Get("order.submit");
+        NoteHint.Text = Texts.Get("order.note");
+        OrdersEmpty.Text = Texts.Get("order.none");
+        CollapseButton.Content = _collapsed ? "" : "";
+        CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
+    }
+
     public void Render(ShellView v)
     {
-        _mode = v.Mode;
-        PcText.Text = v.PcNumber is { } n ? Texts.Get("session.pc", n) : "";
-        var inSession = v.Mode == ShellMode.InSession;
-
-        ModeText.Text = v.Mode switch
+        // Sessiya tugadi yoki yangisi boshlandi — savat va tablar tozalanadi
+        if (v.SessionId != _view.SessionId)
         {
-            ShellMode.AdminUnlocked => Texts.Get("session.adminUnlocked"),
-            ShellMode.TechMode => Texts.Get("session.techMode"),
-            _ => v.PayMode == PayMode.Cash ? Texts.Get("panel.cash") : "",
+            _cart.Clear();
+            SetCart();
+            UpdateCart();
+            _tab = Tab.None;
+        }
+        _view = v;
+        var inSession = v.Mode == ShellMode.InSession;
+        var cash = v.PayMode == PayMode.Cash;
+
+        SeatText.Text = v.PcNumber?.ToString(CultureInfo.InvariantCulture) ?? "—";
+        ClubText.Text = v.ClubName ?? "ClubPass";
+        ZoneText.Text = v.ZoneName ?? "";
+        ZoneBadge.Visibility = string.IsNullOrEmpty(v.ZoneName) ? Visibility.Collapsed : Visibility.Visible;
+
+        var (modeText, modeBrush) = v.Mode switch
+        {
+            ShellMode.AdminUnlocked => (Texts.Get("session.adminUnlocked"), "Warn"),
+            ShellMode.TechMode => (Texts.Get("session.techMode"), "Warn"),
+            _ => cash ? (Texts.Get("session.cash"), "Success") : (Texts.Get("session.wallet"), "Accent"),
         };
+        ModeText.Text = modeText;
+        ModeText.Foreground = (Brush)FindResource(modeBrush);
+        ModeBadge.BorderBrush = (Brush)FindResource(modeBrush);
 
         UsedText.Text = v.UsedSeconds is { } used ? Money.FormatDuration(TimeSpan.FromSeconds(used)) : "—";
-        if (v.PayMode == PayMode.Cash)
+
+        // Qolgan vaqt: naqd "chiqquncha" sessiyada chegara yo'q
+        var unlimited = inSession && cash && v.PrepaidMinutes is null && v.PrepaidAmountTiyin is null;
+        string left;
+        var leftBrush = "Accent";
+        if (unlimited) left = Texts.Get("panel.unlimited");
+        else if (inSession && v.MinutesLeft is { } m)
         {
-            MoneyLabel.Text = Texts.Get("panel.toPay");
-            MoneyText.Text = Money.FormatSum(v.TotalChargedTiyin ?? 0);
+            left = Money.FormatDuration(TimeSpan.FromMinutes(m));
+            leftBrush = m <= 10 ? "Danger" : m <= 30 ? "Warn" : "Accent";
         }
-        else
-        {
-            MoneyLabel.Text = Texts.Get("panel.balance");
-            MoneyText.Text = v.BalanceTiyin is { } b ? Money.FormatSum(b) : "—";
-        }
-        LeftText.Text = inSession && v.MinutesLeft is { } m ? Texts.Get("session.left", m) : "";
+        else left = "—";
+        LeftText.Text = left;
+        var lb = (SolidColorBrush)FindResource(leftBrush);
+        LeftText.Foreground = lb;
+        LeftBox.BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, lb.Color.R, lb.Color.G, lb.Color.B));
+        LeftBox.Background = new SolidColorBrush(Color.FromArgb(0x14, lb.Color.R, lb.Color.G, lb.Color.B));
+        LeftText.FontSize = unlimited ? 20 : 26;
+
+        RenderMoney(v, inSession);
 
         OfflineText.Visibility = inSession && !v.Connected ? Visibility.Visible : Visibility.Collapsed;
         if (inSession && !v.Connected && v.PaidSecondsLeft is { } s)
@@ -72,39 +142,95 @@ public partial class SessionWindow : Window
             OfflineText.Text = Texts.Get("session.offline", Money.FormatDuration(TimeSpan.FromSeconds(s)));
         }
         WarningText.Visibility = inSession && v.WarningMinutesLeft is not null ? Visibility.Visible : Visibility.Collapsed;
-        if (v.WarningMinutesLeft is { } w) WarningText.Text = Texts.Get("session.warning", w);
+        if (v.WarningMinutesLeft is { } w) WarningText.Text = Texts.Get("warn.title", w) + " · " + Texts.Get(cash ? "warn.cash" : "warn.wallet");
 
         // Buyurtma faqat mijoz sessiyasida
-        OrderButton.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
-        if (!inSession) OrderPanel.Visibility = Visibility.Collapsed;
+        OrderTab.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
+        OrdersTab.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
+        if (!inSession) _tab = Tab.None;
         if (_payMode != v.PayMode)
         {
             _payMode = v.PayMode;
-            PayWallet.IsEnabled = v.PayMode != PayMode.Cash;
-            if (v.PayMode == PayMode.Cash) PayCash.IsChecked = true;
+            PayWallet.IsEnabled = !cash;
+            if (cash) PayCash.IsChecked = true;
             else PayWallet.IsChecked = true;
         }
 
         ActionButton.Visibility = v.Mode is ShellMode.InSession or ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
         ActionButton.Content = v.Mode == ShellMode.TechMode ? Texts.Get("session.techExit") : Texts.Get("panel.exit");
+        TabsGrid.Visibility = inSession || v.Mode == ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
-        UpdateOrderButton();
+        UpdateTabs();
+    }
+
+    /// <summary>Hamyon: balans va ishlatilgan; naqd summa bilan: to'langan · ishlatildi · qolgan; naqd: to'lanadi</summary>
+    private void RenderMoney(ShellView v, bool inSession)
+    {
+        MoneyGrid.Children.Clear();
+        MoneyGrid.ColumnDefinitions.Clear();
+        MoneyGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
+        if (!inSession) return;
+
+        var charged = v.TotalChargedTiyin ?? 0;
+        var cells = new List<(string Label, string Value, string Brush)>();
+        if (v.PayMode != PayMode.Cash)
+        {
+            cells.Add((Texts.Get("panel.balance"), v.BalanceTiyin is { } b ? Money.FormatSum(b) : "—", "Accent"));
+            cells.Add((Texts.Get("panel.usedSum"), Money.FormatSum(charged), "Text"));
+        }
+        else if (v.PrepaidAmountTiyin is { } paid)
+        {
+            cells.Add((Texts.Get("panel.paid"), Money.FormatSum(paid), "Text"));
+            cells.Add((Texts.Get("panel.usedSum"), Money.FormatSum(charged), "Warn"));
+            cells.Add((Texts.Get("panel.left"), Money.FormatSum(Math.Max(0, paid - charged)), "Success"));
+        }
+        else
+        {
+            cells.Add((Texts.Get("panel.toPay"), Money.FormatSum(charged), "Warn"));
+        }
+
+        for (var i = 0; i < cells.Count; i++)
+        {
+            if (i > 0) MoneyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            MoneyGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            var (label, value, brush) = cells[i];
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = (Brush)FindResource("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+            stack.Children.Add(new TextBlock
+            {
+                Text = value,
+                FontSize = cells.Count > 2 ? 14 : 17,
+                FontWeight = FontWeights.Bold,
+                Foreground = (Brush)FindResource(brush),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            var cell = new Border
+            {
+                Background = (Brush)FindResource("Glass"),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 8, 12, 8),
+                Child = stack,
+            };
+            Grid.SetColumn(cell, i * 2);
+            MoneyGrid.Children.Add(cell);
+        }
     }
 
     public void SetCatalog(CatalogPayload catalog)
     {
+        _catalog = catalog;
         _items.Clear();
         MenuList.Children.Clear();
         foreach (var category in catalog.Menu)
         {
             MenuList.Children.Add(new TextBlock
             {
-                Text = category.Name,
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("Muted"),
-                Margin = new Thickness(0, 8, 0, 4),
+                Text = category.Name.ToUpperInvariant(),
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Foreground = (Brush)FindResource("Accent"),
+                Margin = new Thickness(0, 10, 0, 4),
             });
             foreach (var item in category.Items)
             {
@@ -118,6 +244,7 @@ public partial class SessionWindow : Window
         }
         // Menyudan olib tashlangan mahsulotlar savatdan ham chiqadi
         foreach (var id in _cart.Keys.Where(id => !_items.ContainsKey(id)).ToList()) _cart.Remove(id);
+        SetCart();
         UpdateCart();
     }
 
@@ -129,7 +256,7 @@ public partial class SessionWindow : Window
             _cart.Clear();
             NoteBox.Text = "";
             SetCart();
-            OrderMessage.Foreground = (Brush)FindResource("Accent");
+            OrderMessage.Foreground = (Brush)FindResource("Success");
             OrderMessage.Text = Texts.Get("order.sent");
         }
         else
@@ -143,20 +270,200 @@ public partial class SessionWindow : Window
     public void PlaceInCorner()
     {
         var area = SystemParameters.WorkArea;
-        Left = area.Right - ActualWidth - 16;
-        Top = area.Top + 16;
+        Left = area.Right - ActualWidth - 4;
+        Top = area.Top + 4;
     }
 
-    private DockPanel ItemRow(CatalogMenuItem item)
+    /// <summary>Sessiya tugadi: Windows sozlamalari qaytariladi, panel ham boshlang'ich holatga</summary>
+    public void ResetSettings()
     {
-        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-        var qty = new TextBlock { Width = 24, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = item.Id };
-        var minus = SmallButton("−", () => Change(item.Id, -1));
-        var plus = SmallButton("+", () => Change(item.Id, +1));
-        var controls = new StackPanel { Orientation = Orientation.Horizontal };
-        controls.Children.Add(minus);
+        QuickSettings.Reset();
+        _brightness = 100;
+        _section = SettingsSection.None;
+        BuildSettings();
+    }
+
+    // ---------- Sozlamalar ----------
+
+    private void BuildSettings()
+    {
+        SettingsIcons.Children.Clear();
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Sound, QuickSettings.Muted == true ? "" : "", "set.sound"));
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mic, "", "set.mic"));
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mouse, "", "set.mouse"));
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Brightness, "", "set.brightness"));
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Keyboard, "", "set.layout"));
+
+        SettingsContent.Children.Clear();
+        SettingsBody.Visibility = _section == SettingsSection.None || _collapsed ? Visibility.Collapsed : Visibility.Visible;
+        switch (_section)
+        {
+            case SettingsSection.Sound:
+                SettingsContent.Children.Add(Toggle("set.mute", QuickSettings.Muted == true, on =>
+                {
+                    QuickSettings.Muted = on;
+                    BuildSettings();
+                }));
+                SettingsContent.Children.Add(SliderRow("set.volume", 0, 100, (QuickSettings.Volume ?? 0.5f) * 100, "{0:0}%",
+                    v => QuickSettings.Volume = (float)(v / 100)));
+                break;
+            case SettingsSection.Mic:
+                SettingsContent.Children.Add(Toggle("set.micMute", QuickSettings.MicMuted == true, on => QuickSettings.MicMuted = on));
+                break;
+            case SettingsSection.Mouse:
+                SettingsContent.Children.Add(SliderRow("set.mouseSpeed", 1, 20, QuickSettings.MouseSpeed, "{0:0}",
+                    v => QuickSettings.MouseSpeed = (int)Math.Round(v)));
+                SettingsContent.Children.Add(SliderRow("set.doubleClick", 200, 900, QuickSettings.DoubleClickMs, "{0:0} ms",
+                    v => QuickSettings.DoubleClickMs = (int)Math.Round(v)));
+                SettingsContent.Children.Add(Toggle("set.mouseSwap", QuickSettings.ButtonsSwapped, on => QuickSettings.ButtonsSwapped = on));
+                break;
+            case SettingsSection.Brightness:
+                SettingsContent.Children.Add(SliderRow("set.brightness", 40, 100, _brightness, "{0:0}%", v =>
+                {
+                    _brightness = v;
+                    QuickSettings.SetBrightness(v / 100);
+                }));
+                break;
+            case SettingsSection.Keyboard:
+                var current = QuickSettings.CurrentLayout();
+                var row = new WrapPanel();
+                foreach (var (code, klid) in QuickSettings.Layouts)
+                {
+                    var b = Chip(code, code == current);
+                    b.Click += (_, _) =>
+                    {
+                        QuickSettings.SetLayout(klid);
+                        BuildSettings();
+                    };
+                    row.Children.Add(b);
+                }
+                SettingsContent.Children.Add(Label("set.layout"));
+                SettingsContent.Children.Add(row);
+                break;
+            case SettingsSection.None:
+            default:
+                break;
+        }
+    }
+
+    private Button SettingsIcon(SettingsSection section, string glyph, string tooltipKey)
+    {
+        var active = _section == section;
+        var b = new Button
+        {
+            Content = glyph,
+            FontFamily = (FontFamily)FindResource("IconFont"),
+            FontSize = 16,
+            Style = (Style)FindResource("ChipButton"),
+            Padding = new Thickness(10, 6, 10, 6),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = Texts.Get(tooltipKey),
+            Background = active ? (Brush)FindResource("AccentSoft") : Brushes.Transparent,
+            BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
+            Foreground = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Text"),
+        };
+        b.Click += (_, _) =>
+        {
+            _section = _section == section ? SettingsSection.None : section;
+            if (_collapsed) SetCollapsed(false);
+            BuildSettings();
+        };
+        return b;
+    }
+
+    private TextBlock Label(string key) => new()
+    {
+        Text = Texts.Get(key),
+        FontSize = 12,
+        Foreground = (Brush)FindResource("Muted"),
+        Margin = new Thickness(0, 4, 0, 6),
+    };
+
+    private StackPanel SliderRow(string key, double min, double max, double value, string format, Action<double> apply)
+    {
+        var valueText = new TextBlock
+        {
+            FontSize = 12,
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)FindResource("Accent"),
+            Text = string.Format(CultureInfo.InvariantCulture, format, value),
+        };
+        var head = new DockPanel();
+        DockPanel.SetDock(valueText, Dock.Right);
+        head.Children.Add(valueText);
+        head.Children.Add(Label(key));
+        var slider = new Slider
+        {
+            Minimum = min,
+            Maximum = max,
+            Value = Math.Clamp(value, min, max),
+            IsMoveToPointEnabled = true,
+            Foreground = (Brush)FindResource("Accent"),
+        };
+        slider.ValueChanged += (_, e) =>
+        {
+            valueText.Text = string.Format(CultureInfo.InvariantCulture, format, e.NewValue);
+            apply(e.NewValue);
+        };
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+        stack.Children.Add(head);
+        stack.Children.Add(slider);
+        return stack;
+    }
+
+    private CheckBox Toggle(string key, bool value, Action<bool> apply)
+    {
+        var c = new CheckBox
+        {
+            Content = Texts.Get(key),
+            IsChecked = value,
+            Foreground = (Brush)FindResource("Text"),
+            Margin = new Thickness(0, 4, 0, 8),
+            FontSize = 13,
+        };
+        c.Click += (_, _) => apply(c.IsChecked == true);
+        return c;
+    }
+
+    private Button Chip(string text, bool active) => new()
+    {
+        Content = text,
+        Style = (Style)FindResource("ChipButton"),
+        Margin = new Thickness(0, 0, 8, 0),
+        Padding = new Thickness(16, 6, 16, 6),
+        FontWeight = FontWeights.Bold,
+        Background = active ? (Brush)FindResource("Accent") : Brushes.Transparent,
+        Foreground = active ? Brushes.Black : (Brush)FindResource("Text"),
+        BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
+    };
+
+    private void OnCollapse(object sender, RoutedEventArgs e) => SetCollapsed(!_collapsed);
+
+    private void SetCollapsed(bool collapsed)
+    {
+        _collapsed = collapsed;
+        Details.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        ApplyTexts();
+        BuildSettings();
+    }
+
+    // ---------- Buyurtma ----------
+
+    private Border ItemRow(CatalogMenuItem item)
+    {
+        var row = new DockPanel();
+        var qty = new TextBlock
+        {
+            Width = 26,
+            TextAlignment = TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)FindResource("Accent"),
+        };
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        controls.Children.Add(SmallButton("−", () => Change(item.Id, -1)));
         controls.Children.Add(qty);
-        controls.Children.Add(plus);
+        controls.Children.Add(SmallButton("+", () => Change(item.Id, +1)));
         DockPanel.SetDock(controls, Dock.Right);
         row.Children.Add(controls);
         var label = new StackPanel();
@@ -168,20 +475,27 @@ public partial class SessionWindow : Window
             Foreground = (Brush)FindResource("Muted"),
         });
         row.Children.Add(label);
-        return row;
+        return new Border
+        {
+            Child = row,
+            Tag = (item.Id, qty),
+            Background = (Brush)FindResource("Glass"),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(10, 6, 6, 6),
+            Margin = new Thickness(0, 0, 0, 6),
+        };
     }
 
-    private static Button SmallButton(string text, Action onClick)
+    private Button SmallButton(string text, Action onClick)
     {
         var b = new Button
         {
             Content = text,
-            Width = 28,
-            Height = 28,
+            Width = 30,
+            Height = 30,
             FontSize = 16,
-            Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x3F, 0x4A)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
+            Style = (Style)FindResource("ChipButton"),
+            Padding = new Thickness(0),
         };
         b.Click += (_, _) => onClick();
         return b;
@@ -200,11 +514,12 @@ public partial class SessionWindow : Window
     /// <summary>Qator yonidagi sonlarni savatga moslash</summary>
     private void SetCart()
     {
-        foreach (var row in MenuList.Children.OfType<DockPanel>())
+        foreach (var row in MenuList.Children.OfType<Border>())
         {
-            var qty = row.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().First();
-            var id = (string)qty.Tag;
-            qty.Text = _cart.TryGetValue(id, out var q) ? q.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            if (row.Tag is not (string id, TextBlock qty)) continue;
+            qty.Text = _cart.TryGetValue(id, out var q) ? q.ToString(CultureInfo.InvariantCulture) : "";
+            row.BorderBrush = (Brush)FindResource("Accent");
+            row.BorderThickness = new Thickness(_cart.ContainsKey(id) ? 1 : 0);
         }
     }
 
@@ -215,38 +530,91 @@ public partial class SessionWindow : Window
     {
         CartTotal.Text = Money.FormatSum(CartTotalTiyin());
         SubmitButton.IsEnabled = _cart.Count > 0 && !_sending;
+        SubmitButton.Opacity = SubmitButton.IsEnabled ? 1 : 0.5;
     }
 
-    private void UpdateOrderButton() =>
-        OrderButton.Content = OrderPanel.Visibility == Visibility.Visible ? Texts.Get("panel.hideOrder") : Texts.Get("panel.order");
+    private void UpdateTabs()
+    {
+        OrderPanel.Visibility = _tab == Tab.Order ? Visibility.Visible : Visibility.Collapsed;
+        OrdersPanel.Visibility = _tab == Tab.Orders ? Visibility.Visible : Visibility.Collapsed;
+        StyleTab(OrderTab, _tab == Tab.Order);
+        StyleTab(OrdersTab, _tab == Tab.Orders);
+    }
+
+    private void StyleTab(Button b, bool active)
+    {
+        b.Background = active ? (Brush)FindResource("Accent") : Brushes.Transparent;
+        b.Foreground = active ? Brushes.Black : (Brush)FindResource("Text");
+        b.BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line");
+        b.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+    }
 
     private void RenderOrders(IReadOnlyList<OrderView> orders)
     {
         _renderedOrders = orders;
         OrdersList.Children.Clear();
-        OrdersBlock.Visibility = orders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var o in orders.Take(5))
+        OrdersEmpty.Visibility = orders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OrdersTab.Content = orders.Count > 0 ? Texts.Get("panel.myOrders") + " · " + orders.Count : Texts.Get("panel.myOrders");
+        foreach (var o in orders.Take(6))
         {
             var items = string.Join(", ", o.Items.Select(i => i.Name + " ×" + i.Qty));
-            var status = Texts.Get("order.status." + o.Status);
-            var pay = o.PayMethod == PayMode.Cash && !o.Paid && o.Status != "CANCELLED" ? " · " + Texts.Get("order.cashDue") : "";
-            OrdersList.Children.Add(new TextBlock
+            var cancelled = o.Status == "CANCELLED";
+            var statusBrush = o.Status switch
             {
-                Text = status + " — " + Money.FormatSum(Money.ParseTiyin(o.Total)) + pay + "\n" + items,
+                "DELIVERED" => "Success",
+                "CANCELLED" => "Muted",
+                "ACCEPTED" => "Warn",
+                _ => "Accent",
+            };
+            var head = new DockPanel();
+            var total = new TextBlock { Text = Money.FormatSum(Money.ParseTiyin(o.Total)), FontWeight = FontWeights.Bold, FontSize = 13 };
+            DockPanel.SetDock(total, Dock.Right);
+            head.Children.Add(total);
+            head.Children.Add(new TextBlock
+            {
+                Text = Texts.Get("order.status." + o.Status),
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                Foreground = (Brush)FindResource(statusBrush),
+            });
+            var body = new StackPanel();
+            body.Children.Add(head);
+            body.Children.Add(new TextBlock
+            {
+                Text = items,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 0),
-                Foreground = (Brush)FindResource(o.Status == "CANCELLED" ? "Muted" : "Text"),
+                Foreground = (Brush)FindResource(cancelled ? "Muted" : "Text"),
+                Margin = new Thickness(0, 3, 0, 0),
+            });
+            if (o.PayMethod == PayMode.Cash && !o.Paid && !cancelled)
+            {
+                body.Children.Add(new TextBlock { Text = Texts.Get("order.cashDue"), FontSize = 11, Foreground = (Brush)FindResource("Warn") });
+            }
+            OrdersList.Children.Add(new Border
+            {
+                Child = body,
+                Background = (Brush)FindResource("Glass"),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 0, 0, 6),
+                Opacity = cancelled ? 0.6 : 1,
             });
         }
     }
 
-    private void OnToggleOrder(object sender, RoutedEventArgs e)
+    private void OnOrderTab(object sender, RoutedEventArgs e)
     {
-        OrderPanel.Visibility = OrderPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        _tab = _tab == Tab.Order ? Tab.None : Tab.Order;
         OrderMessage.Text = "";
-        UpdateOrderButton();
-        if (OrderPanel.Visibility == Visibility.Visible) Activate(); // izoh yozish uchun fokus
+        UpdateTabs();
+        if (_tab == Tab.Order) Activate(); // izoh yozish uchun fokus
+    }
+
+    private void OnOrdersTab(object sender, RoutedEventArgs e)
+    {
+        _tab = _tab == Tab.Orders ? Tab.None : Tab.Orders;
+        UpdateTabs();
     }
 
     private void OnSubmit(object sender, RoutedEventArgs e)
@@ -264,7 +632,7 @@ public partial class SessionWindow : Window
 
     private void OnAction(object sender, RoutedEventArgs e)
     {
-        if (_mode == ShellMode.TechMode)
+        if (_view.Mode == ShellMode.TechMode)
         {
             TechExitRequested?.Invoke();
             return;

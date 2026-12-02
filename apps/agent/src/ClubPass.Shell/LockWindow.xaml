@@ -3,46 +3,80 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" Background="{StaticResource Bg}" WindowStartupLocation="Manual">
-  <!-- Butun virtual ekranni qoplaydi; mazmun asosiy monitor markazida -->
+  <!-- Butun virtual ekranni qoplaydi; mazmun asosiy monitor markazida (Neon dizayn) -->
   <Canvas x:Name="Root">
     <Grid x:Name="Body">
       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <StackPanel Grid.Row="0" Margin="48,40,48,0">
-        <TextBlock x:Name="ClubText" FontSize="22" Foreground="{StaticResource Muted}" />
-        <TextBlock x:Name="PcText" FontSize="44" FontWeight="Bold" Margin="0,4,0,0" />
-        <TextBlock x:Name="ZoneText" FontSize="18" Foreground="{StaticResource Muted}" />
+      <!-- Chap tepa: til, soat/sana, internet; o'ng tepa: zona va aloqa -->
+      <DockPanel Grid.Row="0" Margin="56,32,56,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+          <Border x:Name="ZoneBadge" BorderBrush="{StaticResource Pink}" BorderThickness="1" CornerRadius="16"
+                  Padding="16,5" Margin="0,0,10,0" Effect="{StaticResource PinkGlow}">
+            <TextBlock x:Name="ZoneText" FontSize="15" Foreground="{StaticResource Pink}" />
+          </Border>
+          <Border x:Name="ConnBadge" BorderThickness="1" CornerRadius="16" Padding="14,5">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="ConnIcon" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <TextBlock x:Name="ConnText" FontSize="15" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <ContentControl x:Name="HudHost" />
+      </DockPanel>
+
+      <StackPanel Grid.Row="1" Margin="56,12,56,0">
+        <TextBlock x:Name="ClubText" FontSize="20" Foreground="#B322D3EE" />
+        <TextBlock x:Name="PcText" FontSize="80" FontWeight="Black" Foreground="{StaticResource Accent}"
+                   Effect="{StaticResource CyanGlow}" Margin="0,-6,0,0" />
       </StackPanel>
 
-      <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <!-- Oddiy qulf: QR -->
+      <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <!-- Oddiy qulf: QR (kompyuterni ochish yoki ilovani yuklab olish) -->
         <StackPanel x:Name="QrPanel" HorizontalAlignment="Center">
-          <Border Background="White" CornerRadius="16" Padding="20" HorizontalAlignment="Center">
-            <Grid Width="320" Height="320">
-              <Image x:Name="QrImage" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-              <TextBlock x:Name="QrPlaceholder" Foreground="#555" FontSize="16" TextWrapping="Wrap"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
-            </Grid>
+          <Border x:Name="QrFrame" Background="{StaticResource NeonFrame}" CornerRadius="30" Padding="5"
+                  HorizontalAlignment="Center" Effect="{StaticResource CyanGlow}">
+            <Border Background="White" CornerRadius="26" Padding="18">
+              <Grid Width="300" Height="300">
+                <Image x:Name="QrImage" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                <TextBlock x:Name="QrPlaceholder" Foreground="#555" FontSize="16" TextWrapping="Wrap"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
+              </Grid>
+            </Border>
           </Border>
-          <TextBlock x:Name="ScanText" FontSize="26" FontWeight="SemiBold" Margin="0,28,0,0" HorizontalAlignment="Center" />
-          <TextBlock x:Name="ScanHint" FontSize="16" Foreground="{StaticResource Muted}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+          <TextBlock x:Name="ScanText" FontSize="32" FontWeight="Bold" Margin="0,34,0,0" HorizontalAlignment="Center" />
+          <TextBlock x:Name="ScanHint" FontSize="18" Foreground="{StaticResource Muted}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+          <Border x:Name="EndedBadge" BorderBrush="{StaticResource Warn}" BorderThickness="1" CornerRadius="18"
+                  Padding="18,7" Margin="0,22,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
+            <TextBlock x:Name="EndedText" FontSize="17" Foreground="{StaticResource Warn}" />
+          </Border>
+          <Button x:Name="DownloadButton" Style="{StaticResource OutlineButton}" Margin="0,28,0,0" HorizontalAlignment="Center"
+                  Padding="20,12" FontSize="16" Click="OnToggleDownload">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="DownloadIcon" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
+                         VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              <TextBlock x:Name="DownloadText" VerticalAlignment="Center"
+                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </StackPanel>
+          </Button>
         </StackPanel>
 
         <!-- Texnik xizmat -->
         <StackPanel x:Name="MaintenancePanel" HorizontalAlignment="Center" Visibility="Collapsed">
-          <TextBlock x:Name="MaintenanceTitle" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{StaticResource Warn}" />
+          <TextBlock Text="&#xE90F;" FontFamily="{StaticResource IconFont}" FontSize="84" HorizontalAlignment="Center"
+                     Foreground="{StaticResource Warn}" Effect="{StaticResource AmberGlow}" />
+          <TextBlock x:Name="MaintenanceTitle" FontSize="52" FontWeight="Black" HorizontalAlignment="Center"
+                     Foreground="{StaticResource Warn}" Margin="0,18,0,0" />
           <TextBlock x:Name="MaintenanceText" FontSize="20" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" />
         </StackPanel>
-
-        <TextBlock x:Name="EndedText" FontSize="20" Margin="0,28,0,0" HorizontalAlignment="Center"
-                   Foreground="{StaticResource Warn}" Visibility="Collapsed" />
       </StackPanel>
 
-      <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="15" Foreground="{StaticResource Muted}"
+      <TextBlock x:Name="StatusText" Grid.Row="3" FontSize="15" Foreground="{StaticResource Muted}"
                  HorizontalAlignment="Center" Margin="0,0,0,32" />
     </Grid>
   </Canvas>

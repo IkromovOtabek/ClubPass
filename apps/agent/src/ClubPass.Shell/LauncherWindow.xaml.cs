@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
@@ -11,34 +12,52 @@ using ClubPass.Core.State;
 namespace ClubPass.Shell;
 
 /// <summary>
-/// O'yin ish stoli: mijoz akkauntida Windows qobig'i (explorer) o'rniga shu oyna turadi va faqat
-/// admin katalogiga kiritgan o'yin/dasturlarni ochadi. Texnik rejimda Explorer'ni ochish mumkin.
+/// O'yin ish stoli (Neon): mijoz akkauntida Windows qobig'i (explorer) o'rniga shu oyna turadi va faqat
+/// admin katalogiga kiritgan o'yin/dasturlarni ochadi. O'yinlar guruhlar bo'yicha (filtr bilan);
+/// sichqoncha ustiga kelganda "Ochish" tugmasi chiqadi. Texnik rejimda Explorer'ni ochish mumkin.
 /// </summary>
 public partial class LauncherWindow : Window
 {
+    private static readonly Color Cyan = Color.FromRgb(0x22, 0xD3, 0xEE);
+    private static readonly Color Pink = Color.FromRgb(0xD9, 0x46, 0xEF);
+
     private IReadOnlyList<CatalogGame> _games = [];
+    /// <summary>null — hammasi; "" — guruhsizlar</summary>
+    private string? _filter;
+    private ShellView _view = new();
+    private string? _background;
 
     public LauncherWindow()
     {
         InitializeComponent();
-        ExplorerButton.Content = Texts.Get("launcher.explorer");
-        EmptyText.Text = Texts.Get("launcher.empty");
+        HudHost.Content = new HudBar();
         Cover();
+        Texts.Changed += () =>
+        {
+            Render(_view);
+            Rebuild();
+        };
     }
 
     public void Render(ShellView v)
     {
-        ClubText.Text = v.ClubName ?? "ClubPass";
+        _view = v;
+        if (v.Background != _background)
+        {
+            _background = v.Background;
+            Body.Background = Backgrounds.Create(v.Background, v.ServerUrl);
+        }
+        ClubText.Text = (v.ClubName ?? "ClubPass").ToUpperInvariant();
         TitleText.Text = Texts.Get("launcher.title");
+        EmptyText.Text = Texts.Get("launcher.empty");
+        ExplorerButton.Content = Texts.Get("launcher.explorer");
         TechBar.Visibility = v.Mode == ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void SetCatalog(CatalogPayload catalog)
     {
         _games = catalog.Games;
-        Tiles.Children.Clear();
-        foreach (var game in _games) Tiles.Children.Add(Tile(game));
-        EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Rebuild();
     }
 
     /// <summary>Ish stoli sifatida — boshqa oynalar ostida, butun ekranda</summary>
@@ -51,61 +70,191 @@ public partial class LauncherWindow : Window
         Height = area.Height;
     }
 
-    private Button Tile(CatalogGame game)
+    /// <summary>Guruhlar katalog tartibida; guruhsizlar oxirida "Boshqa"</summary>
+    private List<(string Key, List<CatalogGame> Games)> Groups()
     {
-        var icon = new Border
+        var groups = new List<(string Key, List<CatalogGame> Games)>();
+        foreach (var g in _games)
         {
-            Width = 96,
-            Height = 96,
-            CornerRadius = new CornerRadius(16),
-            Background = (Brush)FindResource("Accent"),
-            Child = new TextBlock
-            {
-                Text = game.Name.Length > 0 ? game.Name[..1].ToUpperInvariant() : "?",
-                FontSize = 44,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            var key = g.Group ?? "";
+            var i = groups.FindIndex(x => x.Key == key);
+            if (i < 0) groups.Add((key, [g]));
+            else groups[i].Games.Add(g);
+        }
+        return groups.OrderBy(g => g.Key.Length == 0 ? 1 : 0).ToList();
+    }
+
+    private void Rebuild()
+    {
+        var groups = Groups();
+        if (_filter is not null && groups.All(g => g.Key != _filter)) _filter = null;
+
+        Filters.Children.Clear();
+        Filters.Visibility = groups.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (groups.Count > 1)
+        {
+            Filters.Children.Add(FilterChip(null, Texts.Get("launcher.all")));
+            foreach (var (key, _) in groups) Filters.Children.Add(FilterChip(key, GroupName(key)));
+        }
+
+        Sections.Children.Clear();
+        var index = 0;
+        foreach (var (key, games) in groups)
+        {
+            if (_filter is not null && key != _filter) continue;
+            if (groups.Count > 1) Sections.Children.Add(SectionHeader(GroupName(key), games.Count));
+            var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+            foreach (var game in games) wrap.Children.Add(Tile(game, index++ % 2 == 1));
+            Sections.Children.Add(wrap);
+        }
+        EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string GroupName(string key) => key.Length == 0 ? Texts.Get("launcher.other") : key;
+
+    private Button FilterChip(string? key, string label)
+    {
+        var active = _filter == key;
+        var b = new Button
+        {
+            Content = label,
+            Style = (Style)FindResource("ChipButton"),
+            Background = active ? new SolidColorBrush(Cyan) : Brushes.Transparent,
+            Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
+            BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
         };
+        if (active) b.Effect = new DropShadowEffect { Color = Cyan, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 };
+        b.Click += (_, _) =>
+        {
+            _filter = key;
+            Rebuild();
+        };
+        return b;
+    }
+
+    private static DockPanel SectionHeader(string title, int count)
+    {
+        var dock = new DockPanel { Margin = new Thickness(0, 20, 0, 14), LastChildFill = true };
+        var name = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 20, FontWeight = FontWeights.Black };
+        var n = new TextBlock
+        {
+            Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            FontSize = 14,
+            Foreground = new SolidColorBrush(Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF)),
+            Margin = new Thickness(12, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(name, Dock.Left);
+        DockPanel.SetDock(n, Dock.Left);
+        dock.Children.Add(name);
+        dock.Children.Add(n);
+        dock.Children.Add(new Border
+        {
+            Height = 1,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new LinearGradientBrush(Color.FromArgb(0x66, 0x22, 0xD3, 0xEE), Colors.Transparent, 0),
+        });
+        return dock;
+    }
+
+    /// <summary>Neon kartochka: ikonka yoki gamepad belgisi, pastda nom; hover — "Ochish"</summary>
+    private Border Tile(CatalogGame game, bool pink)
+    {
+        var color = pink ? Pink : Cyan;
+        var content = new Grid();
+
         if (Uri.TryCreate(game.IconUrl, UriKind.Absolute, out var iconUri) && iconUri.Scheme == Uri.UriSchemeHttps)
         {
             try
             {
-                icon.Child = new Image { Source = new BitmapImage(iconUri), Stretch = Stretch.UniformToFill };
+                content.Children.Add(new Image
+                {
+                    Source = new BitmapImage(iconUri),
+                    Stretch = Stretch.UniformToFill,
+                    Opacity = 0.85,
+                });
             }
             catch (Exception)
             {
-                // ikonka yuklanmasa — harf qoladi
+                // ikonka yuklanmasa — belgi qoladi
             }
         }
-        var content = new StackPanel { Width = 150 };
-        content.Children.Add(icon);
         content.Children.Add(new TextBlock
         {
-            Text = game.Name,
-            FontSize = 15,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 10, 0, 0),
+            Text = "",
+            FontFamily = (FontFamily)FindResource("IconFont"),
+            FontSize = 72,
+            Foreground = new SolidColorBrush(Color.FromArgb(0x55, color.R, color.G, color.B)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 40),
         });
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-
-        var button = new Button
+        content.Children.Add(new Border
         {
-            Content = content,
-            Margin = new Thickness(0, 0, 24, 24),
-            Padding = new Thickness(12),
-            Background = (Brush)FindResource("Panel"),
-            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Padding = new Thickness(16, 40, 16, 14),
+            Background = new LinearGradientBrush(Colors.Transparent, Color.FromArgb(0xCC, 0, 0, 0), 90),
+            Child = new TextBlock
+            {
+                Text = game.Name,
+                FontSize = 18,
+                FontWeight = FontWeights.Bold,
+                TextWrapping = TextWrapping.Wrap,
+            },
+        });
+
+        var open = new Button
+        {
+            Style = (Style)FindResource("ActionButton"),
+            Background = new SolidColorBrush(color),
+            Foreground = Brushes.Black,
+            Padding = new Thickness(24, 12, 24, 12),
+            FontSize = 17,
+            FontWeight = FontWeights.Bold,
+            Effect = new DropShadowEffect { Color = color, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.85 },
+            Content = "▶  " + Texts.Get("launcher.open"),
+        };
+        open.Click += (_, _) => Launch(game);
+        var overlay = new Grid
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0x8C, 0, 0, 0)),
+            Visibility = Visibility.Collapsed,
+        };
+        overlay.Children.Add(open);
+        open.HorizontalAlignment = HorizontalAlignment.Center;
+        open.VerticalAlignment = VerticalAlignment.Center;
+        content.Children.Add(overlay);
+
+        var glow = new DropShadowEffect { Color = color, BlurRadius = 22, ShadowDepth = 0, Opacity = 0.3 };
+        var tile = new Border
+        {
+            Width = 210,
+            Height = 262,
+            Margin = new Thickness(0, 0, 22, 22),
+            CornerRadius = new CornerRadius(18),
+            BorderThickness = new Thickness(1.5),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x73, color.R, color.G, color.B)),
+            Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
+            Effect = glow,
+            ClipToBounds = true,
+            Child = content,
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = game.Name,
         };
-        button.Click += (_, _) => Launch(game);
-        return button;
+        tile.MouseEnter += (_, _) =>
+        {
+            overlay.Visibility = Visibility.Visible;
+            glow.Opacity = 0.75;
+        };
+        tile.MouseLeave += (_, _) =>
+        {
+            overlay.Visibility = Visibility.Collapsed;
+            glow.Opacity = 0.3;
+        };
+        return tile;
     }
 
-    private static void Launch(CatalogGame game)
+    private void Launch(CatalogGame game)
     {
         if (!File.Exists(game.ExePath))
         {
@@ -119,6 +268,7 @@ public partial class LauncherWindow : Window
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(game.ExePath) ?? "",
             });
+            LaunchMessage.Text = "▶ " + game.Name;
         }
         catch (Exception e)
         {

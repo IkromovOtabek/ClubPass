@@ -8,7 +8,8 @@ namespace ClubPass.Shell;
 /// <summary>
 /// Shell: xizmatdan kelgan <see cref="ShellView"/>ni ko'rsatadi. Qulf holatida to'liq ekranli
 /// <see cref="LockWindow"/> va klaviatura hook'i; ochiq holatda o'yin ish stoli (<see cref="LauncherWindow"/>)
-/// va o'ng burchakdagi doimiy panel (<see cref="SessionWindow"/>: vaqt, summa, buyurtma, chiqish).
+/// va o'ng burchakdagi doimiy panel (<see cref="SessionWindow"/>: sozlamalar, vaqt, summa, buyurtma, chiqish);
+/// qolgan vaqt 30/20/10 daqiqada ovozli ogohlantirish (<see cref="TimeAlerts"/>).
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Resurslar ilova bilan birga yashaydi va OnExit'da bo'shatiladi")]
 public partial class App : Application
@@ -22,6 +23,8 @@ public partial class App : Application
     private ShellView _view = new();
     private bool _serviceConnected;
     private PinWindow? _pin;
+    private readonly TimeAlerts _alerts = new();
+    private bool _wasUnlocked;
 
     /// <summary>Hook shu qiymatni o'qiydi (UI oqimidan tashqarida ham)</summary>
     private volatile bool _blockKeys = true;
@@ -86,6 +89,11 @@ public partial class App : Application
         _lock!.Render(view, connected);
         _session!.Render(view);
         _launcher!.Render(view);
+        _alerts.Observe(view);
+
+        // Sessiya tugadi (qulfga qaytdi) — mijoz o'zgartirgan Windows sozlamalari qaytariladi
+        if (locked && _wasUnlocked) _session.ResetSettings();
+        _wasUnlocked = !locked;
 
         if (locked)
         {
@@ -121,6 +129,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        QuickSettings.Reset();
         _hook?.Dispose();
         _single?.Dispose();
         base.OnExit(e);

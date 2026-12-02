@@ -2,18 +2,29 @@ using System.Globalization;
 
 namespace ClubPass.Shell;
 
-/// <summary>UI matnlari (o'zbekcha). Kod ichida faqat kalitlar ishlatiladi.</summary>
+/// <summary>
+/// UI matnlari (o'zbekcha va ruscha). Kod ichida faqat kalitlar ishlatiladi. Til qulf ekranidagi
+/// UZ | RU tugmasi bilan almashadi; <see cref="Changed"/> — oynalar matnlarni qayta chizadi.
+/// </summary>
 internal static class Texts
 {
-    private static readonly Dictionary<string, string> Uz = new()
+    public const string Uz = "uz";
+    public const string Ru = "ru";
+
+    private static readonly Dictionary<string, string> UzDict = new()
     {
         ["lock.scan"] = "Telegram orqali QR kodni skanerlang",
-        ["lock.scanHint"] = "Telefon kamerasi yoki ClubPass ilovasidagi \"QR kodni skanerlash\" tugmasi",
-        ["lock.pc"] = "Kompyuter #{0}",
+        ["lock.scanHint"] = "Hisobingizdan to'lab, kompyuterni oching",
+        ["lock.pc"] = "PC #{0}",
         ["lock.connecting"] = "Serverga ulanmoqda…",
         ["lock.offline"] = "Server bilan aloqa yo'q — ulanmoqda…",
         ["lock.noService"] = "ClubPass xizmati bilan aloqa yo'q",
         ["lock.noQr"] = "QR kod tayyorlanmoqda…",
+        ["lock.online"] = "Onlayn",
+        ["lock.download"] = "iOS va Android ilovasini yuklab olish",
+        ["lock.downloadScan"] = "Ilovani yuklab olish uchun skanerlang",
+        ["lock.downloadHint"] = "Telefon turi avtomatik aniqlanadi: App Store yoki Google Play",
+        ["lock.backToQr"] = "Kompyuterni ochish QR kodi",
         ["lock.maintenance.title"] = "Texnik xizmat",
         ["lock.maintenance.text"] = "Kompyuter vaqtincha ishlamaydi. Administratorga murojaat qiling.",
         ["lock.ended.USER_REQUEST"] = "Sessiya tugatildi",
@@ -24,34 +35,54 @@ internal static class Texts
         ["lock.ended.PAID_TIME_OVER"] = "To'langan vaqt tugadi",
         ["lock.ended.PREPAID_OVER"] = "To'langan vaqt tugadi",
 
+        ["hud.mbps"] = "{0} Mbit/s",
+        ["hud.ping"] = "ping {0} ms",
+        ["hud.noInternet"] = "Internet yo'q",
+        ["date.months"] = "yanvar,fevral,mart,aprel,may,iyun,iyul,avgust,sentabr,oktabr,noyabr,dekabr",
+        ["date.weekdays"] = "yakshanba,dushanba,seshanba,chorshanba,payshanba,juma,shanba",
+        ["date.long"] = "{0}-{1}, {2}",
+
         ["session.pc"] = "PC #{0}",
-        ["session.left"] = "Taxminan {0} daqiqa",
-        ["session.balance"] = "Balans: {0}",
+        ["session.seat"] = "JOY",
         ["session.offline"] = "Aloqa yo'q — {0} gacha ishlaydi",
-        ["session.warning"] = "Balans {0} daqiqaga yetadi. Telegram'da to'ldiring.",
         ["session.endConfirm"] = "Chiqasizmi? Sessiya yopiladi, hisob avtomatik yakunlanadi va kompyuter qulflanadi.",
         ["session.endFailed"] = "Sessiyani tugatib bo'lmadi. Telegram'dagi ClubPass ilovasidan tugating.",
-        ["session.adminUnlocked"] = "Administrator ochgan",
+        ["session.adminUnlocked"] = "Sessiyasiz",
         ["session.techMode"] = "Texnik rejim",
         ["session.techExit"] = "Chiqish",
+        ["session.cash"] = "Naqd",
+        ["session.wallet"] = "Hamyon",
 
-        ["panel.used"] = "Foydalanildi",
+        ["panel.used"] = "O'tgan vaqt",
+        ["panel.left"] = "Qolgan vaqt",
         ["panel.balance"] = "Hisobingizda",
         ["panel.toPay"] = "To'lanadi (naqd)",
-        ["panel.cash"] = "Naqd",
+        ["panel.paid"] = "To'langan",
+        ["panel.usedSum"] = "Ishlatildi",
         ["panel.order"] = "Buyurtma",
-        ["panel.hideOrder"] = "Yopish",
+        ["panel.myOrders"] = "Buyurtmalarim",
         ["panel.exit"] = "Chiqish",
+        ["panel.collapse"] = "Yig'ish",
+        ["panel.expand"] = "Ochish",
+        ["panel.unlimited"] = "Chiqquncha",
+        ["panel.settings"] = "Sozlamalar",
 
-        ["order.total"] = "Jami:",
+        ["warn.title"] = "Qolgan vaqt: {0} daqiqa",
+        ["warn.wallet"] = "Hisobingizni to'ldiring",
+        ["warn.cash"] = "Vaqtni uzaytirish uchun administratorga murojaat qiling",
+        ["warn.voiceWallet"] = "Qolgan vaqt {0} daqiqa. Hisobingizni to'ldiring.",
+        ["warn.voiceCash"] = "Qolgan vaqt {0} daqiqa. Vaqtni uzaytirish uchun administratorga murojaat qiling.",
+
+        ["order.total"] = "Jami",
         ["order.payWallet"] = "Hisobdan",
-        ["order.payCash"] = "Naqd (joyida)",
+        ["order.payCash"] = "Naqd",
+        ["order.note"] = "Izoh (ixtiyoriy)",
         ["order.submit"] = "Buyurtma berish",
         ["order.sending"] = "Yuborilmoqda…",
         ["order.sent"] = "Buyurtma qabul qilindi — olib kelishadi",
         ["order.failed"] = "Buyurtma yuborilmadi",
         ["order.emptyMenu"] = "Menyu hali kiritilmagan",
-        ["order.mine"] = "Buyurtmalarim",
+        ["order.none"] = "Hali buyurtma yo'q",
         ["order.cashDue"] = "naqd to'lanadi",
         ["order.status.NEW"] = "Yuborildi",
         ["order.status.ACCEPTED"] = "Tayyorlanmoqda",
@@ -59,10 +90,26 @@ internal static class Texts
         ["order.status.CANCELLED"] = "Bekor qilindi",
 
         ["launcher.title"] = "O'yinlar",
+        ["launcher.all"] = "Hammasi",
+        ["launcher.other"] = "Boshqa",
+        ["launcher.open"] = "Ochish",
         ["launcher.empty"] = "O'yinlar ro'yxati hali kiritilmagan",
         ["launcher.explorer"] = "Windows ish stoli (Explorer)",
         ["launcher.notInstalled"] = "{0} bu kompyuterda o'rnatilmagan. Administratorga murojaat qiling.",
         ["launcher.failed"] = "{0} ochilmadi.",
+
+        ["set.sound"] = "Ovoz",
+        ["set.soundOn"] = "Ovoz yoqilgan",
+        ["set.volume"] = "Balandlik",
+        ["set.mic"] = "Mikrofon",
+        ["set.mouse"] = "Sichqoncha",
+        ["set.mouseSpeed"] = "Sichqoncha tezligi",
+        ["set.doubleClick"] = "Ikki marta bosish tezligi",
+        ["set.mouseSwap"] = "Chap va o'ng tugmani almashtirish",
+        ["set.brightness"] = "Ekran yorqinligi",
+        ["set.layout"] = "Klaviatura tili",
+        ["set.mute"] = "Ovozsiz",
+        ["set.micMute"] = "Mikrofonni o'chirish",
 
         ["pin.title"] = "Texnik rejim",
         ["pin.prompt"] = "Administrator PIN kodi:",
@@ -75,10 +122,142 @@ internal static class Texts
         ["confirm.title"] = "ClubPass",
     };
 
-    public static string Get(string key) => Uz.TryGetValue(key, out var v) ? v : key;
+    private static readonly Dictionary<string, string> RuDict = new()
+    {
+        ["lock.scan"] = "Отсканируйте QR-код через Telegram",
+        ["lock.scanHint"] = "Оплатите со счёта и откройте компьютер",
+        ["lock.pc"] = "ПК #{0}",
+        ["lock.connecting"] = "Подключение к серверу…",
+        ["lock.offline"] = "Нет связи с сервером — подключаемся…",
+        ["lock.noService"] = "Нет связи со службой ClubPass",
+        ["lock.noQr"] = "Готовим QR-код…",
+        ["lock.online"] = "Онлайн",
+        ["lock.download"] = "Скачать приложение для iOS и Android",
+        ["lock.downloadScan"] = "Отсканируйте, чтобы скачать приложение",
+        ["lock.downloadHint"] = "Тип телефона определится автоматически: App Store или Google Play",
+        ["lock.backToQr"] = "QR-код для открытия компьютера",
+        ["lock.maintenance.title"] = "Техническое обслуживание",
+        ["lock.maintenance.text"] = "Компьютер временно не работает. Обратитесь к администратору.",
+        ["lock.ended.USER_REQUEST"] = "Сеанс завершён",
+        ["lock.ended.AGENT_REQUEST"] = "Сеанс завершён",
+        ["lock.ended.NO_BALANCE"] = "Закончился баланс — сеанс закрыт",
+        ["lock.ended.AGENT_OFFLINE"] = "Сеанс закрыт из-за потери связи",
+        ["lock.ended.ADMIN"] = "Администратор закрыл сеанс",
+        ["lock.ended.PAID_TIME_OVER"] = "Оплаченное время истекло",
+        ["lock.ended.PREPAID_OVER"] = "Оплаченное время истекло",
+
+        ["hud.mbps"] = "{0} Мбит/с",
+        ["hud.ping"] = "пинг {0} мс",
+        ["hud.noInternet"] = "Нет интернета",
+        ["date.months"] = "января,февраля,марта,апреля,мая,июня,июля,августа,сентября,октября,ноября,декабря",
+        ["date.weekdays"] = "воскресенье,понедельник,вторник,среда,четверг,пятница,суббота",
+        ["date.long"] = "{0} {1}, {2}",
+
+        ["session.pc"] = "ПК #{0}",
+        ["session.seat"] = "МЕСТО",
+        ["session.offline"] = "Нет связи — работает до {0}",
+        ["session.endConfirm"] = "Выйти? Сеанс закроется, расчёт завершится автоматически, компьютер заблокируется.",
+        ["session.endFailed"] = "Не удалось завершить сеанс. Завершите его в приложении ClubPass в Telegram.",
+        ["session.adminUnlocked"] = "Без сеанса",
+        ["session.techMode"] = "Тех. режим",
+        ["session.techExit"] = "Выход",
+        ["session.cash"] = "Наличные",
+        ["session.wallet"] = "Кошелёк",
+
+        ["panel.used"] = "Прошло времени",
+        ["panel.left"] = "Осталось",
+        ["panel.balance"] = "На вашем счёте",
+        ["panel.toPay"] = "К оплате (наличные)",
+        ["panel.paid"] = "Оплачено",
+        ["panel.usedSum"] = "Использовано",
+        ["panel.order"] = "Заказ",
+        ["panel.myOrders"] = "Мои заказы",
+        ["panel.exit"] = "Выход",
+        ["panel.collapse"] = "Свернуть",
+        ["panel.expand"] = "Развернуть",
+        ["panel.unlimited"] = "До выхода",
+        ["panel.settings"] = "Настройки",
+
+        ["warn.title"] = "Осталось: {0} мин",
+        ["warn.wallet"] = "Пополните счёт",
+        ["warn.cash"] = "Чтобы продлить время, обратитесь к администратору",
+        ["warn.voiceWallet"] = "Осталось {0} минут. Пополните счёт.",
+        ["warn.voiceCash"] = "Осталось {0} минут. Чтобы продлить время, обратитесь к администратору.",
+
+        ["order.total"] = "Итого",
+        ["order.payWallet"] = "Со счёта",
+        ["order.payCash"] = "Наличные",
+        ["order.note"] = "Комментарий (необязательно)",
+        ["order.submit"] = "Оформить заказ",
+        ["order.sending"] = "Отправка…",
+        ["order.sent"] = "Заказ принят — скоро принесут",
+        ["order.failed"] = "Заказ не отправлен",
+        ["order.emptyMenu"] = "Меню ещё не заполнено",
+        ["order.none"] = "Заказов пока нет",
+        ["order.cashDue"] = "оплата наличными",
+        ["order.status.NEW"] = "Отправлен",
+        ["order.status.ACCEPTED"] = "Готовится",
+        ["order.status.DELIVERED"] = "Доставлен",
+        ["order.status.CANCELLED"] = "Отменён",
+
+        ["launcher.title"] = "Игры",
+        ["launcher.all"] = "Все",
+        ["launcher.other"] = "Другое",
+        ["launcher.open"] = "Открыть",
+        ["launcher.empty"] = "Список игр ещё не заполнен",
+        ["launcher.explorer"] = "Рабочий стол Windows (Explorer)",
+        ["launcher.notInstalled"] = "{0} не установлена на этом компьютере. Обратитесь к администратору.",
+        ["launcher.failed"] = "Не удалось открыть {0}.",
+
+        ["set.sound"] = "Звук",
+        ["set.soundOn"] = "Звук включён",
+        ["set.volume"] = "Громкость",
+        ["set.mic"] = "Микрофон",
+        ["set.mouse"] = "Мышь",
+        ["set.mouseSpeed"] = "Скорость мыши",
+        ["set.doubleClick"] = "Скорость двойного щелчка",
+        ["set.mouseSwap"] = "Поменять левую и правую кнопки",
+        ["set.brightness"] = "Яркость экрана",
+        ["set.layout"] = "Язык клавиатуры",
+        ["set.mute"] = "Без звука",
+        ["set.micMute"] = "Выключить микрофон",
+
+        ["pin.title"] = "Тех. режим",
+        ["pin.prompt"] = "PIN администратора:",
+        ["pin.ok"] = "Войти",
+        ["pin.cancel"] = "Отмена",
+        ["pin.Wrong"] = "Неверный PIN",
+        ["pin.NotConfigured"] = "PIN не задан (админ-панель → настройки клуба)",
+        ["pin.TooManyAttempts"] = "Слишком много попыток — повторите через 5 минут",
+
+        ["confirm.title"] = "ClubPass",
+    };
+
+    /// <summary>Joriy til (uz yoki ru)</summary>
+    public static string Language { get; private set; } = Uz;
+
+    public static event Action? Changed;
+
+    public static void SetLanguage(string language)
+    {
+        var next = language == Ru ? Ru : Uz;
+        if (next == Language) return;
+        Language = next;
+        Changed?.Invoke();
+    }
+
+    private static Dictionary<string, string> Current => Language == Ru ? RuDict : UzDict;
+
+    public static string Get(string key) =>
+        Current.TryGetValue(key, out var v) ? v : UzDict.TryGetValue(key, out var uz) ? uz : key;
 
     public static string Get(string key, params object[] args) =>
         string.Format(CultureInfo.InvariantCulture, Get(key), args);
 
-    public static string? Maybe(string key) => Uz.TryGetValue(key, out var v) ? v : null;
+    public static string? Maybe(string key) =>
+        Current.TryGetValue(key, out var v) ? v : UzDict.TryGetValue(key, out var uz) ? uz : null;
+
+    /// <summary>"2-dekabr, chorshanba" / "2 декабря, среда"</summary>
+    public static string LongDate(DateTime d) =>
+        Get("date.long", d.Day, Get("date.months").Split(',')[d.Month - 1], Get("date.weekdays").Split(',')[(int)d.DayOfWeek]);
 }

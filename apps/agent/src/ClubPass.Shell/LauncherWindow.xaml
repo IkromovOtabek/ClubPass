@@ -3,24 +3,33 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="{StaticResource Bg}" WindowStartupLocation="Manual">
-  <!-- Ochiq rejimdagi ish stoli: Windows ish stoli o'rniga faqat klub katalogidagi o'yinlar -->
-  <Grid Margin="48,40,380,40">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <StackPanel Grid.Row="0">
-      <TextBlock x:Name="ClubText" FontSize="18" Foreground="{StaticResource Muted}" />
-      <TextBlock x:Name="TitleText" FontSize="34" FontWeight="Bold" Margin="0,2,0,24" />
-    </StackPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <WrapPanel x:Name="Tiles" />
-    </ScrollViewer>
-    <TextBlock x:Name="EmptyText" Grid.Row="1" FontSize="18" Foreground="{StaticResource Muted}"
-               HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <StackPanel Grid.Row="2" Orientation="Horizontal" x:Name="TechBar" Visibility="Collapsed" Margin="0,16,0,0">
-      <Button x:Name="ExplorerButton" Style="{StaticResource ActionButton}" Background="#3A3F4A" Click="OnExplorer" />
-    </StackPanel>
+  <!-- Ochiq rejimdagi ish stoli (Neon): o'yinlar guruhlar bo'yicha; o'ngda sessiya paneli uchun joy -->
+  <Grid x:Name="Body">
+    <Grid Margin="56,32,436,32">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <ContentControl x:Name="HudHost" Grid.Row="0" />
+      <StackPanel Grid.Row="1" Margin="0,10,0,0">
+        <TextBlock x:Name="ClubText" FontSize="18" Foreground="#B322D3EE" />
+        <TextBlock x:Name="TitleText" FontSize="60" FontWeight="Black" Foreground="{StaticResource Accent}"
+                   Effect="{StaticResource CyanGlow}" Margin="0,-4,0,0" />
+      </StackPanel>
+      <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,18,0,4" />
+      <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+        <StackPanel x:Name="Sections" Margin="0,0,0,24" />
+      </ScrollViewer>
+      <TextBlock x:Name="EmptyText" Grid.Row="3" FontSize="20" Foreground="{StaticResource Muted}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <TextBlock x:Name="LaunchMessage" Grid.Row="4" FontSize="15" Foreground="{StaticResource Accent}" Margin="0,8,0,0" />
+      <StackPanel Grid.Row="4" Orientation="Horizontal" x:Name="TechBar" Visibility="Collapsed" Margin="0,16,0,0"
+                  HorizontalAlignment="Right">
+        <Button x:Name="ExplorerButton" Style="{StaticResource OutlineButton}" Click="OnExplorer" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

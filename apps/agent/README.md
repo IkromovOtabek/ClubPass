@@ -8,7 +8,7 @@ Klub kompyuterini qulflaydi, QR ko'rsatadi, server buyrug'i bilan ochadi/yopadi.
 | --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama                             |
 | `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot                |
-| `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Qulf ekrani (QR), o'yin ish stoli (launcher), o'ng panel (vaqt, summa, buyurtma, chiqish), klaviatura hook'i, PIN |
+| `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Neon dizayn: qulf ekrani (QR / ilovani yuklab olish QR'i), o'yinlar (guruhlar), o'ng panel, ogohlantirishlar, klaviatura hook'i, PIN |
 | `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                                          |
 | `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                                  |
 | `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                                             |
@@ -31,8 +31,18 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
 - **O'yin ish stoli:** mijoz (oddiy) akkauntida xizmat `HKU\<sid>\...\Winlogon\Shell`ni ClubPass Shell'ga qo'yadi —
   keyingi kirishdan boshlab Windows ish stoli/taskbar o'rniga faqat katalogdagi o'yinlar (admin `POST /clubs/:id/games`).
   Administrator akkauntiga tegilmaydi. Texnik rejimda "Windows ish stoli (Explorer)" tugmasi bor.
-- **O'ng panel** (ochiq rejimda doim ko'rinadi): foydalanilgan vaqt, hisobdagi summa (QR — hamyon balansi, admin
-  ochgan — naqd to'lanadigan summa), "Buyurtma" (menyu, hisobdan/naqd), buyurtmalarim holati, "Chiqish".
+- **Dizayn (Neon)** — `/pc-preview` bilan bir xil: chap tepada UZ | RU, soat/sana, internet tezligi va ping
+  (`GET /health` + `GET /agent/speedtest`, 30 s); fon — admin tanlagan (`Club.pcBackground`, rasm `/assets/<id>`).
+  Qulf ekranida "iOS va Android ilovasini yuklab olish" tugmasi QR'ni `/app/download`ga almashtiradi.
+- **O'yinlar:** `Game.groupName` bo'yicha bo'limlar va filtr; sichqoncha ustiga kelganda "▶ Ochish".
+- **O'ng panel** (ochiq rejimda doim ko'rinadi): sozlamalar qatori, joy/klub/zona, o'tgan va qolgan vaqt,
+  summa (hamyon: balans · ishlatildi; naqd summa bilan: to'langan · ishlatildi · qolgan; chiqquncha: to'lanadi),
+  "Buyurtma", "Buyurtmalarim", "Chiqish"; yig'ish tugmasi.
+- **Sozlamalar** haqiqiy Windows sozlamalarini o'zgartiradi (`QuickSettings.cs`): ovoz/ovozsiz (Core Audio),
+  mikrofon, sichqoncha tezligi, ikki marta bosish, tugmalarni almashtirish, yorqinlik (gamma), klaviatura tili
+  (EN/RU/UZ). Registry'ga yozilmaydi; sessiya tugaganda dastlabki qiymatlar qaytariladi.
+- **Ogohlantirish:** qolgan vaqt 30/20/10 daqiqadan o'tganda signal + ovoz (SAPI: ru — rus ovozi, uz — turkcha
+  ovoz bo'lsa, bo'lmasa faqat signal) va ekran tepasida 8 soniyalik neon xabar (`TimeAlerts.cs`).
 - Sessiya tugagach foydalanuvchi sessiyasidagi jarayonlar yopiladi (Windows qobig'i va `KeepProcesses` ro'yxatidan tashqari).
 
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
@@ -74,7 +84,10 @@ Tekshiruv ro'yxati:
 - [ ] Qulf ekranida Alt+Tab, Win, Ctrl+Esc, Alt+F4, Alt+Esc ishlamaydi
 - [ ] Ctrl+Alt+Del → Task Manager yo'q (yoki o'chirilgan), "Lock" yo'q
 - [ ] Shell jarayonini o'ldirish (admin akkauntdan `taskkill /F /IM ClubPass.Shell.exe`) → ~1 s'da qayta chiqadi
-- [ ] Sessiya boshlanadi → ekran ochiladi, burchakda qolgan vaqt/balans; "Tugatish" ishlaydi
+- [ ] Sessiya boshlanadi → ekran ochiladi, burchakda qolgan vaqt/balans; "Chiqish" ishlaydi
+- [ ] Panel sozlamalari: ovoz, mikrofon, sichqoncha, yorqinlik, klaviatura tili o'zgaradi; sessiya tugagach qaytadi
+- [ ] Qolgan vaqt 30/20/10 daqiqada signal, ovoz va ekran xabari (dev: `dev:topup` bilan kichik summa)
+- [ ] O'yinlar guruhlar bo'yicha, filtr ishlaydi, hover → "Ochish"; UZ | RU tili barcha oynalarda almashadi
 - [ ] Internet uzilganda sessiya `paidUntil`gacha ishlaydi, keyin qulflanadi
 - [ ] Windows soatini oldinga/orqaga surish vaqtni o'zgartirmaydi
 - [ ] Admin buyruqlari: lock / unlock / reboot / texnik xizmat

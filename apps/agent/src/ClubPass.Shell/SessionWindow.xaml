@@ -3,69 +3,124 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
         AllowsTransparency="True" Background="Transparent" SizeToContent="WidthAndHeight" ShowActivated="False">
-  <!-- O'ng burchakdagi doimiy panel: vaqt, summa, buyurtma, chiqish. Yopilmaydi. -->
-  <Border Background="{StaticResource Panel}" CornerRadius="12" Padding="16,12" Width="320"
-          BorderBrush="#2A2E37" BorderThickness="1">
+  <!-- O'ng tepadagi doimiy panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, chiqish. Yopilmaydi. -->
+  <Border Margin="14" Background="{StaticResource Panel}" CornerRadius="20" Width="380"
+          BorderBrush="#5922D3EE" BorderThickness="1.5">
+    <Border.Effect>
+      <DropShadowEffect Color="#22D3EE" BlurRadius="26" ShadowDepth="0" Opacity="0.35" />
+    </Border.Effect>
     <StackPanel>
-      <DockPanel>
-        <TextBlock x:Name="PcText" FontSize="13" Foreground="{StaticResource Muted}" />
-        <TextBlock x:Name="ModeText" FontSize="13" Foreground="{StaticResource Warn}" HorizontalAlignment="Right" />
-      </DockPanel>
-
-      <!-- Holat -->
-      <Grid Margin="0,6,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition />
-          <ColumnDefinition />
-        </Grid.ColumnDefinitions>
-        <StackPanel>
-          <TextBlock x:Name="UsedLabel" FontSize="12" Foreground="{StaticResource Muted}" />
-          <TextBlock x:Name="UsedText" FontSize="24" FontWeight="Bold" />
-        </StackPanel>
-        <StackPanel Grid.Column="1">
-          <TextBlock x:Name="MoneyLabel" FontSize="12" Foreground="{StaticResource Muted}" />
-          <TextBlock x:Name="MoneyText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-        </StackPanel>
-      </Grid>
-      <TextBlock x:Name="LeftText" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,4,0,0" />
-      <TextBlock x:Name="OfflineText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Visibility="Collapsed" />
-      <TextBlock x:Name="WarningText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
-                 Margin="0,6,0,0" Visibility="Collapsed" />
-
-      <!-- Buyurtma (ochiladigan qism) -->
-      <StackPanel x:Name="OrderPanel" Visibility="Collapsed" Margin="0,12,0,0">
-        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-          <StackPanel x:Name="MenuList" />
-        </ScrollViewer>
-        <DockPanel Margin="0,10,0,0">
-          <TextBlock x:Name="CartTotalLabel" FontSize="14" Foreground="{StaticResource Muted}" />
-          <TextBlock x:Name="CartTotal" FontSize="16" FontWeight="Bold" HorizontalAlignment="Right" />
+      <!-- Sozlamalar qatori -->
+      <Border Background="#0DFFFFFF" CornerRadius="20,20,0,0" Padding="10,8" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button x:Name="CollapseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
+                  FontFamily="{StaticResource IconFont}" FontSize="13" Click="OnCollapse" />
+          <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
         </DockPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <RadioButton x:Name="PayWallet" GroupName="pay" Foreground="{StaticResource Text}" Margin="0,0,16,0" IsChecked="True" />
-          <RadioButton x:Name="PayCash" GroupName="pay" Foreground="{StaticResource Text}" />
+      </Border>
+      <Border x:Name="SettingsBody" Visibility="Collapsed" Padding="18,12" Background="#08FFFFFF"
+              BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+        <StackPanel x:Name="SettingsContent" />
+      </Border>
+
+      <StackPanel Margin="18,16,18,18">
+        <!-- Sarlavha: joy, klub, zona, rejim -->
+        <DockPanel>
+          <Border DockPanel.Dock="Left" BorderBrush="{StaticResource Accent}" BorderThickness="1.5" CornerRadius="14"
+                  Width="64" Height="64" Margin="0,0,14,0" Effect="{StaticResource CyanGlow}" Background="#1A22D3EE">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="SeatLabel" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
+              <TextBlock x:Name="SeatText" FontSize="26" FontWeight="Black" HorizontalAlignment="Center" Margin="0,-2,0,0" />
+            </StackPanel>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="ClubText" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+            <WrapPanel Margin="0,6,0,0">
+              <Border x:Name="ZoneBadge" BorderBrush="{StaticResource Pink}" BorderThickness="1" CornerRadius="10" Padding="9,2" Margin="0,0,6,0">
+                <TextBlock x:Name="ZoneText" FontSize="12" Foreground="{StaticResource Pink}" />
+              </Border>
+              <Border x:Name="ModeBadge" BorderThickness="1" CornerRadius="10" Padding="9,2">
+                <TextBlock x:Name="ModeText" FontSize="12" />
+              </Border>
+            </WrapPanel>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- Vaqt -->
+        <Grid Margin="0,16,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="10" />
+            <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <Border Background="{StaticResource Glass}" CornerRadius="14" Padding="14,10">
+            <StackPanel>
+              <TextBlock x:Name="UsedLabel" FontSize="12" Foreground="{StaticResource Muted}" />
+              <TextBlock x:Name="UsedText" FontSize="26" FontWeight="Black" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="LeftBox" Grid.Column="2" CornerRadius="14" Padding="14,10" BorderThickness="1">
+            <StackPanel>
+              <TextBlock x:Name="LeftLabel" FontSize="12" Foreground="{StaticResource Muted}" />
+              <TextBlock x:Name="LeftText" FontSize="26" FontWeight="Black" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Summa -->
+        <Grid x:Name="MoneyGrid" Margin="0,12,0,0" />
+
+        <TextBlock x:Name="OfflineText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
+                   Margin="0,10,0,0" Visibility="Collapsed" />
+        <TextBlock x:Name="WarningText" FontSize="13" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
+                   Margin="0,6,0,0" Visibility="Collapsed" />
+
+        <!-- Tablar -->
+        <StackPanel x:Name="Details">
+          <Grid x:Name="TabsGrid" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition Width="8" />
+              <ColumnDefinition />
+              <ColumnDefinition Width="8" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="OrderTab" Style="{StaticResource ChipButton}" Padding="8,9" Click="OnOrderTab" />
+            <Button x:Name="OrdersTab" Grid.Column="2" Style="{StaticResource ChipButton}" Padding="8,9" Click="OnOrdersTab" />
+            <Button x:Name="ActionButton" Grid.Column="4" Style="{StaticResource ChipButton}" Padding="14,9"
+                    BorderBrush="{StaticResource Danger}" Foreground="{StaticResource Danger}" Click="OnAction" />
+          </Grid>
+
+          <!-- Buyurtma -->
+          <StackPanel x:Name="OrderPanel" Visibility="Collapsed" Margin="0,12,0,0">
+            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="MenuList" />
+            </ScrollViewer>
+            <DockPanel Margin="0,10,0,0">
+              <TextBlock x:Name="CartTotalLabel" FontSize="14" Foreground="{StaticResource Muted}" />
+              <TextBlock x:Name="CartTotal" FontSize="18" FontWeight="Black" Foreground="{StaticResource Accent}" HorizontalAlignment="Right" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <RadioButton x:Name="PayWallet" GroupName="pay" Foreground="{StaticResource Text}" Margin="0,0,16,0" IsChecked="True" />
+              <RadioButton x:Name="PayCash" GroupName="pay" Foreground="{StaticResource Text}" />
+            </StackPanel>
+            <Grid Margin="0,8,0,0">
+              <TextBox x:Name="NoteBox" MaxLength="200" Padding="8,6" Background="{StaticResource Glass}"
+                       Foreground="{StaticResource Text}" BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Accent}" />
+              <TextBlock x:Name="NoteHint" IsHitTestVisible="False" Margin="10,6" Foreground="{StaticResource Muted}" />
+            </Grid>
+            <TextBlock x:Name="OrderMessage" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <Button x:Name="SubmitButton" Style="{StaticResource ActionButton}" Background="{StaticResource Accent}"
+                    Foreground="Black" FontWeight="Bold" Margin="0,8,0,0" Click="OnSubmit" />
+          </StackPanel>
+
+          <!-- Mening buyurtmalarim -->
+          <StackPanel x:Name="OrdersPanel" Visibility="Collapsed" Margin="0,12,0,0">
+            <TextBlock x:Name="OrdersEmpty" FontSize="13" Foreground="{StaticResource Muted}" />
+            <StackPanel x:Name="OrdersList" />
+          </StackPanel>
         </StackPanel>
-        <TextBox x:Name="NoteBox" Margin="0,8,0,0" MaxLength="200" Padding="4" />
-        <TextBlock x:Name="OrderMessage" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
-        <Button x:Name="SubmitButton" Style="{StaticResource ActionButton}" Background="{StaticResource Accent}"
-                Margin="0,8,0,0" Click="OnSubmit" />
       </StackPanel>
-
-      <!-- Mening buyurtmalarim -->
-      <StackPanel x:Name="OrdersBlock" Visibility="Collapsed" Margin="0,12,0,0">
-        <TextBlock x:Name="OrdersTitle" FontSize="13" Foreground="{StaticResource Muted}" />
-        <StackPanel x:Name="OrdersList" />
-      </StackPanel>
-
-      <Grid Margin="0,12,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition />
-          <ColumnDefinition Width="10" />
-          <ColumnDefinition />
-        </Grid.ColumnDefinitions>
-        <Button x:Name="OrderButton" Style="{StaticResource ActionButton}" Background="{StaticResource Accent}" Click="OnToggleOrder" />
-        <Button x:Name="ActionButton" Grid.Column="2" Style="{StaticResource ActionButton}" Click="OnAction" />
-      </Grid>
     </StackPanel>
   </Border>
 </Window>
