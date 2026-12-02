@@ -295,6 +295,32 @@ export const uz = {
   'pcsim.myOrders': 'Buyurtmalarim',
   'pcsim.exitConfirm': 'Sessiyani tugatasizmi?',
   'pcsim.devBar': 'Dev: mijoz kompyuteri ekrani — PC kaliti {key}',
+
+  // Kompyuter ekrani shablonlari (dizayn tanlash uchun)
+  'tpl.title': 'Kompyuter ekrani — 5 ta shablon',
+  'tpl.subtitle':
+    "Har bir shablon ikki holatda: qulflangan (QR) va ochiq (sessiya). Namuna ma'lumotlar bilan.",
+  'tpl.locked': 'Qulflangan',
+  'tpl.unlocked': 'Ochiq',
+  'tpl.1.name': 'Neon',
+  'tpl.1.desc': "Qora fon, neon yorug'lik — klassik o'yin klubi kayfiyati",
+  'tpl.2.name': 'Minimal',
+  'tpl.2.desc': 'Oq, toza va yirik raqamlar — premium, sokin uslub',
+  'tpl.3.name': 'Aurora',
+  'tpl.3.desc': 'Rangli gradient va shisha kartochkalar — zamonaviy, yumshoq',
+  'tpl.4.name': 'Brend',
+  'tpl.4.desc': "Chapda klub brendi va 3 qadam, o'ngda QR; ochiqda yon menyu",
+  'tpl.5.name': 'Esport HUD',
+  'tpl.5.desc': "O'yin interfeysi uslubida: to'r, burchakli ramkalar, to'q sariq urg'u",
+  'tpl.step1': "Telegram'da botni oching",
+  'tpl.step2': 'Ekrandagi QR kodni skanerlang',
+  'tpl.step3': "Hisobdan to'lab, o'ynang",
+  'tpl.welcome': 'Xush kelibsiz',
+  'tpl.account': 'Hisob',
+  'tpl.bar': 'Bar',
+  'tpl.price': 'Narx: {price} / soat',
+  'tpl.online': 'ONLAYN',
+  'tpl.leftLabel': 'Qolgan vaqt',
 } as const;
 
 export type TextKey = keyof typeof uz;
