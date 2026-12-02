@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   GoneException,
   Injectable,
   Logger,
@@ -17,6 +18,8 @@ import {
 import {
   ServerToAgentEvent,
   SessionEndReason,
+  clubAccessState,
+  isClubUsable,
   type SessionEndReasonValue,
   type SessionStartPayload,
   type SessionTickPayload,
@@ -451,11 +454,24 @@ export class SessionsService {
     const pc = await this.prisma.pc.findUnique({
       where: { id: pcId },
       include: {
-        club: { select: { id: true, name: true, address: true, timezone: true } },
+        club: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            timezone: true,
+            status: true,
+            trialEndsAt: true,
+          },
+        },
         zone: { include: { tariffs: { where: { isActive: true } } } },
       },
     });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');
+    // To'xtatilgan yoki sinov muddati tugagan klubda yangi sessiya ochilmaydi
+    if (!isClubUsable(clubAccessState(pc.club, this.clock.now()))) {
+      throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
+    }
     const tariff = selectTariff(pc.zone.tariffs, this.clock.now(), pc.club.timezone);
     return {
       pc,

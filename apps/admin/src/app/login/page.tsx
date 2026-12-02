@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, errorText, setToken } from '@/lib/api';
 import { t } from '@/i18n';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { LanguageSwitch } from '@/components/locale';
+import { Logo } from '@/components/logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,8 +45,8 @@ export default function LoginPage() {
       <LanguageSwitch className="absolute top-4 right-4" />
       <Card className="w-full max-w-sm p-7 shadow-lg shadow-primary/5">
         <div className="mb-6">
-          <div className="text-2xl font-extrabold tracking-tight">{t('app.name')}</div>
-          <h1 className="text-muted-foreground mt-1 text-sm">{t('login.title')}</h1>
+          <Logo className="text-2xl" markClassName="h-9 w-9" />
+          <h1 className="text-muted-foreground mt-3 text-sm">{t('login.title')}</h1>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label={t('login.login')}>
@@ -70,6 +72,12 @@ export default function LoginPage() {
             {t('login.submit')}
           </Button>
         </form>
+        <p className="text-muted-foreground mt-5 text-center text-sm">
+          {t('login.noAccount')}{' '}
+          <Link href="/register" className="text-primary font-semibold hover:underline">
+            {t('login.register')}
+          </Link>
+        </p>
       </Card>
     </main>
   );

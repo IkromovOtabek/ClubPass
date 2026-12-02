@@ -9,7 +9,11 @@ import {
   BookOpen,
   Bell,
   BellOff,
+  Building2,
+  Clock,
   Gamepad2,
+  Globe,
+  Lock,
   History,
   LayoutGrid,
   LogOut,
@@ -21,13 +25,21 @@ import {
   X,
 } from 'lucide-react';
 import { getToken, setToken } from '@/lib/api';
-import { ClubProvider, useClub, useClubsQuery } from '@/lib/club';
+import {
+  ClubProvider,
+  isClubUsable,
+  trialDaysLeft,
+  useClub,
+  useClubsQuery,
+  useMe,
+} from '@/lib/club';
 import { RealtimeProvider, useRealtime } from '@/lib/realtime';
 import type { StaffRole } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t, type TextKey } from '@/i18n';
 import { ErrorBox, Select, Spinner } from '@/components/ui';
 import { LanguageSwitch } from '@/components/locale';
+import { Logo } from '@/components/logo';
 
 const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: StaffRole[] }[] = [
   { href: '/hall', label: 'nav.hall', icon: LayoutGrid },
@@ -39,7 +51,11 @@ const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: Staf
   { href: '/menu', label: 'nav.menu', icon: UtensilsCrossed },
   { href: '/settings', label: 'nav.settings', icon: Settings },
   { href: '/guide', label: 'nav.guide', icon: BookOpen },
+  { href: '/branches', label: 'nav.branches', icon: Building2, roles: ['OWNER', 'ADMIN'] },
 ];
+
+/** Klub bloklangan bo'lsa ham ochiladigan sahifalar (boshqa filialga o'tish uchun) */
+const ALWAYS_OPEN = ['/branches'];
 
 const noopSubscribe = () => () => {};
 
@@ -59,8 +75,17 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
 }
 
 function Authed({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const clubs = useClubsQuery();
-  if (clubs.isPending) return <Spinner className="h-screen" />;
+  const me = useMe();
+  const platformOnly = clubs.data?.length === 0 && me.data?.isSuperAdmin === true;
+  useEffect(() => {
+    // Klubga bog'lanmagan super admin — to'g'ridan-to'g'ri platforma bo'limiga
+    if (platformOnly) router.replace('/platform');
+  }, [platformOnly, router]);
+  if (clubs.isPending || (clubs.data?.length === 0 && me.isPending) || platformOnly) {
+    return <Spinner className="h-screen" />;
+  }
   if (clubs.isError) {
     return (
       <div className="p-6">
@@ -86,7 +111,10 @@ function Shell({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const { club, clubs, setClubId } = useClub();
   const { connected, sound, setSound } = useRealtime();
+  const me = useMe();
   const [open, setOpen] = useState(false);
+  const usable = isClubUsable(club);
+  const blocked = !usable && !ALWAYS_OPEN.some((p) => pathname.startsWith(p));
 
   const logout = () => {
     setToken(null);
@@ -100,10 +128,7 @@ function Shell({ children }: { children: ReactNode }) {
     <aside className="bg-sidebar border-border text-muted-foreground flex h-full w-60 flex-col border-r">
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground">
-          <span className="from-primary grid h-8 w-8 place-items-center rounded-xl bg-linear-to-br to-violet-500 text-white shadow-md shadow-primary/30">
-            <Gamepad2 className="h-4 w-4" />
-          </span>
-          {t('app.name')}
+          <Logo markClassName="drop-shadow-[0_4px_10px_rgba(59,107,255,0.35)]" />
         </div>
         {clubs.length > 1 ? (
           <Select className="mt-3" value={club.id} onChange={(e) => setClubId(e.target.value)}>
@@ -116,7 +141,19 @@ function Shell({ children }: { children: ReactNode }) {
         ) : (
           <div className="text-foreground mt-3 truncate text-sm font-semibold">{club.name}</div>
         )}
-        <div className="mt-0.5 text-xs">{t(`role.${club.role}`)}</div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-xs">
+          {t(`role.${club.role}`)}
+          {club.accessState !== 'ACTIVE' && (
+            <span
+              className={cn(
+                'rounded px-1.5 py-px text-[10px] font-semibold',
+                usable ? 'bg-warning/15 text-warning-foreground' : 'bg-danger/12 text-danger',
+              )}
+            >
+              {t(`access.${club.accessState}`)}
+            </span>
+          )}
+        </div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 px-3">
         {nav.map((n) => {
@@ -136,6 +173,16 @@ function Shell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+        {me.data?.isSuperAdmin && (
+          <Link
+            href="/platform"
+            onClick={() => setOpen(false)}
+            className="hover:bg-muted hover:text-foreground mt-2 flex items-center gap-3 rounded-lg border border-dashed border-border px-3 py-2 text-sm font-medium"
+          >
+            <Globe className="h-4 w-4" />
+            {t('nav.platform')}
+          </Link>
+        )}
       </nav>
       <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
         <div className="flex items-center justify-between px-3 py-1.5">
@@ -190,8 +237,37 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
           <span className="font-semibold">{club.name}</span>
         </header>
-        <main className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">{children}</main>
+        {club.accessState === 'TRIAL' && <TrialBanner trialEndsAt={club.trialEndsAt} />}
+        <main className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
+          {blocked ? <BlockedScreen state={club.accessState} /> : children}
+        </main>
       </div>
+    </div>
+  );
+}
+
+function TrialBanner({ trialEndsAt }: { trialEndsAt: string | null }) {
+  const days = trialDaysLeft(trialEndsAt);
+  if (days === null) return null;
+  return (
+    <div className="bg-warning/12 text-warning-foreground border-warning/30 flex items-center gap-2 border-b px-4 py-2 text-sm lg:px-8">
+      <Clock className="h-4 w-4 shrink-0" />
+      {days <= 1 ? t('access.trialLastDay') : t('access.trialBanner', { days })}
+    </div>
+  );
+}
+
+function BlockedScreen({ state }: { state: 'TRIAL_EXPIRED' | 'SUSPENDED' | 'TRIAL' | 'ACTIVE' }) {
+  const key = state === 'SUSPENDED' ? 'SUSPENDED' : 'TRIAL_EXPIRED';
+  return (
+    <div className="mx-auto mt-16 max-w-md text-center">
+      <div className="bg-danger/12 text-danger mx-auto grid h-14 w-14 place-items-center rounded-2xl">
+        <Lock className="h-6 w-6" />
+      </div>
+      <h1 className="mt-5 text-xl font-extrabold">{t(`access.blockedTitle.${key}`)}</h1>
+      <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+        {t('access.blockedText')}
+      </p>
     </div>
   );
 }

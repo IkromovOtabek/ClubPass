@@ -23,6 +23,66 @@ export interface Club {
   /** Kompyuter ekrani foni: tayyor fon kaliti yoki https havola; null — standart */
   pcBackground: string | null;
   role: StaffRole;
+  status: ClubStatus;
+  trialEndsAt: string | null;
+  accessState: ClubAccessState;
+}
+
+export type ClubStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED';
+export type ClubAccessState = ClubStatus | 'TRIAL_EXPIRED';
+
+export interface Me {
+  id: string;
+  login: string | null;
+  firstName: string | null;
+  isSuperAdmin: boolean;
+}
+
+export interface ClubStatsView {
+  pcs: { total: number; online: number; inUse: number };
+  activeSessions: number;
+  /** tiyin */
+  revenue: string;
+  sessions: number;
+}
+
+/** Filiallar dashboard'i: bugungi ko'rsatkichlar */
+export interface BranchOverview {
+  id: string;
+  name: string;
+  address: string | null;
+  timezone: string;
+  role: StaffRole;
+  status: ClubStatus;
+  trialEndsAt: string | null;
+  accessState: ClubAccessState;
+  today: ClubStatsView;
+}
+
+export interface PlatformClub {
+  id: string;
+  name: string;
+  address: string | null;
+  status: ClubStatus;
+  trialEndsAt: string | null;
+  contactPhone: string | null;
+  platformNote: string | null;
+  commissionBps: number;
+  createdAt: string;
+  owner: { id: string; login: string | null; firstName: string | null };
+  accessState: ClubAccessState;
+  /** Oxirgi 30 kun */
+  stats: ClubStatsView;
+  commission: string;
+}
+
+export interface PlatformStats {
+  clubs: { total: number } & Record<ClubAccessState, number>;
+  pcs: { total: number; online: number };
+  activeSessions: number;
+  windowDays: number;
+  revenue: string;
+  commission: string;
 }
 
 export interface Zone {

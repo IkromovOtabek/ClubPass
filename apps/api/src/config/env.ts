@@ -10,6 +10,12 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(1),
   TELEGRAM_INITDATA_MAX_AGE_SEC: z.coerce.number().int().positive().default(86400),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+  /** Klub egasining o'zi ro'yxatdan o'tishi: yoqilganmi va sinov muddati (kun) */
+  CLUB_REGISTRATION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  CLUB_TRIAL_DAYS: z.coerce.number().int().min(1).max(365).default(7),
   /** QR havolasi: https://t.me/<bot>/<app>?startapp=pc_<token> */
   TELEGRAM_BOT_USERNAME: z.string().min(1).default('clubpass_dev_bot'),
   TELEGRAM_MINIAPP_NAME: z.string().min(1).default('app'),

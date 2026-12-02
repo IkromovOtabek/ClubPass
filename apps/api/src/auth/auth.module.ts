@@ -9,6 +9,7 @@ import { AdminPrefsController } from './admin-prefs.controller';
 import { AuthService } from './auth.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { ClubRolesGuard } from './guards/club-roles.guard';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 import { TelegramAuthGuard } from './guards/telegram-auth.guard';
 
 @Global()
@@ -26,7 +27,14 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
     }),
   ],
   controllers: [AuthController, AdminPrefsController],
-  providers: [AuthService, AdminJwtGuard, ClubRolesGuard, TelegramAuthGuard],
-  exports: [JwtModule, AdminJwtGuard, ClubRolesGuard, TelegramAuthGuard, UsersModule],
+  providers: [AuthService, AdminJwtGuard, ClubRolesGuard, SuperAdminGuard, TelegramAuthGuard],
+  exports: [
+    JwtModule,
+    AdminJwtGuard,
+    ClubRolesGuard,
+    SuperAdminGuard,
+    TelegramAuthGuard,
+    UsersModule,
+  ],
 })
 export class AuthModule {}

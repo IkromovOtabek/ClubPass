@@ -63,6 +63,18 @@ async function main(): Promise<void> {
     });
   }
 
+  // Dev platforma super admini (klubga bog'lanmagan): login `super`, parol o'sha
+  await prisma.user.upsert({
+    where: { login: 'super' },
+    update: { isSuperAdmin: true },
+    create: {
+      login: 'super',
+      passwordHash: await hashPassword(password),
+      firstName: 'Super admin',
+      isSuperAdmin: true,
+    },
+  });
+
   const zones = [
     { name: 'Standart', price: 10_000, pcs: [1, 2, 3] },
     { name: 'VIP', price: 18_000, pcs: [4, 5] },

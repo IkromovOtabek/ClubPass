@@ -1,7 +1,12 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { adminLoginSchema, type AdminLoginInput } from '@clubpass/shared';
+import {
+  adminLoginSchema,
+  registerClubSchema,
+  type AdminLoginInput,
+  type RegisterClubInput,
+} from '@clubpass/shared';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { AuthService } from './auth.service';
 
@@ -25,5 +30,23 @@ export class AuthController {
   @ApiTooManyRequestsResponse({ description: "Juda ko'p urinish" })
   login(@Body(new ZodValidationPipe(adminLoginSchema)) body: AdminLoginInput) {
     return this.auth.adminLogin(body.login, body.password);
+  }
+
+  /** Ro'yxatdan o'tish sahifasi uchun: yoqilganmi va sinov muddati (ochiq). */
+  @Get('registration')
+  registration() {
+    return this.auth.registrationInfo();
+  }
+
+  /** Klub egasi o'zi ro'yxatdan o'tadi (ochiq, IP bo'yicha cheklangan). */
+  @Post('register-club')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: () => authThrottleLimit(), ttl: 60_000 } })
+  @ApiZodBody(registerClubSchema)
+  @ApiOkResponse({ description: '{ accessToken, clubId }' })
+  @ApiTooManyRequestsResponse({ description: "Juda ko'p urinish" })
+  register(@Body(new ZodValidationPipe(registerClubSchema)) body: RegisterClubInput) {
+    return this.auth.registerClub(body);
   }
 }

@@ -2,6 +2,8 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import type { StaffRole } from '@prisma/client';
 import type { Request } from 'express';
+import { clubAccessState, isClubUsable } from '@clubpass/shared';
+import { ClockService } from '../../infra/infra.module';
 import { PrismaService } from '../../prisma/prisma.service';
 import '../auth.types';
 
@@ -9,12 +11,16 @@ export const CLUB_ROLES_KEY = 'clubRoles';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** clubId bo'yicha cheklov: xodim faqat o'z klubida, ruxsat etilgan rol bilan ishlaydi. */
+/**
+ * clubId bo'yicha cheklov: xodim faqat o'z klubida, ruxsat etilgan rol bilan ishlaydi.
+ * Klub to'xtatilgan yoki sinov muddati tugagan bo'lsa — 403 (`code: CLUB_BLOCKED`).
+ */
 @Injectable()
 export class ClubRolesGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
+    private readonly clock: ClockService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -32,10 +38,19 @@ export class ClubRolesGuard implements CanActivate {
     }
     const staff = await this.prisma.staff.findUnique({
       where: { clubId_userId: { clubId, userId: req.admin.userId } },
-      select: { role: true },
+      select: { role: true, club: { select: { status: true, trialEndsAt: true } } },
     });
     if (!staff || !roles.includes(staff.role)) {
       throw new ForbiddenException("Bu klub uchun ruxsat yo'q");
+    }
+    const state = clubAccessState(staff.club, this.clock.now());
+    if (!isClubUsable(state)) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'CLUB_BLOCKED',
+        accessState: state,
+        message: state === 'SUSPENDED' ? "Klub to'xtatilgan" : 'Sinov muddati tugagan',
+      });
     }
     return true;
   }

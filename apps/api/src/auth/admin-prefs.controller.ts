@@ -16,6 +16,16 @@ import type { AdminPrincipal } from './auth.types';
 export class AdminPrefsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Joriy xodim: ism, login va super admin belgisi (panel menyusi uchun). */
+  @Get()
+  @AdminAuth()
+  me(@CurrentAdmin() admin: AdminPrincipal) {
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: admin.userId },
+      select: { id: true, login: true, firstName: true, isSuperAdmin: true },
+    });
+  }
+
   @Get('ui-layout')
   @AdminAuth()
   async getLayout(@CurrentAdmin() admin: AdminPrincipal): Promise<UiLayout> {

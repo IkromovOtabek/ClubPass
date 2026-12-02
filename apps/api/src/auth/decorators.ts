@@ -17,6 +17,7 @@ import './auth.types';
 import type { AdminPrincipal } from './auth.types';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { CLUB_ROLES_KEY, ClubRolesGuard } from './guards/club-roles.guard';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 import { TelegramAuthGuard } from './guards/telegram-auth.guard';
 
 /** Klubdagi barcha xodimlar (o'qish uchun). */
@@ -35,6 +36,16 @@ export function AdminAuth(...roles: StaffRole[]) {
     ApiBearerAuth('admin'),
     ApiUnauthorizedResponse({ description: "Token yo'q yoki yaroqsiz" }),
     ApiForbiddenResponse({ description: "Bu klub uchun ruxsat yo'q" }),
+  );
+}
+
+/** Platforma super admini (barcha klublar). */
+export function SuperAdminAuth() {
+  return applyDecorators(
+    UseGuards(AdminJwtGuard, SuperAdminGuard),
+    ApiBearerAuth('admin'),
+    ApiUnauthorizedResponse({ description: "Token yo'q yoki yaroqsiz" }),
+    ApiForbiddenResponse({ description: 'Faqat super admin' }),
   );
 }
 

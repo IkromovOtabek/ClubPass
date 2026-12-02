@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PlatformModule } from '../platform/platform.module';
 import { AgentPairingController } from './agent-pairing.controller';
 import { AgentPairingService } from './agent-pairing.service';
 import { ClubAssetsController } from './club-assets.controller';
@@ -11,6 +12,7 @@ import { ZonesController } from './zones.controller';
 
 /** Klub va uning ichki obyektlari: zonalar, tariflar, kompyuterlar. */
 @Module({
+  imports: [PlatformModule],
   controllers: [
     ClubsController,
     ZonesController,

@@ -17,6 +17,8 @@ import {
   WsNamespace,
   agentHealthSchema,
   agentHelloSchema,
+  clubAccessState,
+  isClubUsable,
   orderCreateSchema,
   pcIssues,
   sessionEndRequestSchema,
@@ -82,11 +84,23 @@ export class AgentGateway
       const pc = await this.prisma.pc.findUnique({
         where: { agentKeyHash: hashAgentKey(agentKey) },
         include: {
-          club: { select: { name: true, agentPinHash: true, pcBackground: true } },
+          club: {
+            select: {
+              name: true,
+              agentPinHash: true,
+              pcBackground: true,
+              status: true,
+              trialEndsAt: true,
+            },
+          },
           zone: { select: { name: true } },
         },
       });
       if (!pc) throw new Error("agentKey noto'g'ri");
+      // To'xtatilgan yoki sinov muddati tugagan klub agentlari ulanmaydi
+      if (!isClubUsable(clubAccessState(pc.club, this.clock.now()))) {
+        throw new Error('Klub bloklangan');
+      }
 
       socket.data.pcId = pc.id;
       socket.data.clubId = pc.clubId;

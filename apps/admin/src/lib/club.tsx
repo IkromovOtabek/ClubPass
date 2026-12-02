@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
-import type { Club, StaffRole } from './types';
+import type { Club, Me, StaffRole } from './types';
 
 const CLUB_KEY = 'clubpass.admin.club';
 
@@ -29,6 +29,22 @@ function storedClubId(): string | null {
 
 export function useClubsQuery() {
   return useQuery({ queryKey: ['clubs'], queryFn: () => api<Club[]>('/clubs') });
+}
+
+/** Joriy xodim (super admin belgisi bilan) */
+export function useMe() {
+  return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/admin/me'), staleTime: 300_000 });
+}
+
+/** Klub panelidan foydalanish mumkinmi (sinov tugamagan va to'xtatilmagan) */
+export function isClubUsable(club: Pick<Club, 'accessState'>): boolean {
+  return club.accessState === 'ACTIVE' || club.accessState === 'TRIAL';
+}
+
+/** Sinov muddatining qolgan kunlari (yuqoriga yaxlitlangan); muddatsiz bo'lsa null */
+export function trialDaysLeft(trialEndsAt: string | null): number | null {
+  if (!trialEndsAt) return null;
+  return Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86_400_000));
 }
 
 export function ClubProvider({ clubs, children }: { clubs: Club[]; children: ReactNode }) {

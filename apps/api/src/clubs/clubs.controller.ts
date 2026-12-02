@@ -2,21 +2,30 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { ClubStatus, StaffRole } from '@prisma/client';
 import {
   ServerToAgentEvent,
   backgroundAssetId,
+  clubAccessState,
+  createBranchSchema,
   updateClubSchema,
+  type CreateBranchInput,
   type UpdateClubInput,
 } from '@clubpass/shared';
-import { ANY_STAFF, AdminAuth, CurrentAdmin } from '../auth/decorators';
+import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
+import { zonedDayStart } from '../common/zoned-date';
+import { ClockService } from '../infra/infra.module';
+import { ClubStatsService, statsDto } from '../platform/club-stats.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { hashAgentPin, parseAgentPin } from './agent-pin';
@@ -29,12 +38,14 @@ const clubSelect = {
   commissionBps: true,
   agentPinHash: true,
   pcBackground: true,
+  status: true,
+  trialEndsAt: true,
   createdAt: true,
 } as const;
 
-/** PIN hash'i javobga chiqmaydi — faqat o'rnatilganmi. */
-function toClubDto<T extends { agentPinHash: string | null }>({ agentPinHash, ...rest }: T) {
-  return { ...rest, hasAgentPin: agentPinHash !== null };
+/** Klub vaqt mintaqasidagi bugungi kun (YYYY-MM-DD). */
+function todayIn(timeZone: string, now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
 }
 
 @ApiTags('clubs')
@@ -43,7 +54,20 @@ export class ClubsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
+    private readonly clock: ClockService,
+    private readonly stats: ClubStatsService,
   ) {}
+
+  /** PIN hash'i javobga chiqmaydi — faqat o'rnatilganmi; holat sinov muddati bilan hisoblanadi. */
+  private toClubDto<
+    T extends { agentPinHash: string | null; status: ClubStatus; trialEndsAt: Date | null },
+  >({ agentPinHash, ...rest }: T) {
+    return {
+      ...rest,
+      hasAgentPin: agentPinHash !== null,
+      accessState: clubAccessState(rest, this.clock.now()),
+    };
+  }
 
   /** Xodim ishlaydigan klublar va undagi roli. */
   @Get()
@@ -54,13 +78,104 @@ export class ClubsController {
       select: { role: true, club: { select: clubSelect } },
       orderBy: { createdAt: 'asc' },
     });
-    return staff.map((s) => ({ ...toClubDto(s.club), role: s.role }));
+    return staff.map((s) => ({ ...this.toClubDto(s.club), role: s.role }));
+  }
+
+  /**
+   * Filiallar dashboard'i: egasi/administrator bo'lgan barcha klublar bo'yicha bugungi
+   * ko'rsatkichlar (har klub o'z vaqt mintaqasida).
+   */
+  @Get('overview')
+  @AdminAuth()
+  async overview(@CurrentAdmin() admin: AdminPrincipal) {
+    const staff = await this.prisma.staff.findMany({
+      where: { userId: admin.userId, role: { in: MANAGERS } },
+      select: {
+        role: true,
+        club: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            timezone: true,
+            status: true,
+            trialEndsAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const now = this.clock.now();
+    return Promise.all(
+      staff.map(async ({ role, club }) => {
+        const since = zonedDayStart(todayIn(club.timezone, now), club.timezone);
+        const stats = (await this.stats.forClubs([club.id], since)).get(club.id)!;
+        return {
+          ...club,
+          role,
+          accessState: clubAccessState(club, now),
+          today: statsDto(stats),
+        };
+      }),
+    );
+  }
+
+  /**
+   * Egasi yangi filial qo'shadi. Holat egasining boshqa klublaridan olinadi: birortasi ACTIVE
+   * bo'lsa — ACTIVE, aks holda TRIAL eng erta tugaydigan sinov muddati bilan (yangi filial
+   * sinov muddatini uzaytirmaydi). Hammasi bloklangan bo'lsa — rad etiladi.
+   */
+  @Post()
+  @AdminAuth()
+  @ApiZodBody(createBranchSchema)
+  async createBranch(
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(createBranchSchema)) body: CreateBranchInput,
+  ) {
+    const owned = await this.prisma.staff.findMany({
+      where: { userId: admin.userId, role: StaffRole.OWNER },
+      select: { club: { select: { status: true, trialEndsAt: true } } },
+    });
+    if (owned.length === 0) throw new ForbiddenException("Filialni faqat klub egasi qo'sha oladi");
+    const now = this.clock.now();
+    const states = owned.map((o) => ({ ...o.club, state: clubAccessState(o.club, now) }));
+    let status: ClubStatus;
+    let trialEndsAt: Date | null = null;
+    if (states.some((s) => s.state === 'ACTIVE')) {
+      status = ClubStatus.ACTIVE;
+    } else {
+      const trials = states.filter((s) => s.state === 'TRIAL');
+      if (trials.length === 0) {
+        throw new ForbiddenException("Klublaringiz bloklangan — filial qo'shib bo'lmaydi");
+      }
+      status = ClubStatus.TRIAL;
+      const ends = trials.map((t) => t.trialEndsAt?.getTime() ?? Infinity);
+      const min = Math.min(...ends);
+      trialEndsAt = Number.isFinite(min) ? new Date(min) : null;
+    }
+    const club = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.club.create({
+        data: {
+          name: body.name,
+          address: body.address || null,
+          ownerId: admin.userId,
+          status,
+          trialEndsAt,
+        },
+        select: clubSelect,
+      });
+      await tx.staff.create({
+        data: { clubId: c.id, userId: admin.userId, role: StaffRole.OWNER },
+      });
+      return c;
+    });
+    return { ...this.toClubDto(club), role: StaffRole.OWNER };
   }
 
   @Get(':clubId')
   @AdminAuth(...ANY_STAFF)
   async get(@Param('clubId', ParseUUIDPipe) clubId: string) {
-    return toClubDto(
+    return this.toClubDto(
       await this.prisma.club.findUniqueOrThrow({ where: { id: clubId }, select: clubSelect }),
     );
   }
@@ -100,6 +215,6 @@ export class ClubsController {
         background: club.pcBackground,
       });
     }
-    return toClubDto(club);
+    return this.toClubDto(club);
   }
 }
