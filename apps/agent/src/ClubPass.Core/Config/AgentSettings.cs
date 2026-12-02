@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -23,6 +24,37 @@ public sealed record AgentSettings
     /// jarayonlari yopiladi. Bo'sh bo'lsa — <see cref="Processes.ProcessPolicy.DefaultAllowList"/>.
     /// </summary>
     public string[]? KeepProcesses { get; init; }
+
+    /// <summary>Ulash (enrollment) uchun qurilma identifikatori — bir marta yaratiladi</summary>
+    public string? DeviceId { get; init; }
+
+    /// <summary>Qurilma siri — faqat xotirada; faylga shifrlangan holda yoziladi</summary>
+    [JsonIgnore]
+    public string DeviceSecret { get; init; } = "";
+
+    public string? ProtectedDeviceSecret { get; init; }
+
+    /// <summary>Klub o'rnatish tokeni (`cpe_...`) — faqat xotirada; null — ulanish kodi rejimi</summary>
+    [JsonIgnore]
+    public string? EnrollToken { get; init; }
+
+    public string? ProtectedEnrollToken { get; init; }
+
+    [JsonIgnore]
+    public bool HasAgentKey => !string.IsNullOrEmpty(AgentKey);
+
+    [JsonIgnore]
+    public bool HasDeviceIdentity => !string.IsNullOrEmpty(DeviceId) && !string.IsNullOrEmpty(DeviceSecret);
+
+    /// <summary>Yangi qurilma identifikatori: Guid va 48 baytlik tasodifiy sir (base64url, 64 belgi)</summary>
+    public AgentSettings WithNewDeviceIdentity() => this with
+    {
+        DeviceId = Guid.NewGuid().ToString("D"),
+        DeviceSecret = Base64Url(RandomNumberGenerator.GetBytes(48)),
+    };
+
+    private static string Base64Url(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
 
 /// <summary>Sirni shifrlash: Windows'da DPAPI (LocalMachine), dev'da ochiq.</summary>
@@ -61,14 +93,28 @@ public sealed class SettingsStore
         if (!File.Exists(_path)) return null;
         var s = JsonSerializer.Deserialize<AgentSettings>(File.ReadAllText(_path), Json)
             ?? throw new InvalidDataException("agent.json bo'sh");
-        if (string.IsNullOrEmpty(s.ProtectedAgentKey)) throw new InvalidDataException("agent.json'da kalit yo'q");
-        return s with { AgentKey = _protector.Unprotect(s.ProtectedAgentKey) };
+        var hasKey = !string.IsNullOrEmpty(s.ProtectedAgentKey);
+        var hasIdentity = !string.IsNullOrEmpty(s.DeviceId) && !string.IsNullOrEmpty(s.ProtectedDeviceSecret);
+        // Kalit yo'q, lekin qurilma identifikatori bor — agent ulanishni (admin tasdig'ini) kutmoqda
+        if (!hasKey && !hasIdentity) throw new InvalidDataException("agent.json'da kalit yo'q");
+        return s with
+        {
+            AgentKey = hasKey ? _protector.Unprotect(s.ProtectedAgentKey!) : "",
+            DeviceSecret = hasIdentity ? _protector.Unprotect(s.ProtectedDeviceSecret!) : "",
+            EnrollToken = string.IsNullOrEmpty(s.ProtectedEnrollToken) ? null : _protector.Unprotect(s.ProtectedEnrollToken),
+        };
     }
 
     public void Save(AgentSettings settings)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_path)!);
-        var toWrite = settings with { ProtectedAgentKey = _protector.Protect(settings.AgentKey) };
+        ArgumentNullException.ThrowIfNull(settings);
+        var toWrite = settings with
+        {
+            ProtectedAgentKey = settings.HasAgentKey ? _protector.Protect(settings.AgentKey) : null,
+            ProtectedDeviceSecret = string.IsNullOrEmpty(settings.DeviceSecret) ? null : _protector.Protect(settings.DeviceSecret),
+            ProtectedEnrollToken = string.IsNullOrEmpty(settings.EnrollToken) ? null : _protector.Protect(settings.EnrollToken),
+        };
         var tmp = _path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(toWrite, Json));
         File.Move(tmp, _path, overwrite: true);

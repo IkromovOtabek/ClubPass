@@ -1,9 +1,16 @@
 // ClubPass DevAgent — Core'ni Windows'siz sinash (macOS/Linux):
 //   dotnet run --project tools/ClubPass.DevAgent -- run --key dev-agent-pc-2 [--url http://localhost:4000]
 //   dotnet run --project tools/ClubPass.DevAgent -- pair --code ABCD2345 [--url ...]
+//   dotnet run --project tools/ClubPass.DevAgent -- enroll [--server URL] [--token cpe_...] [--new]
+//       — admin tasdig'i bilan ulash: identifikator ~/.clubpass-devagent/agent.json'da saqlanadi
+//         (--new — yangisini yaratish), ulanish kodi konsolda; tasdiqlangach `run` kabi davom etadi
+//   dotnet run --project tools/ClubPass.DevAgent -- info      — kompyuter ma'lumoti (agent.info JSON)
+//   dotnet run --project tools/ClubPass.DevAgent -- lan-scan  — LAN skaneri (pc.lanScan natijasi)
 // stdin: end — sessiyani tugatish, pin <PIN> — texnik rejim, exit — texnik rejimdan chiqish,
 //        menu — katalog, order <N> <soni> [cash|wallet] — menyudagi N-mahsulotni buyurtma qilish, q — chiqish
+using System.Text.Json;
 using ClubPass.Core;
+using ClubPass.Core.Config;
 using ClubPass.Core.Net;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
@@ -11,7 +18,32 @@ using ClubPass.Core.Time;
 using Microsoft.Extensions.Logging;
 
 string? Arg(string name) => args.SkipWhile(a => a != "--" + name).Skip(1).FirstOrDefault();
-var url = Arg("url") ?? "http://localhost:4000";
+var url = (Arg("server") ?? Arg("url") ?? "http://localhost:4000").TrimEnd('/');
+using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; }));
+var log = loggerFactory.CreateLogger("agent");
+var pretty = new JsonSerializerOptions(ProtocolJson.Options) { WriteIndented = true };
+
+if (args.FirstOrDefault() == "info")
+{
+    Console.WriteLine(JsonSerializer.Serialize(DeviceInfoCollector.Collect("dev"), pretty));
+    return 0;
+}
+
+if (args.FirstOrDefault() == "lan-scan")
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var result = await LanScanner.ScanAsync(Guid.NewGuid().ToString());
+    Console.WriteLine(JsonSerializer.Serialize(result, pretty));
+    Console.WriteLine($"{result.Devices.Count} qurilma, {sw.ElapsedMilliseconds} ms");
+    return 0;
+}
+
+string? key = Arg("key");
+if (args.FirstOrDefault() == "enroll")
+{
+    key = await EnrollAsync();
+    if (key is null) return 1;
+}
 
 if (args.FirstOrDefault() == "pair")
 {
@@ -28,15 +60,11 @@ if (args.FirstOrDefault() == "pair")
     }
 }
 
-var key = Arg("key");
-if (args.FirstOrDefault() != "run" || key is null)
+if (args.FirstOrDefault() is not ("run" or "enroll") || key is null)
 {
-    Console.Error.WriteLine("Foydalanish: run --key <agentKey> [--url URL] | pair --code <KOD> [--url URL]");
+    Console.Error.WriteLine("Foydalanish: run --key <agentKey> [--url URL] | pair --code <KOD> [--url URL] | enroll [--server URL] [--token T] [--new] | info | lan-scan");
     return 1;
 }
-
-using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; }));
-var log = loggerFactory.CreateLogger("agent");
 var core = new AgentCore(key, new StopwatchClock());
 core.ViewChanged += v => Console.WriteLine(Describe(v));
 core.Effect += e => Console.WriteLine(">>> effekt: " + e);
@@ -83,6 +111,81 @@ _ = Task.Run(async () =>
 
 try { await run; } catch (OperationCanceledException) { }
 return 0;
+
+// Ulash: identifikator saqlanadi; kalit kelgach darhol yoziladi va `run` oqimiga o'tiladi
+async Task<string?> EnrollAsync()
+{
+    var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".clubpass-devagent");
+    var store = new SettingsStore(Path.Combine(dir, "agent.json"), new PlainProtector());
+    AgentSettings? saved = null;
+    try { saved = store.Load(); } catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { }
+    var token = Arg("token");
+    if (saved is not null && saved.ServerUrl == url && saved.HasAgentKey && !args.Contains("--new"))
+    {
+        Console.WriteLine($"Avval ulangan: PC #{saved.PcNumber} ({saved.ClubName}) — {store.Path}");
+        return saved.AgentKey;
+    }
+    var settings = saved is not null && saved.ServerUrl == url && saved.HasDeviceIdentity && !args.Contains("--new") && token == saved.EnrollToken
+        ? saved
+        : new AgentSettings { ServerUrl = url, EnrollToken = token }.WithNewDeviceIdentity();
+    store.Save(settings);
+    Console.WriteLine($"Qurilma: {settings.DeviceId} ({store.Path})");
+
+    using var client = new EnrollmentClient(url);
+    var runner = new EnrollmentRunner(
+        client,
+        new EnrollIdentity(settings.DeviceId!, settings.DeviceSecret, settings.EnrollToken),
+        () => DeviceInfoCollector.Collect("dev"),
+        () =>
+        {
+            settings = settings.WithNewDeviceIdentity();
+            store.Save(settings);
+            return new EnrollIdentity(settings.DeviceId!, settings.DeviceSecret, settings.EnrollToken);
+        },
+        loggerFactory.CreateLogger("enroll"));
+    string? lastLine = null;
+    runner.Progress += p =>
+    {
+        var st = p.State;
+        var line = st is null
+            ? "server javob bermayapti: " + p.Error
+            : st.Status switch
+            {
+                EnrollmentStatus.Unclaimed => $"[UNCLAIMED] ULANISH KODI: {st.ClaimCode} (amal qiladi {st.ClaimExpiresAt?.ToLocalTime():HH:mm} gacha) — Admin panel → Kompyuter qo'shish → «Kod bilan ulash»",
+                EnrollmentStatus.Pending => $"[PENDING] {st.ClubName}: admin tasdiqlashini kuting",
+                EnrollmentStatus.Rejected => "[REJECTED] Ulanish rad etildi — administratorga murojaat qiling",
+                _ => $"[{st.Status}] PC #{st.PcNumber} ({st.ClubName})",
+            } + (p.Online ? "" : " (aloqa yo'q: " + p.Error + ")");
+        if (line != lastLine) Console.WriteLine(line);
+        lastLine = line;
+    };
+    using var cts = new CancellationTokenSource();
+    ConsoleCancelEventHandler onCancel = (_, e) => { e.Cancel = true; cts.Cancel(); };
+    Console.CancelKeyPress += onCancel;
+    try
+    {
+        var approved = await runner.RunAsync(cts.Token);
+        settings = settings with
+        {
+            AgentKey = approved.AgentKey!,
+            PcId = approved.PcId,
+            PcNumber = approved.PcNumber,
+            ClubName = approved.ClubName,
+            EnrollToken = null,
+        };
+        store.Save(settings);
+        Console.WriteLine($"Ulandi: PC #{approved.PcNumber} ({approved.ClubName}) — kalit saqlandi");
+        return approved.AgentKey;
+    }
+    catch (OperationCanceledException)
+    {
+        return null;
+    }
+    finally
+    {
+        Console.CancelKeyPress -= onCancel;
+    }
+}
 
 static string Describe(ShellView v)
 {

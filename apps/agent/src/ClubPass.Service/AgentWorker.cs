@@ -12,6 +12,8 @@ namespace ClubPass.Service;
 /// Xizmatning asosiy sikli: sozlamani o'qiydi, server bilan aloqani, Shell watchdog'ini va IPC'ni
 /// ishga tushiradi, har soniyada holatni yangilaydi (offline'da paidUntil bo'yicha qulflash).
 /// Sozlama bo'lmasa ham Shell ochiladi va ekran qulf turadi (fail-closed).
+/// Kalit yo'q, lekin qurilma identifikatori bor (`enroll`) — avval ulanish (admin tasdig'i) kutiladi,
+/// kalit kelgach shu jarayonda oddiy ish rejimiga o'tiladi.
 /// </summary>
 internal sealed class AgentWorker(
     ILogger<AgentWorker> log,
@@ -20,7 +22,8 @@ internal sealed class AgentWorker(
     ShellWatchdog watchdog,
     ShellPipeServer pipe,
     SystemPolicy policy,
-    HealthProbe health) : BackgroundService
+    HealthProbe health,
+    HardwareInfo hardware) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -28,6 +31,7 @@ internal sealed class AgentWorker(
         var background = Task.WhenAll(watchdog.RunAsync(ct), pipe.RunAsync(ct));
 
         var settings = await LoadSettingsAsync(ct);
+        if (settings is not null && !settings.HasAgentKey) settings = await EnrollAsync(settings, ct);
         if (settings is null)
         {
             await background;
@@ -37,7 +41,7 @@ internal sealed class AgentWorker(
         var core = new AgentCore(settings.AgentKey, new StopwatchClock());
         var version = typeof(AgentWorker).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         var connection = new AgentConnection(
-            settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect);
+            settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect, hardware.Collect);
         core.SetServerUrl(settings.ServerUrl);
 
         core.ViewChanged += view =>
@@ -93,8 +97,8 @@ internal sealed class AgentWorker(
         {
             try
             {
-                if (store.Load() is { } s) return s;
-                log.LogError("Agent ro'yxatdan o'tmagan: {Path} yo'q. `ClubPass.Service.exe pair` bilan sozlang", store.Path);
+                if (store.Load() is { } s && (s.HasAgentKey || s.HasDeviceIdentity)) return s;
+                log.LogError("Agent ro'yxatdan o'tmagan: {Path} yo'q. `ClubPass.Service.exe pair` yoki `enroll` bilan sozlang", store.Path);
             }
             catch (Exception e)
             {
@@ -110,6 +114,84 @@ internal sealed class AgentWorker(
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Admin tasdig'ini kutish: holat qulf ekraniga (ulanish kodi / "kuting" / "rad etildi") yuboriladi.
+    /// Tasdiqlanganda kalit darhol saqlanadi va kalitli sozlama qaytadi; to'xtatilsa null.
+    /// </summary>
+    private async Task<AgentSettings?> EnrollAsync(AgentSettings settings, CancellationToken ct)
+    {
+        log.LogInformation("Kompyuter hali klubga ulanmagan — ulanish kutilmoqda ({Mode}), server {Url}",
+            settings.EnrollToken is null ? "ulanish kodi" : "token", settings.ServerUrl);
+        var info = SafeInfo();
+        pipe.Publish(ShellView.ForEnrollment(new EnrollProgress(null, false, null), info, settings.ServerUrl));
+
+        using var client = new EnrollmentClient(settings.ServerUrl);
+        var current = settings;
+        var runner = new EnrollmentRunner(
+            client,
+            new EnrollIdentity(settings.DeviceId!, settings.DeviceSecret, settings.EnrollToken),
+            () => info = hardware.Collect(),
+            () =>
+            {
+                current = current.WithNewDeviceIdentity();
+                TrySave(current);
+                return new EnrollIdentity(current.DeviceId!, current.DeviceSecret, current.EnrollToken);
+            },
+            loggers.CreateLogger("Enroll"));
+        runner.Progress += p => pipe.Publish(ShellView.ForEnrollment(p, info, current.ServerUrl));
+
+        AgentEnrollState approved;
+        try
+        {
+            approved = await runner.RunAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+
+        // Kalit faqat bir marta beriladi — boshqa ishdan oldin saqlanadi
+        var result = current with
+        {
+            AgentKey = approved.AgentKey!,
+            PcId = approved.PcId,
+            PcNumber = approved.PcNumber,
+            ClubName = approved.ClubName,
+            EnrollToken = null,
+        };
+        if (!TrySave(result))
+            log.LogError("Agent kaliti saqlanmadi — xizmat qayta ishga tushsa kompyuterni qayta ulash kerak bo'ladi");
+        log.LogInformation("Kompyuter ulandi: PC #{Number} ({Club})", approved.PcNumber, approved.ClubName);
+        return result;
+    }
+
+    private DeviceInfo SafeInfo()
+    {
+        try
+        {
+            return hardware.Collect();
+        }
+        catch (Exception e)
+        {
+            log.LogWarning("Kompyuter ma'lumoti yig'ilmadi: {Message}", e.Message);
+            return new DeviceInfo { Hostname = Environment.MachineName };
+        }
+    }
+
+    private bool TrySave(AgentSettings s)
+    {
+        try
+        {
+            store.Save(s);
+            return true;
+        }
+        catch (Exception e)
+        {
+            log.LogError("Sozlama saqlanmadi: {Message}", e.Message);
+            return false;
+        }
     }
 
     private static async Task TickAsync(AgentCore core, CancellationToken ct)

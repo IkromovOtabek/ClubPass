@@ -49,6 +49,14 @@ const pcSelect = {
   macAddress: true,
   health: true,
   healthAt: true,
+  hostname: true,
+  localIp: true,
+  connectionType: true,
+  linkSpeedMbps: true,
+  agentVersion: true,
+  hardware: true,
+  hardwareAt: true,
+  hardwareChangedAt: true,
   createdAt: true,
 } as const;
 

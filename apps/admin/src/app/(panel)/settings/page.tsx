@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   KeyRound,
+  MonitorUp,
   Pencil,
   Plus,
   Trash2,
@@ -744,15 +746,24 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
         tone="sky"
         action={
           isManager && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!zones.data?.length}
-              onClick={() => setEdit('new')}
-            >
-              <Plus className="h-4 w-4" />
-              {t('settings.addPc')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/connect"
+                className="bg-primary text-primary-foreground inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium"
+              >
+                <MonitorUp className="h-4 w-4" />
+                {t('connect.settingsLink')}
+              </Link>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!zones.data?.length}
+                onClick={() => setEdit('new')}
+              >
+                <Plus className="h-4 w-4" />
+                {t('settings.addPc')}
+              </Button>
+            </div>
           )
         }
       />

@@ -2,17 +2,24 @@
   ClubPass agentini o'rnatish (sinov/virtual mashina uchun; ishlab chiqarishda — ClubPass.iss installer).
   Administrator PowerShell'da, publish papkasi ichida ishga tushiriladi:
 
+    # 1) Mavjud PC uchun admin paneldan olingan bir martalik kod (8 belgi):
     powershell -ExecutionPolicy Bypass -File .\install.ps1 -Server http://192.168.1.10:4000 -Code ABCD2345
+    # 2) Klub o'rnatish tokeni: kompyuter "Yangi kompyuterlar"ga tushadi, admin tasdiqlaydi:
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Server http://192.168.1.10:4000 -EnrollToken cpe_...
+    # 3) Faqat server: ekranda ulanish kodi chiqadi → Admin panel → Kompyuter qo'shish → «Kod bilan ulash»:
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Server http://192.168.1.10:4000
 
   Nima qiladi:
     1. Fayllarni C:\Program Files\ClubPass ga ko'chiradi.
-    2. Admin paneldan olingan kod bilan ro'yxatdan o'tadi (kalit DPAPI bilan C:\ProgramData\ClubPass\agent.json'ga).
+    2. -Code bilan: darhol ro'yxatdan o'tadi (`pair`). Aks holda: ulanish so'rovini yuboradi (`enroll`), xizmat
+       admin tasdig'ini kutadi. Kalit/sir DPAPI bilan C:\ProgramData\ClubPass\agent.json'ga yoziladi.
     3. "ClubPass" Windows xizmatini yaratadi (avtomatik start, yiqilsa 1 s'da qayta ishga tushadi) va yoqadi.
   O'chirish: -Uninstall
 #>
 param(
   [string]$Server,
   [string]$Code,
+  [string]$EnrollToken,
   [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
@@ -43,7 +50,7 @@ if ($Uninstall) {
   exit 0
 }
 
-if (-not $Server -or -not $Code) { throw "Foydalanish: install.ps1 -Server <URL> -Code <KOD>" }
+if (-not $Server) { throw "Foydalanish: install.ps1 -Server <URL> [-Code <KOD> | -EnrollToken <cpe_...>]" }
 
 $source = $PSScriptRoot
 if (-not (Test-Path (Join-Path $source 'ClubPass.Service.exe'))) {
@@ -60,7 +67,13 @@ Copy-Item (Join-Path $source '*.json') $InstallDir -Force -ErrorAction SilentlyC
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 icacls $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 
-& $ServiceExe pair --server $Server --code $Code
+if ($Code) {
+  & $ServiceExe pair --server $Server --code $Code
+} elseif ($EnrollToken) {
+  & $ServiceExe enroll --server $Server --token $EnrollToken
+} else {
+  & $ServiceExe enroll --server $Server
+}
 if ($LASTEXITCODE -ne 0) { throw "Ro'yxatdan o'tmadi (kod $LASTEXITCODE)" }
 
 sc.exe create ClubPass binPath= "`"$ServiceExe`"" start= auto DisplayName= "ClubPass Agent" | Out-Null

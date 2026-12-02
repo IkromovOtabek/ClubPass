@@ -3,7 +3,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
-import { ServerToAdminEvent, WsNamespace } from '@clubpass/shared';
+import {
+  ServerToAdminEvent,
+  WsNamespace,
+  type EnrollmentChangedPayload,
+  type LanUpdatedPayload,
+} from '@clubpass/shared';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
@@ -17,8 +22,8 @@ import type {
   SessionUpdatedPayload,
 } from './types';
 
-/** API manzili (WS to'g'ridan-to'g'ri ulanadi; HTTP esa Next proksisi orqali) */
-const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
+/** API manzili (WS to'g'ridan-to'g'ri ulanadi; HTTP esa Next proksisi orqali). Agentlar ham shu manzilga ulanadi. */
+export const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
 const SOUND_KEY = 'clubpass.admin.sound';
 
 const RealtimeContext = createContext({
@@ -107,6 +112,24 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           if (soundRef.current) announce(text);
         }
       }
+    });
+
+    socket.on(ServerToAdminEvent.PcEnrollment, (e: EnrollmentChangedPayload) => {
+      if (e.clubId !== clubId) return;
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'enrollments') });
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'enrollTokens') });
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'pcs') });
+    });
+
+    socket.on(ServerToAdminEvent.LanUpdated, (l: LanUpdatedPayload) => {
+      if (l.clubId !== clubId) return;
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'lan') });
+      toast(t('connect.lan.done', { n: l.count }), 'info');
+    });
+
+    socket.on(ServerToAdminEvent.PcInfo, (p: { pcId: string; clubId: string }) => {
+      if (p.clubId !== clubId) return;
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'pcs') });
     });
 
     socket.on(ServerToAdminEvent.OrderUpdated, (o: OrderView) => {

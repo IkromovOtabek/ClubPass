@@ -7,6 +7,9 @@ import { clubKey, useClub } from './club';
 import type {
   AdminSession,
   Booking,
+  Enrollment,
+  EnrollToken,
+  LanDevice,
   Game,
   MenuCategory,
   OrderView,
@@ -80,6 +83,32 @@ export function useOrders(status?: OrderView['status']) {
   return useQuery({
     queryKey: clubKey(club.id, 'orders', status ?? 'all'),
     queryFn: () => api<OrderView[]>(base + '/orders', { query: { status, limit: 100 } }),
+  });
+}
+
+/** Kompyuter qo'shish: ulanish so'rovlari (WS `pc.enrollment` yangilaydi) */
+export function useEnrollments() {
+  const { club, base } = useClub();
+  return useQuery({
+    queryKey: clubKey(club.id, 'enrollments'),
+    queryFn: () => api<Enrollment[]>(base + '/enrollments'),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useEnrollTokens() {
+  const { club, base } = useClub();
+  return useQuery({
+    queryKey: clubKey(club.id, 'enrollTokens'),
+    queryFn: () => api<EnrollToken[]>(base + '/enroll-tokens'),
+  });
+}
+
+export function useLanDevices() {
+  const { club, base } = useClub();
+  return useQuery({
+    queryKey: clubKey(club.id, 'lan'),
+    queryFn: () => api<LanDevice[]>(base + '/lan/devices'),
   });
 }
 

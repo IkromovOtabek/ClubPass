@@ -74,6 +74,33 @@
                      Foreground="{StaticResource Warn}" Margin="0,18,0,0" />
           <TextBlock x:Name="MaintenanceText" FontSize="20" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" />
         </StackPanel>
+
+        <!-- Kompyuter hali klubga ulanmagan: ulanish kodi (QR'da faqat kod) yoki admin tasdig'ini kutish -->
+        <StackPanel x:Name="EnrollPanel" HorizontalAlignment="Center" Visibility="Collapsed" MaxWidth="1100">
+          <TextBlock x:Name="EnrollIcon" FontFamily="{StaticResource IconFont}" FontSize="72" HorizontalAlignment="Center"
+                     Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}" />
+          <TextBlock x:Name="EnrollTitle" FontSize="48" FontWeight="Black" HorizontalAlignment="Center" Margin="0,16,0,0"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="EnrollSubtitle" FontSize="22" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
+                     Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap" />
+          <StackPanel x:Name="EnrollCodeBlock" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,34,0,0">
+            <Border Background="{StaticResource NeonFrame}" CornerRadius="24" Padding="4" VerticalAlignment="Center"
+                    Effect="{StaticResource CyanGlow}">
+              <Border Background="White" CornerRadius="20" Padding="12">
+                <Image x:Name="EnrollQr" Width="200" Height="200" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+              </Border>
+            </Border>
+            <StackPanel Margin="48,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="EnrollCode" FontFamily="Consolas, Cascadia Mono" FontSize="96" FontWeight="Bold"
+                         Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}" />
+              <TextBlock x:Name="EnrollExpires" FontSize="18" Foreground="{StaticResource Muted}" Margin="4,6,0,0" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock x:Name="EnrollHint" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,34,0,0"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="EnrollHost" FontSize="18" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,26,0,0" />
+          <TextBlock x:Name="EnrollNet" FontSize="14" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+        </StackPanel>
       </StackPanel>
 
       <TextBlock x:Name="StatusText" Grid.Row="3" FontSize="15" Foreground="{StaticResource Muted}"

@@ -66,11 +66,30 @@ installer/publish.sh arm64               # Windows ARM (UTM/Parallels) uchun →
 installer/publish.sh x64                 # oddiy kompyuterlar uchun
 ```
 
-## Ro'yxatdan o'tish (pairing)
+## Ro'yxatdan o'tish
 
-1. Admin: `POST /clubs/:clubId/pcs/:pcId/pairing-code` → 8 belgili kod (10 daqiqa, bir martalik).
-2. O'rnatish: `ClubPass.Service.exe pair --server <URL> --code <KOD>` (installer o'zi chaqiradi) →
-   `POST /agent/pair` → yangi agent kaliti (eski kalit bekor, eski agent uziladi).
+Uch yo'l (installer/`install.ps1` qaysi biri ekanini parametrlardan tanlaydi):
+
+1. **Kod (pairing)** — mavjud PC uchun. Admin: `POST /clubs/:clubId/pcs/:pcId/pairing-code` → 8 belgili kod
+   (10 daqiqa, bir martalik). `ClubPass.Service.exe pair --server <URL> --code <KOD>` → `POST /agent/pair` →
+   yangi agent kaliti (eski kalit bekor). Installer: `/CODE=`, `install.ps1 -Code`.
+2. **Klub tokeni** — ko'p kompyuterni birdaniga. Admin panel → Kompyuter qo'shish → token (`cpe_...`).
+   `ClubPass.Service.exe enroll --server <URL> --token cpe_...` → kompyuter "Yangi kompyuterlar"ga tushadi,
+   ekranda "So'rov yuborildi — admin tasdiqlashini kuting". Installer: `/ENROLL=`, `install.ps1 -EnrollToken`.
+3. **Ulanish kodi (tokensiz)** — `ClubPass.Service.exe enroll --server <URL>`: qulf ekranida 8 belgili kod va
+   uning QR'i chiqadi (~15 daqiqa, keyin server yangisini beradi). Admin panel → Kompyuter qo'shish →
+   «Kod bilan ulash» → tasdiqlash. Installer: faqat `/SERVER=`, `install.ps1 -Server`.
+
+`enroll` buyrug'i yangi qurilma identifikatorini (`deviceId` + sir, DPAPI) va tokenni `agent.json`'ga yozadi va
+birinchi `POST /agent/enroll` so'rovini yuboradi (token noto'g'ri bo'lsa xato, chiqish kodi ≠ 0). Kutishni xizmat
+bajaradi: har 5 s `POST /agent/enroll/status` (tarmoq xatosida 30 s gacha kutish; 404 — qayta `enroll`; 409 —
+yangi identifikator; token rad etilsa — ulanish kodi rejimi). Tasdiqlangach kalit (faqat bir marta keladi)
+darhol saqlanadi va xizmat qayta ishga tushmasdan oddiy rejimga o'tadi.
+
+Har ulanishda agent `agent.info` yuboradi (nom, MAC/IP, Ethernet/Wi-Fi, tezlik, OS, CPU, GPU, RAM, disk).
+`pc.lanScan` kelsa — /24 tarmoqni ping + `arp -a` + teskari DNS bilan skanerlab, `agent.lanScanResult` qaytaradi.
+Mac'da sinash: `dotnet run --project tools/ClubPass.DevAgent -- enroll [--server URL] [--token cpe_...]`,
+`-- info`, `-- lan-scan`.
 
 ## Windows'da sinash (Bosqich 4 tayyorlik mezoni)
 
@@ -104,4 +123,5 @@ Loglar: Event Viewer → Windows Logs → Application, manba `ClubPass`.
 ## Installer
 
 Windows'da (Inno Setup 6 o'rnatilgan): `powershell -File installer\build.ps1 -Arch x64` →
-`installer\Output\ClubPassAgentSetup-x64.exe`. Jim o'rnatish: `/VERYSILENT /SERVER=<URL> /CODE=<KOD>`.
+`installer\Output\ClubPassAgentSetup-x64.exe`. Jim o'rnatish: `/VERYSILENT /SERVER=<URL> /CODE=<KOD>`,
+`/VERYSILENT /SERVER=<URL> /ENROLL=<cpe_...>` yoki faqat `/VERYSILENT /SERVER=<URL>` (ekranda ulanish kodi).

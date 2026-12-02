@@ -24,6 +24,7 @@ import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
+import { EnrollPreview } from './enroll-preview';
 import { WS_URL, useAgent, type AgentSession, type AgentView, type FaultSim } from './use-agent';
 import {
   DEFAULT_SETTINGS,
@@ -53,7 +54,7 @@ function useNow(): number {
   return now;
 }
 
-function useQrImage(value: string | undefined): string | null {
+export function useQrImage(value: string | undefined): string | null {
   const [img, setImg] = useState<{ value: string; img: string } | null>(null);
   useEffect(() => {
     if (!value) return;
@@ -69,6 +70,13 @@ function useQrImage(value: string | undefined): string | null {
  * Windows agenti shu ko'rinishga moslab boriladi.
  */
 export function PcPreview() {
+  const params = useSearchParams();
+  // Agent o'rnatilgan, lekin hali ulanmagan kompyuter (kod yoki token bilan)
+  if (params.has('enroll')) return <EnrollPreview token={params.get('token')} />;
+  return <PcScreen />;
+}
+
+function PcScreen() {
   const key = useSearchParams().get('key') ?? 'dev-agent-pc-3';
   const [faults, setFaults] = useState<FaultSim>({ disk: false, hot: false, mouse: false });
   const { view, requestEnd, order } = useAgent(key, faults);

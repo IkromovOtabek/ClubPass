@@ -7,6 +7,7 @@ import { BillingModule } from './billing/billing.module';
 import { CashModule } from './cash/cash.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ClubsModule } from './clubs/clubs.module';
+import { EnrollmentModule } from './enrollment/enrollment.module';
 import { PlatformModule } from './platform/platform.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
@@ -44,6 +45,7 @@ import { WalletModule } from './wallet/wallet.module';
     ReportsModule,
     PaymentsModule,
     ClubsModule,
+    EnrollmentModule,
     PlatformModule,
     AppLinksModule,
   ],

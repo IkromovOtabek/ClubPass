@@ -21,19 +21,26 @@ public sealed class AgentConnection
     private readonly ILogger _log;
     private readonly string _version;
     private readonly Func<int?, AgentHealthPayload>? _health;
+    private readonly Func<DeviceInfo> _deviceInfo;
     private SocketIOClient.SocketIO? _client;
+    private CancellationToken _runToken;
+
+    /// <summary>LAN skaneri ishlayapti (bir vaqtda bittasi)</summary>
+    private int _scanning;
 
     /// <summary>Oxirgi heartbeat'ning borib-kelish vaqti (ms) — holatdagi ping</summary>
     private int? _pingMs;
 
     /// <param name="health">Kompyuter holati (ping beriladi); null — holat yuborilmaydi</param>
+    /// <param name="deviceInfo">`agent.info` uchun kompyuter ma'lumoti; null — <see cref="DeviceInfoCollector"/></param>
     public AgentConnection(
         string serverUrl,
         string agentKey,
         AgentCore core,
         ILogger log,
         string version,
-        Func<int?, AgentHealthPayload>? health = null)
+        Func<int?, AgentHealthPayload>? health = null,
+        Func<DeviceInfo>? deviceInfo = null)
     {
         _serverUrl = serverUrl.TrimEnd('/');
         _agentKey = agentKey;
@@ -41,6 +48,7 @@ public sealed class AgentConnection
         _log = log;
         _version = version;
         _health = health;
+        _deviceInfo = deviceInfo ?? (() => DeviceInfoCollector.Collect(version));
     }
 
     /// <summary>Holat yuborish oralig'i</summary>
@@ -52,6 +60,7 @@ public sealed class AgentConnection
     /// <summary>To'xtatilguncha ishlaydi.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
+        _runToken = ct;
         var backoff = TimeSpan.FromSeconds(1);
         while (!ct.IsCancellationRequested)
         {
@@ -152,6 +161,51 @@ public sealed class AgentConnection
         }
     }
 
+    /// <summary>`agent.info`: nom, IP, ulanish turi, apparat — har ulanishda</summary>
+    private async Task SendInfoAsync(SocketIOClient.SocketIO client)
+    {
+        try
+        {
+            var info = _deviceInfo();
+            if (client.Connected) await client.EmitAsync(AgentToServer.Info, info).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Kompyuter ma'lumoti yuborilmadi: {Message}", e.Message);
+        }
+    }
+
+    /// <summary>`pc.lanScan`: tarmoqni fon oqimida skanerlab, natijani `agent.lanScanResult` bilan qaytaradi</summary>
+    private void StartLanScan(SocketIOClient.SocketIO client, string scanId)
+    {
+        if (Interlocked.Exchange(ref _scanning, 1) == 1)
+        {
+            _log.LogInformation("LAN skaneri allaqachon ishlayapti — {ScanId} o'tkazib yuborildi", scanId);
+            return;
+        }
+        var ct = _runToken;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(25));
+                var started = System.Diagnostics.Stopwatch.StartNew();
+                var result = await LanScanner.ScanAsync(scanId, timeout.Token).ConfigureAwait(false);
+                _log.LogInformation("LAN skaneri: {Subnet}, {Count} qurilma, {Ms} ms", result.Subnet, result.Devices.Count, started.ElapsedMilliseconds);
+                if (client.Connected) await client.EmitAsync(AgentToServer.LanScanResult, result).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("LAN skaneri bajarilmadi: {Message}", e.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _scanning, 0);
+            }
+        });
+    }
+
     private SocketIOClient.SocketIO CreateClient(TaskCompletionSource<string> disconnected)
     {
         var client = new SocketIOClient.SocketIO(
@@ -173,7 +227,9 @@ public sealed class AgentConnection
             _log.LogInformation("PC #{Number} ({Club}), holat {Status}", p.Number, p.ClubName, p.Status);
             _core.OnReady(p);
             _ = FetchCatalogAsync(client);
+            _ = Task.Run(() => SendInfoAsync(client));
         });
+        Handle<LanScanRequestPayload>(client, ServerToAgent.PcLanScan, p => StartLanScan(client, p.ScanId));
         client.On(ServerToAgent.CatalogUpdated, _ => FetchCatalogAsync(client));
         Handle<OrderView>(client, ServerToAgent.OrderUpdated, _core.OnOrderUpdated);
         Handle<AgentConfigPayload>(client, ServerToAgent.Config, _core.OnConfig);

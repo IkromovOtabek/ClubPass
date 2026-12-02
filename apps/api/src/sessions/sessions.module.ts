@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
+import { LanService } from '../enrollment/lan.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
 import { AdminGateway } from './admin.gateway';
@@ -20,7 +21,8 @@ import { SessionsService } from './sessions.service';
     PcPowerService,
     AgentGateway,
     AdminGateway,
+    LanService,
   ],
-  exports: [RealtimeService, SessionsService, PcPowerService],
+  exports: [RealtimeService, SessionsService, PcPowerService, LanService],
 })
 export class SessionsModule {}

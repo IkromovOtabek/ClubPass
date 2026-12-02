@@ -1,4 +1,5 @@
 export * from './bookings';
+export * from './enrollment';
 export * from './format';
 export * from './health';
 export * from './money';

@@ -1,6 +1,11 @@
 ; ClubPass agent installer (Inno Setup 6). Yig'ish: build.ps1 (publish + ISCC).
-; O'rnatish paytida server manzili va admin paneldagi bir martalik kod so'raladi.
+; O'rnatish paytida server manzili va (ixtiyoriy) kod yoki klub tokeni so'raladi:
+;   kod (8 belgi)   — mavjud PC'ga darhol ulanadi (`pair`);
+;   token (cpe_...) — so'rov "Yangi kompyuterlar"ga tushadi, admin tasdiqlaydi (`enroll --token`);
+;   ikkalasi bo'sh  — kompyuter ekranida ulanish kodi chiqadi, admin uni panelga kiritadi (`enroll`).
 ; Jim o'rnatish: ClubPassAgentSetup.exe /VERYSILENT /SERVER=https://api.clubpass.uz /CODE=ABCD2345
+;                ClubPassAgentSetup.exe /VERYSILENT /SERVER=https://api.clubpass.uz /ENROLL=cpe_...
+;                ClubPassAgentSetup.exe /VERYSILENT /SERVER=https://api.clubpass.uz
 
 #ifndef Arch
   #define Arch "x64"
@@ -56,36 +61,59 @@ var
 procedure InitializeWizard;
 begin
   PairPage := CreateInputQueryPage(wpWelcome,
-    'Klubga ulash', 'Server manzili va ro''yxatdan o''tish kodi',
-    'Kodni admin panelda oling: Kompyuterlar -> PC -> "Agentni ulash". Kod 10 daqiqa amal qiladi.');
+    'Klubga ulash', 'Server manzili va ulanish usuli',
+    'Kod (8 belgi): admin panel -> Kompyuterlar -> PC -> "Agentni ulash" (10 daqiqa amal qiladi). ' +
+    'Yoki klub o''rnatish tokeni (cpe_...): admin panel -> Kompyuter qo''shish. ' +
+    'Ikkalasini bo''sh qoldirsangiz, kompyuter ekranida ulanish kodi chiqadi.');
   PairPage.Add('Server manzili:', False);
-  PairPage.Add('Kod (8 belgi):', False);
+  PairPage.Add('Kod (8 belgi, ixtiyoriy):', False);
+  PairPage.Add('O''rnatish tokeni (ixtiyoriy):', False);
   PairPage.Values[0] := ExpandConstant('{param:SERVER|https://api.clubpass.uz}');
   PairPage.Values[1] := ExpandConstant('{param:CODE|}');
+  PairPage.Values[2] := ExpandConstant('{param:ENROLL|}');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = PairPage.ID) and ((Trim(PairPage.Values[0]) = '') or (Length(Trim(PairPage.Values[1])) <> 8)) then
+  if CurPageID = PairPage.ID then
   begin
-    MsgBox('Server manzili va 8 belgili kodni kiriting.', mbError, MB_OK);
-    Result := False;
+    if Trim(PairPage.Values[0]) = '' then
+    begin
+      MsgBox('Server manzilini kiriting.', mbError, MB_OK);
+      Result := False;
+    end
+    else if (Trim(PairPage.Values[1]) <> '') and (Length(Trim(PairPage.Values[1])) <> 8) then
+    begin
+      MsgBox('Kod 8 belgidan iborat bo''lishi kerak (yoki bo''sh qoldiring).', mbError, MB_OK);
+      Result := False;
+    end
+    else if (Trim(PairPage.Values[2]) <> '') and (Pos('cpe_', Trim(PairPage.Values[2])) <> 1) then
+    begin
+      MsgBox('Token "cpe_" bilan boshlanishi kerak (yoki bo''sh qoldiring).', mbError, MB_OK);
+      Result := False;
+    end;
   end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
+  Params: String;
 begin
   if CurStep = ssPostInstall then
   begin
     // Xizmat yaratilishidan oldin ro'yxatdan o'tamiz ([Run] bo'limi ssPostInstall'dan keyin ishlaydi)
-    if not Exec(ExpandConstant('{app}\ClubPass.Service.exe'),
-        'pair --server "' + Trim(PairPage.Values[0]) + '" --code "' + Trim(PairPage.Values[1]) + '"',
+    if Trim(PairPage.Values[1]) <> '' then
+      Params := 'pair --server "' + Trim(PairPage.Values[0]) + '" --code "' + Trim(PairPage.Values[1]) + '"'
+    else if Trim(PairPage.Values[2]) <> '' then
+      Params := 'enroll --server "' + Trim(PairPage.Values[0]) + '" --token "' + Trim(PairPage.Values[2]) + '"'
+    else
+      Params := 'enroll --server "' + Trim(PairPage.Values[0]) + '"';
+    if not Exec(ExpandConstant('{app}\ClubPass.Service.exe'), Params,
         '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
     begin
-      MsgBox('Ro''yxatdan o''tib bo''lmadi (kod ' + IntToStr(ResultCode) + '). Kod to''g''riligini va serverga ulanishni tekshiring, keyin installerni qayta ishga tushiring.', mbCriticalError, MB_OK);
+      MsgBox('Ro''yxatdan o''tib bo''lmadi (kod ' + IntToStr(ResultCode) + '). Kod/token to''g''riligini va serverga ulanishni tekshiring, keyin installerni qayta ishga tushiring.', mbCriticalError, MB_OK);
       Abort;
     end;
   end;

@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   ServerToAdminEvent,
+  type EnrollmentChangedPayload,
+  type LanUpdatedPayload,
   type OrderView,
   type PcHealthPayload,
   type PcStatusPayload,
@@ -86,5 +88,19 @@ export class RealtimeService {
 
   sessionUpdated(payload: SessionUpdatedPayload): void {
     this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.SessionUpdated, payload);
+  }
+
+  /** Ulanish so'rovlari ro'yxati o'zgardi */
+  enrollmentChanged(clubId: string): void {
+    const payload: EnrollmentChangedPayload = { clubId };
+    this.adminNs?.to(clubRoom(clubId)).emit(ServerToAdminEvent.PcEnrollment, payload);
+  }
+
+  lanUpdated(payload: LanUpdatedPayload): void {
+    this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.LanUpdated, payload);
+  }
+
+  pcInfo(pcId: string, clubId: string): void {
+    this.adminNs?.to(clubRoom(clubId)).emit(ServerToAdminEvent.PcInfo, { pcId, clubId });
   }
 }

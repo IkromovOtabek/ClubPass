@@ -12,6 +12,7 @@ import {
   agentConfigSchema,
   agentReadySchema,
   pcLockSchema,
+  lanScanRequestSchema,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -20,6 +21,8 @@ import {
   sessionWarningSchema,
   type AgentConfigPayload,
   type AgentHealthPayload,
+  type DeviceInfo,
+  type LanScanResultPayload,
   type CatalogPayload,
   type OrderCreatePayload,
   type OrderView,
@@ -125,6 +128,12 @@ export class FakeAgent extends EventEmitter {
         this.emit('pc.wake', p);
       });
 
+      socket.on(ServerToAgentEvent.PcLanScan, (raw: unknown) => {
+        const p = lanScanRequestSchema.parse(raw);
+        this.record('pc.lanScan', 'LAN skaneri ' + p.scanId);
+        this.emit('pc.lanScan', p);
+      });
+
       socket.on(ServerToAgentEvent.CatalogUpdated, () => {
         this.record('catalog.updated', "katalog o'zgardi");
         this.emit('catalog.updated');
@@ -210,6 +219,20 @@ export class FakeAgent extends EventEmitter {
   /** Kompyuter holatini yuborish (agent.health). */
   async health(payload: AgentHealthPayload): Promise<{ ok: boolean }> {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.Health, payload)) as
+      { ok: boolean } | undefined;
+    return res ?? { ok: false };
+  }
+
+  /** Kompyuter ma'lumoti (agent.info) */
+  async info(payload: DeviceInfo): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.Info, payload)) as
+      { ok: boolean } | undefined;
+    return res ?? { ok: false };
+  }
+
+  /** LAN skaneri natijasi (agent.lanScanResult) */
+  async lanScanResult(payload: LanScanResultPayload): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.LanScanResult, payload)) as
       { ok: boolean } | undefined;
     return res ?? { ok: false };
   }

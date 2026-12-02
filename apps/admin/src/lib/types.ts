@@ -129,6 +129,67 @@ export interface Pc {
   /** Agentning oxirgi holati (agent.health) */
   health: PcHealth | null;
   healthAt: string | null;
+  /** Agent yuborgan ma'lumot (agent.info) */
+  hostname: string | null;
+  localIp: string | null;
+  connectionType: NetConnectionType | null;
+  linkSpeedMbps: number | null;
+  agentVersion: string | null;
+  hardware: DeviceHardware | null;
+  hardwareAt: string | null;
+  /** Protsessor/videokarta/RAM o'zgargan payt (ko'rib chiqilmaguncha) */
+  hardwareChangedAt: string | null;
+}
+
+export type NetConnectionType = 'ETHERNET' | 'WIFI' | 'OTHER' | 'UNKNOWN';
+
+export interface DeviceHardware {
+  osVersion?: string;
+  cpu?: string;
+  ramGb?: number;
+  gpu?: string;
+  diskGb?: number;
+}
+
+export type EnrollmentStatus = 'UNCLAIMED' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface Enrollment {
+  id: string;
+  status: EnrollmentStatus;
+  hostname: string;
+  macAddress: string | null;
+  localIp: string | null;
+  publicIp: string | null;
+  connectionType: NetConnectionType;
+  linkSpeedMbps: number | null;
+  agentVersion: string | null;
+  hardware: DeviceHardware | null;
+  pcId: string | null;
+  tokenId: string | null;
+  decidedAt: string | null;
+  lastSeenAt: string;
+  createdAt: string;
+  /** ADMIN — siz bilan bir tarmoqda; CLUB — klub kompyuterlari bilan; OTHER — boshqa tarmoq */
+  network: 'ADMIN' | 'CLUB' | 'OTHER' | null;
+}
+
+export interface EnrollToken {
+  id: string;
+  tokenPrefix: string;
+  expiresAt: string;
+  usedCount: number;
+  createdAt: string;
+}
+
+export interface LanDevice {
+  id: string;
+  ip: string;
+  mac: string;
+  hostname: string | null;
+  lastSeenAt: string;
+  pcId: string | null;
+  pcNumber: number | null;
+  kind: 'PC' | 'ENROLLMENT' | 'UNKNOWN';
 }
 
 export interface AdminSession {

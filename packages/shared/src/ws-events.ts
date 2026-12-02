@@ -27,6 +27,8 @@ export const ServerToAgentEvent = {
   CatalogUpdated: 'catalog.updated',
   /** Shu PC'dagi buyurtma holati o'zgardi */
   OrderUpdated: 'order.updated',
+  /** Mahalliy tarmoqni skanerlash (LanScanRequestPayload) — javob `agent.lanScanResult` */
+  PcLanScan: 'pc.lanScan',
 } as const;
 
 export const AgentToServerEvent = {
@@ -39,6 +41,10 @@ export const AgentToServerEvent = {
   CatalogGet: 'catalog.get',
   /** ack: { ok: true, order } | { ok: false, error } */
   OrderCreate: 'order.create',
+  /** Kompyuter ma'lumoti (DeviceInfo): har ulanishda — nom, IP, ulanish turi, apparat */
+  Info: 'agent.info',
+  /** LAN skaneri natijasi (LanScanResultPayload) */
+  LanScanResult: 'agent.lanScanResult',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -47,6 +53,12 @@ export const ServerToAdminEvent = {
   PcHealth: 'pc.health',
   SessionUpdated: 'session.updated',
   OrderUpdated: 'order.updated',
+  /** Yangi yoki o'zgargan ulanish so'rovi (EnrollmentChangedPayload) */
+  PcEnrollment: 'pc.enrollment',
+  /** LAN skaneri tugadi (LanUpdatedPayload) */
+  LanUpdated: 'lan.updated',
+  /** Kompyuter ma'lumoti yangilandi (apparat o'zgargan bo'lishi mumkin) — { pcId, clubId } */
+  PcInfo: 'pc.info',
 } as const;
 
 export type ServerToAgentEventName = (typeof ServerToAgentEvent)[keyof typeof ServerToAgentEvent];

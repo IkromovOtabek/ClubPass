@@ -17,6 +17,8 @@ import {
   WsNamespace,
   agentHealthSchema,
   agentHelloSchema,
+  deviceInfoSchema,
+  lanScanResultSchema,
   clubAccessState,
   isClubUsable,
   orderCreateSchema,
@@ -28,6 +30,8 @@ import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { clientIp } from '../common/client-ip';
+import { LanService } from '../enrollment/lan.service';
 import { hashAgentKey } from '../realtime/agent-key';
 import { HttpException } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service';
@@ -40,6 +44,7 @@ import { SessionsService } from './sessions.service';
 interface AgentSocketData {
   pcId?: string;
   clubId?: string;
+  publicIp?: string | null;
 }
 type AgentSocket = Socket & { data: AgentSocketData };
 
@@ -60,6 +65,7 @@ export class AgentGateway
     private readonly catalog: CatalogService,
     private readonly orders: OrdersService,
     private readonly power: PcPowerService,
+    private readonly lan: LanService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -104,6 +110,7 @@ export class AgentGateway
 
       socket.data.pcId = pc.id;
       socket.data.clubId = pc.clubId;
+      socket.data.publicIp = clientIp(socket.handshake.address, socket.handshake.headers);
       await socket.join([pcRoom(pc.id), clubAgentsRoom(pc.clubId)]);
       this.realtime.registerAgent(pc.id, socket.id);
 
@@ -118,7 +125,7 @@ export class AgentGateway
             : PcStatus.IDLE;
       const updated = await this.prisma.pc.update({
         where: { id: pc.id },
-        data: { status, lastSeenAt: this.clock.now() },
+        data: { status, lastSeenAt: this.clock.now(), publicIp: socket.data.publicIp },
       });
 
       const ready: AgentReadyPayload = {
@@ -214,6 +221,25 @@ export class AgentGateway
       at: at.toISOString(),
     });
     return { ok: true };
+  }
+
+  /** Kompyuter ma'lumoti (har ulanishda): nom, tarmoq, apparat */
+  @SubscribeMessage(AgentToServerEvent.Info)
+  async info(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = deviceInfoSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    await this.lan.saveInfo(pcId, clubId, parsed.data, socket.data.publicIp ?? null);
+    return { ok: true };
+  }
+
+  /** LAN skaneri natijasi */
+  @SubscribeMessage(AgentToServerEvent.LanScanResult)
+  async lanScanResult(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = lanScanResultSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    return { ok: await this.lan.ingest(pcId, clubId, parsed.data) };
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

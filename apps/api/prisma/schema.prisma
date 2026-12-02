@@ -65,6 +65,22 @@ enum PaymentStatus {
   FAILED
 }
 
+enum NetConnectionType {
+  ETHERNET
+  WIFI
+  OTHER
+  UNKNOWN
+}
+
+enum EnrollmentStatus {
+  /// Tokensiz: klub hali ma'lum emas, agent ekranida kod
+  UNCLAIMED
+  /// Klubga bog'langan, admin tasdig'ini kutmoqda
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum PcStatus {
   OFFLINE
   IDLE
@@ -217,7 +233,7 @@ model Club {
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
-  owner          User           @relation(fields: [ownerId], references: [id])
+  owner          User            @relation(fields: [ownerId], references: [id])
   zones          Zone[]
   pcs            Pc[]
   staff          Staff[]
@@ -231,6 +247,9 @@ model Club {
   orders         Order[]
   shifts         CashShift[]
   bookings       Booking[]
+  enrollTokens   PcEnrollToken[]
+  enrollments    PcEnrollment[]
+  lanDevices     LanDevice[]
 }
 
 model Zone {
@@ -288,21 +307,34 @@ model Package {
 }
 
 model Pc {
-  id           String    @id @default(uuid()) @db.Uuid
-  clubId       String    @db.Uuid
-  zoneId       String    @db.Uuid
-  number       Int
+  id                String             @id @default(uuid()) @db.Uuid
+  clubId            String             @db.Uuid
+  zoneId            String             @db.Uuid
+  number            Int
   /// Agent kaliti faqat hash ko'rinishida (sha256). Ro'yxatdan o'tmagan PC'da null.
-  agentKeyHash String?   @unique
-  status       PcStatus  @default(OFFLINE)
-  lastSeenAt   DateTime?
+  agentKeyHash      String?            @unique
+  status            PcStatus           @default(OFFLINE)
+  lastSeenAt        DateTime?
   /// Wake-on-LAN uchun tarmoq kartasi MAC manzili (AA:BB:CC:DD:EE:FF): agent yuboradi yoki admin kiritadi
-  macAddress   String?
+  macAddress        String?
   /// Agentning oxirgi holati (`agent.health`, macAddress'siz) va vaqti
-  health       Json?
-  healthAt     DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  health            Json?
+  healthAt          DateTime?
+  /// Agent yuborgan ma'lumot (`agent.info`): kompyuter nomi, tarmoq, apparat
+  hostname          String?
+  localIp           String?
+  /// Agent ulangan tashqi IP (klub tarmog'ini aniqlash uchun)
+  publicIp          String?
+  connectionType    NetConnectionType?
+  linkSpeedMbps     Int?
+  agentVersion      String?
+  /// DeviceHardware: osVersion, cpu, ramGb, gpu, diskGb
+  hardware          Json?
+  hardwareAt        DateTime?
+  /// Protsessor/videokarta/RAM o'zgargan payt (admin ko'rib chiqqach null)
+  hardwareChangedAt DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
   club     Club      @relation(fields: [clubId], references: [id])
   zone     Zone      @relation(fields: [zoneId], references: [id])
@@ -550,4 +582,78 @@ model Booking {
   @@index([clubId, startsAt])
   @@index([userId, status])
   @@index([status, startsAt])
+}
+
+/// Klub o'rnatish tokeni: agent shu bilan o'zini tanitadi ("Yangi kompyuterlar"ga tushadi)
+model PcEnrollToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  clubId      String    @db.Uuid
+  /// sha256(token) — token faqat yaratilganda bir marta ko'rsatiladi
+  tokenHash   String    @unique
+  /// Ko'rsatish uchun boshi (cpe_xxxx)
+  tokenPrefix String
+  createdById String?   @db.Uuid
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  usedCount   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  club        Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  enrollments PcEnrollment[]
+
+  @@index([clubId])
+}
+
+/// Ulanishni kutayotgan qurilma (agent o'rnatilgan, kalit hali yo'q)
+model PcEnrollment {
+  id             String            @id @default(uuid()) @db.Uuid
+  /// UNCLAIMED'da null
+  clubId         String?           @db.Uuid
+  tokenId        String?           @db.Uuid
+  /// Agent yaratgan qurilma identifikatori
+  deviceId       String            @unique @db.Uuid
+  /// sha256(deviceSecret)
+  secretHash     String
+  status         EnrollmentStatus
+  /// Tokensiz ulanish kodi (agent ekranida)
+  claimCode      String?           @unique
+  claimExpiresAt DateTime?
+  hostname       String
+  macAddress     String?
+  localIp        String?
+  publicIp       String?
+  connectionType NetConnectionType @default(UNKNOWN)
+  linkSpeedMbps  Int?
+  agentVersion   String?
+  hardware       Json?
+  /// Tasdiqlangach bog'langan kompyuter
+  pcId           String?           @db.Uuid
+  decidedById    String?           @db.Uuid
+  decidedAt      DateTime?
+  lastSeenAt     DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  club  Club?          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  token PcEnrollToken? @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  @@index([clubId, status])
+}
+
+/// LAN skaneri topgan qurilma (agent o'rnatilmagan kompyuterlarni ko'rsatish uchun)
+model LanDevice {
+  id          String   @id @default(uuid()) @db.Uuid
+  clubId      String   @db.Uuid
+  mac         String
+  ip          String
+  hostname    String?
+  /// Qaysi PC agenti topgan
+  seenByPcId  String?  @db.Uuid
+  scanId      String?  @db.Uuid
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, mac])
 }

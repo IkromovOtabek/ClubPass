@@ -20,6 +20,25 @@ public enum ShellMode
 
     /// <summary>Ochiq: PIN bilan lokal texnik rejim</summary>
     TechMode,
+
+    /// <summary>Qulf: kompyuter hali klubga ulanmagan — ulanish kodi yoki admin tasdig'ini kutish</summary>
+    Enrolling,
+}
+
+/// <summary>Ulanish kutilayotgan ekran ma'lumoti (<see cref="ShellMode.Enrolling"/>)</summary>
+public sealed record EnrollView
+{
+    /// <summary><see cref="Protocol.EnrollmentStatus"/>; server hali javob bermagan bo'lsa null</summary>
+    public string? Status { get; init; }
+
+    /// <summary>UNCLAIMED: ekrandagi 8 belgili kod</summary>
+    public string? ClaimCode { get; init; }
+
+    public DateTimeOffset? ClaimExpiresAt { get; init; }
+    public string? ClubName { get; init; }
+    public string? Hostname { get; init; }
+    public string? MacAddress { get; init; }
+    public string? LocalIp { get; init; }
 }
 
 /// <summary>Service → Shell: ekranda nima ko'rsatilishi kerak (IPC orqali yuboriladi).</summary>
@@ -74,5 +93,33 @@ public sealed record ShellView
     /// <summary>Naqd, summa bilan ochilgan sessiya: mijoz bergan summa</summary>
     public long? PrepaidAmountTiyin { get; init; }
 
-    public bool IsLocked => Mode is ShellMode.Connecting or ShellMode.Locked or ShellMode.Maintenance;
+    /// <summary>Faqat <see cref="ShellMode.Enrolling"/> rejimida</summary>
+    public EnrollView? Enrollment { get; init; }
+
+    /// <summary>Ulanishni kutish ekrani (xizmat ulanish siklidan har javobda yuboradi)</summary>
+    public static ShellView ForEnrollment(Net.EnrollProgress progress, Protocol.DeviceInfo info, string serverUrl)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        ArgumentNullException.ThrowIfNull(info);
+        var state = progress.State;
+        return new ShellView
+        {
+            Mode = ShellMode.Enrolling,
+            Connected = progress.Online,
+            ClubName = state?.ClubName,
+            ServerUrl = serverUrl.TrimEnd('/'),
+            Enrollment = new EnrollView
+            {
+                Status = state?.Status,
+                ClaimCode = state?.Status == Protocol.EnrollmentStatus.Unclaimed ? state.ClaimCode : null,
+                ClaimExpiresAt = state?.Status == Protocol.EnrollmentStatus.Unclaimed ? state.ClaimExpiresAt : null,
+                ClubName = state?.ClubName,
+                Hostname = info.Hostname,
+                MacAddress = info.MacAddress,
+                LocalIp = info.LocalIp,
+            },
+        };
+    }
+
+    public bool IsLocked => Mode is ShellMode.Connecting or ShellMode.Locked or ShellMode.Maintenance or ShellMode.Enrolling;
 }

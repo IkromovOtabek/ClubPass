@@ -20,6 +20,9 @@ public static class ServerToAgent
     public const string PcWake = "pc.wake";
     public const string CatalogUpdated = "catalog.updated";
     public const string OrderUpdated = "order.updated";
+
+    /// <summary>Mahalliy tarmoqni skanerlash — javob `agent.lanScanResult`</summary>
+    public const string PcLanScan = "pc.lanScan";
 }
 
 public static class AgentToServer
@@ -30,6 +33,12 @@ public static class AgentToServer
     public const string SessionEndRequest = "session.endRequest";
     public const string CatalogGet = "catalog.get";
     public const string OrderCreate = "order.create";
+
+    /// <summary>Kompyuter ma'lumoti (<see cref="DeviceInfo"/>) — har ulanishda `agent.ready`dan keyin</summary>
+    public const string Info = "agent.info";
+
+    /// <summary>LAN skaneri natijasi (<see cref="LanScanResultPayload"/>)</summary>
+    public const string LanScanResult = "agent.lanScanResult";
 }
 
 public static class AgentProtocol
