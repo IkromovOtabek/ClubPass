@@ -9,7 +9,13 @@ import { useToast } from '@/components/toast';
 import { getToken } from './api';
 import { announce } from './speech';
 import { clubKey, useClub } from './club';
-import type { OrderView, Pc, PcStatusPayload, SessionUpdatedPayload } from './types';
+import type {
+  OrderView,
+  Pc,
+  PcHealthPayload,
+  PcStatusPayload,
+  SessionUpdatedPayload,
+} from './types';
 
 /** API manzili (WS to'g'ridan-to'g'ri ulanadi; HTTP esa Next proksisi orqali) */
 const WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
@@ -71,6 +77,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         list?.map((pc) =>
           pc.id === p.pcId ? { ...pc, status: p.status, lastSeenAt: p.lastSeenAt } : pc,
         ),
+      );
+    });
+
+    socket.on(ServerToAdminEvent.PcHealth, (h: PcHealthPayload) => {
+      if (h.clubId !== clubId) return;
+      qc.setQueryData<Pc[]>(clubKey(clubId, 'pcs'), (list) =>
+        list?.map((pc) => (pc.id === h.pcId ? { ...pc, health: h.health, healthAt: h.at } : pc)),
       );
     });
 

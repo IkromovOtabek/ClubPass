@@ -24,7 +24,7 @@ import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
-import { WS_URL, useAgent, type AgentSession, type AgentView } from './use-agent';
+import { WS_URL, useAgent, type AgentSession, type AgentView, type FaultSim } from './use-agent';
 import {
   DEFAULT_SETTINGS,
   SettingsBar,
@@ -70,7 +70,8 @@ function useQrImage(value: string | undefined): string | null {
  */
 export function PcPreview() {
   const key = useSearchParams().get('key') ?? 'dev-agent-pc-3';
-  const { view, requestEnd, order } = useAgent(key);
+  const [faults, setFaults] = useState<FaultSim>({ disk: false, hot: false, mouse: false });
+  const { view, requestEnd, order } = useAgent(key, faults);
   const now = useNow() + view.clockOffset;
   const s = view.session;
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
@@ -83,6 +84,19 @@ export function PcPreview() {
     () => false,
   );
   if (!mounted) return null;
+
+  // Admin o'chirgan: qora ekran (boshqa tabdagi PC orqali WoL kelguncha)
+  if (!view.powered) {
+    return (
+      <div className="fixed inset-0 grid place-items-center bg-black text-white/40">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Power className="h-12 w-12" />
+          <div className="text-lg">{t('pcsim.poweredOff')}</div>
+          <div className="max-w-md text-xs text-white/30">{t('pcsim.poweredOffHint')}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -113,6 +127,20 @@ export function PcPreview() {
           >
             {t('pcsim.openMiniApp')}
           </a>
+        )}
+        {/* Dev: nosozlikni simulyatsiya qilish (admin zalida ko'rinadi) */}
+        {(['disk', 'hot', 'mouse'] as const).map((f) => (
+          <label key={f} className="flex cursor-pointer items-center gap-1">
+            <input
+              type="checkbox"
+              checked={faults[f]}
+              onChange={(e) => setFaults((v) => ({ ...v, [f]: e.target.checked }))}
+            />
+            {t(`pcsim.fault.${f}`)}
+          </label>
+        ))}
+        {view.lastWake && (
+          <span className="text-cyan-300">{t('pcsim.wolSent', { mac: view.lastWake.mac })}</span>
         )}
       </div>
       <div className="relative flex min-h-0 flex-1">

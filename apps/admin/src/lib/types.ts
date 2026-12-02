@@ -1,5 +1,12 @@
 // API javoblari (pul — tiyin satri, sana — ISO satr)
-export type { OrderView, PcStatusPayload, SessionUpdatedPayload } from '@clubpass/shared';
+export type {
+  OrderView,
+  PcHealthPayload,
+  PcStatusPayload,
+  SessionUpdatedPayload,
+} from '@clubpass/shared';
+import type { PcHealthPayload } from '@clubpass/shared';
+export type PcHealth = PcHealthPayload['health'];
 
 export type StaffRole = 'OWNER' | 'ADMIN' | 'CASHIER';
 export type PcStatus = 'OFFLINE' | 'IDLE' | 'IN_USE' | 'MAINTENANCE';
@@ -42,6 +49,11 @@ export interface Pc {
   status: PcStatus;
   lastSeenAt: string | null;
   hasAgent: boolean;
+  /** Wake-on-LAN uchun */
+  macAddress: string | null;
+  /** Agentning oxirgi holati (agent.health) */
+  health: PcHealth | null;
+  healthAt: string | null;
 }
 
 export interface AdminSession {

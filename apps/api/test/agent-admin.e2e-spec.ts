@@ -338,4 +338,131 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .expect(403);
     });
   });
+  describe("PC holati va quvvat (nosozliklar, o'chirish, Wake-on-LAN)", () => {
+    /** Shu klubga ikkinchi PC (relay) */
+    async function secondPc(clubId: string, zoneId: string) {
+      const key = 'test-agent-' + randomUUID();
+      const pc = await prisma.pc.create({
+        data: { clubId, zoneId, number: 8, agentKeyHash: hashAgentKey(key) },
+      });
+      return { pc, key };
+    }
+
+    it("holat saqlanadi, MAC yoziladi, nosozliklar ro'yxatda; kassir PATCH qila olmaydi", async () => {
+      const { agentKey, auth, pc, club } = await setup();
+      const agent = await connect(agentKey);
+      expect(
+        await agent.health({
+          macAddress: 'aa-bb-cc-dd-ee-01',
+          diskFreePct: 4,
+          cpuTempC: 70,
+          mouse: false,
+          keyboard: true,
+        }),
+      ).toEqual({ ok: true });
+      expect(await agent.health({ diskFreePct: 500 } as never)).toEqual({ ok: false });
+
+      const list = await http
+        .get('/clubs/' + club.id + '/pcs')
+        .set(auth)
+        .expect(200);
+      const row = (list.body as { id: string; macAddress: string; health: unknown }[]).find(
+        (p) => p.id === pc.id,
+      )!;
+      expect(row.macAddress).toBe('AA:BB:CC:DD:EE:01');
+      expect(row.health).toEqual({ diskFreePct: 4, cpuTempC: 70, mouse: false, keyboard: true });
+
+      // MAC qo'lda: noto'g'ri format — 400, null bilan o'chiriladi
+      await http
+        .patch('/clubs/' + club.id + '/pcs/' + pc.id)
+        .set(auth)
+        .send({ macAddress: 'xyz' })
+        .expect(400);
+      await http
+        .patch('/clubs/' + club.id + '/pcs/' + pc.id)
+        .set(auth)
+        .send({ macAddress: null })
+        .expect(200);
+    });
+
+    it("o'chirish buyrug'i agentga boradi", async () => {
+      const { agentKey, auth, base } = await setup();
+      const agent = await connect(agentKey);
+      const shutdown = waitFor(agent, 'pc.shutdown');
+      await http
+        .post(base + '/command')
+        .set(auth)
+        .send({ action: 'shutdown' })
+        .expect(200);
+      await shutdown;
+    });
+
+    it("yoqish: boshqa onlayn PC orqali WoL; MAC yoki relay bo'lmasa 409", async () => {
+      const { agentKey, auth, base, pc, club } = await setup();
+      // PC onlayn — yoqib bo'lmaydi
+      const target = await connect(agentKey);
+      await http
+        .post(base + '/command')
+        .set(auth)
+        .send({ action: 'wake' })
+        .expect(409);
+      target.disconnect();
+      await new Promise((r) => setTimeout(r, 100));
+
+      // MAC yo'q
+      await http
+        .post(base + '/command')
+        .set(auth)
+        .send({ action: 'wake' })
+        .expect(409);
+      await prisma.pc.update({ where: { id: pc.id }, data: { macAddress: 'AA:BB:CC:DD:EE:07' } });
+      // Relay yo'q (klubda boshqa onlayn PC yo'q)
+      await http
+        .post(base + '/command')
+        .set(auth)
+        .send({ action: 'wake' })
+        .expect(409);
+
+      const relayPc = await secondPc(club.id, pc.zoneId);
+      const relay = await connect(relayPc.key);
+      const wake = waitFor<{ targetPcId: string; mac: string }>(relay, 'pc.wake');
+      const res = await http
+        .post(base + '/command')
+        .set(auth)
+        .send({ action: 'wake' })
+        .expect(200);
+      expect(res.body.relayPcIds).toEqual([relayPc.pc.id]);
+      expect(await wake).toEqual({ targetPcId: pc.id, mac: 'AA:BB:CC:DD:EE:07' });
+    });
+
+    it("o'chiq PC'ga naqd sessiya: yoqiladi, agent ulanganda avtomatik ochiladi", async () => {
+      const { agentKey, auth, base, pc, club } = await setup('ADMIN');
+      await prisma.pc.update({ where: { id: pc.id }, data: { macAddress: 'AA:BB:CC:DD:EE:17' } });
+      const relayPc = await secondPc(club.id, pc.zoneId);
+      const relay = await connect(relayPc.key);
+      await http
+        .post('/clubs/' + club.id + '/shifts')
+        .set(auth)
+        .send({})
+        .expect(201);
+
+      const wake = waitFor(relay, 'pc.wake');
+      const res = await http
+        .post(base + '/cash-session')
+        .set(auth)
+        .send({ prepaidMinutes: 10 })
+        .expect(201);
+      expect(res.body).toMatchObject({ pending: true, relayPcIds: [relayPc.pc.id] });
+      await wake;
+
+      // Kompyuter yondi — agent ulanadi va sessiya o'zi ochiladi
+      const agent = new FakeAgent({ serverUrl, agentKey, timers: false });
+      agents.push(agent);
+      const unlocked = waitFor<{ payMode: string; prepaidMinutes: number }>(agent, 'unlocked');
+      await agent.connect();
+      expect(await unlocked).toMatchObject({ payMode: 'CASH', prepaidMinutes: 10 });
+      const s = await prisma.session.findFirstOrThrow({ where: { pcId: pc.id } });
+      expect(s.status).toBe(SessionStatus.ACTIVE);
+    });
+  });
 });

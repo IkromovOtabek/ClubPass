@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   ServerToAdminEvent,
   type OrderView,
+  type PcHealthPayload,
   type PcStatusPayload,
   type ServerToAgentEventName,
   type SessionUpdatedPayload,
@@ -73,6 +74,10 @@ export class RealtimeService {
 
   pcStatus(payload: PcStatusPayload): void {
     this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.PcStatus, payload);
+  }
+
+  pcHealth(payload: PcHealthPayload): void {
+    this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.PcHealth, payload);
   }
 
   orderUpdated(payload: OrderView): void {

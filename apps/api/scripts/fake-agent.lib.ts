@@ -12,12 +12,14 @@ import {
   agentConfigSchema,
   agentReadySchema,
   pcLockSchema,
+  pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
   sessionStartSchema,
   sessionTickSchema,
   sessionWarningSchema,
   type AgentConfigPayload,
+  type AgentHealthPayload,
   type CatalogPayload,
   type OrderCreatePayload,
   type OrderView,
@@ -113,6 +115,15 @@ export class FakeAgent extends EventEmitter {
         this.record('pc.reboot', "qayta yuklash buyrug'i (soxta agent: hech narsa qilmaydi)");
         this.emit('pc.reboot');
       });
+      socket.on(ServerToAgentEvent.PcShutdown, () => {
+        this.record('pc.shutdown', "o'chirish buyrug'i");
+        this.emit('pc.shutdown');
+      });
+      socket.on(ServerToAgentEvent.PcWake, (raw: unknown) => {
+        const p = pcWakeSchema.parse(raw);
+        this.record('pc.wake', 'WoL -> ' + p.mac);
+        this.emit('pc.wake', p);
+      });
 
       socket.on(ServerToAgentEvent.CatalogUpdated, () => {
         this.record('catalog.updated', "katalog o'zgardi");
@@ -194,6 +205,13 @@ export class FakeAgent extends EventEmitter {
       sessionId: this.sessionId,
       ...input,
     })) as { ok: boolean; order?: OrderView; error?: string; status?: number };
+  }
+
+  /** Kompyuter holatini yuborish (agent.health). */
+  async health(payload: AgentHealthPayload): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.Health, payload)) as
+      { ok: boolean } | undefined;
+    return res ?? { ok: false };
   }
 
   async heartbeat(): Promise<void> {

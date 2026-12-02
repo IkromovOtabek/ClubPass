@@ -33,6 +33,7 @@ import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateAgentKey, hashAgentKey } from '../realtime/agent-key';
 import { RealtimeService } from '../realtime/realtime.service';
+import { PcPowerService } from '../sessions/pc-power.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { AgentPairingService } from './agent-pairing.service';
 import { ClubScopeService } from './club-scope.service';
@@ -45,6 +46,9 @@ const pcSelect = {
   number: true,
   status: true,
   lastSeenAt: true,
+  macAddress: true,
+  health: true,
+  healthAt: true,
   createdAt: true,
 } as const;
 
@@ -58,6 +62,7 @@ export class PcsController {
     private readonly sessions: SessionsService,
     private readonly pairing: AgentPairingService,
     private readonly shifts: ShiftsService,
+    private readonly power: PcPowerService,
   ) {}
 
   @Get()
@@ -100,6 +105,7 @@ export class PcsController {
     const data: Prisma.PcUncheckedUpdateInput = {};
     if (body.zoneId) data.zoneId = body.zoneId;
     if (body.number) data.number = body.number;
+    if (body.macAddress !== undefined) data.macAddress = body.macAddress;
     if (body.maintenance !== undefined) {
       if (pc.status === PcStatus.IN_USE) {
         throw new ConflictException("Band kompyuterni texnik rejimga o'tkazib bo'lmaydi");
@@ -127,6 +133,8 @@ export class PcsController {
    * - `lock` — faol sessiya bo'lsa majburan tugatadi (ADMIN), PC'ni oddiy qulf (QR) holatiga qaytaradi;
    * - `unlock` — sessiyasiz ochish (xodim uchun): PC texnik rejimga o'tadi, billing yo'q;
    * - `reboot` — kompyuterni qayta yuklash (band bo'lmasa).
+   * - `shutdown` — kompyuterni o'chirish (band bo'lmasa);
+   * - `wake` — o'chiq kompyuterni yoqish (Wake-on-LAN, klubdagi boshqa onlayn agent orqali).
    */
   @Post(':pcId/command')
   @HttpCode(HttpStatus.OK)
@@ -162,6 +170,13 @@ export class PcsController {
         this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
         if (updated.status === PcStatus.IDLE) await this.sessions.reissueQr(pcId);
       }
+    } else if (body.action === 'wake') {
+      // O'chiq PC: klubdagi boshqa onlayn agent orqali Wake-on-LAN
+      const res = await this.power.wake(pcId);
+      return {
+        ...(await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId }, select: pcSelect })),
+        ...res,
+      };
     } else {
       if (!online) throw new ConflictException('Agent ulanmagan');
       if (pc.status === PcStatus.IN_USE) {
@@ -174,6 +189,8 @@ export class PcsController {
         });
         this.realtime.toAgent(pcId, ServerToAgentEvent.PcUnlock);
         this.sessions.emitPc(pcId, clubId, updated.status, updated.lastSeenAt);
+      } else if (body.action === 'shutdown') {
+        this.realtime.toAgent(pcId, ServerToAgentEvent.PcShutdown);
       } else {
         this.realtime.toAgent(pcId, ServerToAgentEvent.PcReboot);
       }
@@ -194,8 +211,16 @@ export class PcsController {
     @CurrentAdmin() admin: AdminPrincipal,
     @Body(new ZodValidationPipe(openCashSessionSchema)) body: OpenCashSessionInput,
   ) {
-    await this.scope.pc(clubId, pcId);
+    const pc = await this.scope.pc(clubId, pcId);
     const shift = await this.shifts.requireOpen(clubId);
+    // O'chiq PC (MAC ma'lum): avval yoqiladi, agent ulanganda sessiya avtomatik ochiladi
+    if (pc.status === PcStatus.OFFLINE && !this.realtime.isAgentOnline(pcId) && pc.macAddress) {
+      return this.power.wakeAndStartCash(pcId, {
+        staffUserId: admin.userId,
+        shiftId: shift.id,
+        ...body,
+      });
+    }
     return this.sessions.startCash(pcId, admin.userId, shift.id, body);
   }
 

@@ -19,6 +19,10 @@ export const ServerToAgentEvent = {
   PcLock: 'pc.lock',
   PcUnlock: 'pc.unlock',
   PcReboot: 'pc.reboot',
+  /** Kompyuterni o'chirish (band bo'lmasa) */
+  PcShutdown: 'pc.shutdown',
+  /** Shu tarmoqdagi boshqa PC'ni uyg'otish: agent Wake-on-LAN paketini yuboradi */
+  PcWake: 'pc.wake',
   /** O'yinlar yoki menyu o'zgardi — agent `catalog.get` bilan qayta oladi */
   CatalogUpdated: 'catalog.updated',
   /** Shu PC'dagi buyurtma holati o'zgardi */
@@ -28,6 +32,8 @@ export const ServerToAgentEvent = {
 export const AgentToServerEvent = {
   Hello: 'agent.hello',
   Heartbeat: 'agent.heartbeat',
+  /** Kompyuter holati (har daqiqada): disk, harorat, sichqoncha/klaviatura, MAC */
+  Health: 'agent.health',
   SessionEndRequest: 'session.endRequest',
   /** ack: CatalogPayload */
   CatalogGet: 'catalog.get',
@@ -37,6 +43,8 @@ export const AgentToServerEvent = {
 
 export const ServerToAdminEvent = {
   PcStatus: 'pc.status',
+  /** PC nosozliklari o'zgardi */
+  PcHealth: 'pc.health',
   SessionUpdated: 'session.updated',
   OrderUpdated: 'order.updated',
 } as const;
@@ -222,6 +230,66 @@ export const agentHelloSchema = z.object({
   hostname: z.string().max(128).optional(),
 });
 export type AgentHelloPayload = z.infer<typeof agentHelloSchema>;
+
+// --- Kompyuter holati (nosozliklar) va Wake-on-LAN ---
+/** MAC manzil: AA:BB:CC:DD:EE:FF (katta harf, ":" bilan saqlanadi) */
+export const macAddressSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/,
+    "MAC manzil AA:BB:CC:DD:EE:FF ko'rinishida bo'lishi kerak",
+  )
+  .transform((v) => v.toUpperCase().replace(/-/g, ':'));
+
+/** `agent.health` — agent har daqiqada yuboradi; bilmagan maydonini yubormaydi */
+export const agentHealthSchema = z.object({
+  macAddress: macAddressSchema.optional(),
+  cpuTempC: z.number().min(-20).max(150).optional(),
+  diskFreePct: z.number().min(0).max(100).optional(),
+  ramUsedPct: z.number().min(0).max(100).optional(),
+  mouse: z.boolean().optional(),
+  keyboard: z.boolean().optional(),
+  pingMs: z.number().int().min(0).max(60_000).optional(),
+});
+export type AgentHealthPayload = z.infer<typeof agentHealthSchema>;
+
+export const PcIssueValues = [
+  'DISK_LOW',
+  'CPU_HOT',
+  'RAM_HIGH',
+  'NO_MOUSE',
+  'NO_KEYBOARD',
+  'SLOW_NET',
+] as const;
+export type PcIssue = (typeof PcIssueValues)[number];
+
+/** Holatdan nosozliklar ro'yxati (server va admin panel bir xil qoida bilan) */
+export function pcIssues(h: Omit<AgentHealthPayload, 'macAddress'> | null | undefined): PcIssue[] {
+  if (!h) return [];
+  const out: PcIssue[] = [];
+  if (h.diskFreePct !== undefined && h.diskFreePct < 10) out.push('DISK_LOW');
+  if (h.cpuTempC !== undefined && h.cpuTempC >= 85) out.push('CPU_HOT');
+  if (h.ramUsedPct !== undefined && h.ramUsedPct >= 95) out.push('RAM_HIGH');
+  if (h.mouse === false) out.push('NO_MOUSE');
+  if (h.keyboard === false) out.push('NO_KEYBOARD');
+  if (h.pingMs !== undefined && h.pingMs >= 150) out.push('SLOW_NET');
+  return out;
+}
+
+/** Admin'ga: PC holati va nosozliklari */
+export const pcHealthSchema = z.object({
+  pcId: z.uuid(),
+  clubId: z.uuid(),
+  health: agentHealthSchema.omit({ macAddress: true }),
+  issues: z.array(z.enum(PcIssueValues)),
+  at: isoDate,
+});
+export type PcHealthPayload = z.infer<typeof pcHealthSchema>;
+
+/** `pc.wake` — relay agentga: shu MAC'ga magic packet yuborsin */
+export const pcWakeSchema = z.object({ targetPcId: z.uuid(), mac: macAddressSchema });
+export type PcWakePayload = z.infer<typeof pcWakeSchema>;
 
 export const sessionEndRequestSchema = z.object({ sessionId: z.uuid() });
 export type SessionEndRequestPayload = z.infer<typeof sessionEndRequestSchema>;

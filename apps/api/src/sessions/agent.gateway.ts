@@ -15,8 +15,10 @@ import {
   ServerToAgentEvent,
   SessionEndReason,
   WsNamespace,
+  agentHealthSchema,
   agentHelloSchema,
   orderCreateSchema,
+  pcIssues,
   sessionEndRequestSchema,
   type AgentReadyPayload,
 } from '@clubpass/shared';
@@ -30,6 +32,7 @@ import { CatalogService } from '../catalog/catalog.service';
 import { parseAgentPin } from '../clubs/agent-pin';
 import { OrdersService } from '../orders/orders.service';
 import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
+import { PcPowerService } from './pc-power.service';
 import { SessionsService } from './sessions.service';
 
 interface AgentSocketData {
@@ -54,6 +57,7 @@ export class AgentGateway
     private readonly config: ConfigService<Env, true>,
     private readonly catalog: CatalogService,
     private readonly orders: OrdersService,
+    private readonly power: PcPowerService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -128,6 +132,8 @@ export class AgentGateway
       }
       this.sessions.emitPc(pc.id, pc.clubId, updated.status, updated.lastSeenAt);
       this.logger.log('Agent ulandi: PC #' + pc.number + ' (' + pc.club.name + ')');
+      // Admin o'chiq PC'ga sessiya ochgan bo'lsa (yoqib ochish) — endi ochiladi
+      await this.power.onAgentReady(pc.id, status);
     } catch (err) {
       this.logger.warn('Agent ulanishi rad etildi: ' + (err as Error).message);
       socket.disconnect(true);
@@ -172,6 +178,28 @@ export class AgentGateway
       data: { lastSeenAt: this.clock.now() },
     });
     return { ok: true, serverTime: this.clock.now().toISOString() };
+  }
+
+  /** Kompyuter holati: saqlanadi (MAC alohida), admin panelga nosozliklar bilan yuboriladi. */
+  @SubscribeMessage(AgentToServerEvent.Health)
+  async health(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentHealthSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    const { macAddress, ...health } = parsed.data;
+    const at = this.clock.now();
+    await this.prisma.pc.update({
+      where: { id: pcId },
+      data: { health, healthAt: at, lastSeenAt: at, ...(macAddress && { macAddress }) },
+    });
+    this.realtime.pcHealth({
+      pcId,
+      clubId,
+      health,
+      issues: pcIssues(health),
+      at: at.toISOString(),
+    });
+    return { ok: true };
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

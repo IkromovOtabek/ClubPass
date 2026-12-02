@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { positiveTiyinSchema } from './money';
-import { SessionPayModeValues, pcBackgroundSchema } from './ws-events';
+import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
 
 // --- Auth ---
 export const adminLoginSchema = z.object({
@@ -75,6 +75,8 @@ export const updatePcSchema = z
     number: z.number().int().min(1).max(9999),
     /** Faqat texnik rejimga o'tkazish/chiqarish. OFFLINE/IDLE/IN_USE'ni tizim boshqaradi. */
     maintenance: z.boolean(),
+    /** Wake-on-LAN uchun tarmoq kartasi MAC manzili (agent ham yuboradi); null — o'chirish */
+    macAddress: macAddressSchema.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
@@ -108,8 +110,8 @@ export const submitContactSchema = z.object({
 export type SubmitContactInput = z.infer<typeof submitContactSchema>;
 
 // --- Agent (Windows) ---
-/** Admin paneldagi PC amallari: qulflash, (sessiyasiz) ochish, qayta yuklash */
-export const PcCommandValues = ['lock', 'unlock', 'reboot'] as const;
+/** Admin paneldagi PC amallari: qulflash, (sessiyasiz) ochish, qayta yuklash, o'chirish, yoqish (WoL) */
+export const PcCommandValues = ['lock', 'unlock', 'reboot', 'shutdown', 'wake'] as const;
 export const pcCommandSchema = z.object({ action: z.enum(PcCommandValues) });
 export type PcCommandInput = z.infer<typeof pcCommandSchema>;
 

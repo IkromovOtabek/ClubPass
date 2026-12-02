@@ -237,6 +237,11 @@ model Pc {
   agentKeyHash String?   @unique
   status       PcStatus  @default(OFFLINE)
   lastSeenAt   DateTime?
+  /// Wake-on-LAN uchun tarmoq kartasi MAC manzili (AA:BB:CC:DD:EE:FF): agent yuboradi yoki admin kiritadi
+  macAddress   String?
+  /// Agentning oxirgi holati (`agent.health`, macAddress'siz) va vaqti
+  health       Json?
+  healthAt     DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

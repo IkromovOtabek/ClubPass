@@ -11,6 +11,7 @@ import {
   agentReadySchema,
   catalogSchema,
   pcLockSchema,
+  pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
   sessionStartSchema,
@@ -54,6 +55,17 @@ export interface AgentView {
   clockOffset: number;
   /** Klub sozlamasidagi ekran foni (null — standart) */
   background: string | null;
+  /** false — admin o'chirgan (pc.shutdown); WoL signali kelganda qayta "yonadi" */
+  powered: boolean;
+  /** Relay sifatida yuborilgan oxirgi WoL (dev ko'rinish uchun) */
+  lastWake?: { mac: string; at: number };
+}
+
+/** Dev: nosozlikni simulyatsiya qilish */
+export interface FaultSim {
+  disk: boolean;
+  hot: boolean;
+  mouse: boolean;
 }
 
 const initial: AgentView = {
@@ -63,17 +75,71 @@ const initial: AgentView = {
   orders: [],
   clockOffset: 0,
   background: null,
+  powered: true,
 };
+
+/** Dev: PC raqamidan barqaror soxta MAC (02:… — mahalliy boshqariladigan manzil) */
+export function devMac(pcNumber: number): string {
+  return (
+    '02:CB:00:00:' +
+    [pcNumber >> 8, pcNumber & 255]
+      .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
+      .join(':')
+  );
+}
+
+/** Brauzer tablari orasida WoL "magic packet" o'rnini bosadi */
+const WOL_CHANNEL = 'clubpass-dev-wol';
 
 /**
  * Brauzerdagi soxta agent: haqiqiy .NET agenti bilan bir xil WS hodisalari.
  * paidUntil imzosi bu yerda tekshirilmaydi — bu faqat ko'rinish uchun dev vosita.
  */
-export function useAgent(agentKey: string) {
+const NO_FAULTS: FaultSim = { disk: false, hot: false, mouse: false };
+
+export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
   const [view, setView] = useState<AgentView>(initial);
+  const [bootId, setBootId] = useState(0);
   const socketRef = useRef<Socket | null>(null);
+  const macRef = useRef<string | null>(null);
+  const poweredRef = useRef(true);
+  const faultsRef = useRef(faults);
+
+  // Holat: ulanganda, har daqiqada va dev nosozlik o'zgarganda yuboriladi
+  const sendHealth = () => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    const f = faultsRef.current;
+    socket.emit(AgentToServerEvent.Health, {
+      ...(macRef.current && { macAddress: macRef.current }),
+      cpuTempC: f.hot ? 92 : 58,
+      diskFreePct: f.disk ? 4 : 42,
+      ramUsedPct: 47,
+      mouse: !f.mouse,
+      keyboard: true,
+    });
+  };
+  useEffect(() => {
+    faultsRef.current = faults;
+    sendHealth();
+  }, [faults]);
+
+  // O'chiq "kompyuter" WoL signalini kutadi (boshqa tabdagi relay yuboradi)
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(WOL_CHANNEL);
+    ch.onmessage = (e: MessageEvent<{ mac: string }>) => {
+      if (!poweredRef.current && e.data.mac === macRef.current) {
+        poweredRef.current = true;
+        setView((v) => ({ ...v, powered: true, conn: 'connecting' }));
+        setBootId((n) => n + 1);
+      }
+    };
+    return () => ch.close();
+  }, []);
 
   useEffect(() => {
+    if (!poweredRef.current) return;
     const socket = io(WS_URL + WsNamespace.Agent, {
       auth: { agentKey },
       transports: ['websocket'],
@@ -94,6 +160,8 @@ export function useAgent(agentKey: string) {
     socket.on('disconnect', () => patch({ conn: 'offline' }));
     socket.on(ServerToAgentEvent.Ready, (raw: unknown) => {
       const ready = agentReadySchema.parse(raw);
+      macRef.current = devMac(ready.number);
+      setTimeout(sendHealth, 0);
       patch({
         conn: 'online',
         error: undefined,
@@ -158,6 +226,22 @@ export function useAgent(agentKey: string) {
     socket.on(ServerToAgentEvent.SessionEnd, (raw: unknown) => {
       patch({ session: undefined, endedReason: sessionEndSchema.parse(raw).reason });
     });
+    socket.on(ServerToAgentEvent.PcShutdown, () => {
+      // "Kompyuter o'chdi": aloqa uziladi, ekran qora
+      poweredRef.current = false;
+      patch({ powered: false, session: undefined, freeUnlock: false, conn: 'offline' });
+      socket.disconnect();
+    });
+    socket.on(ServerToAgentEvent.PcWake, (raw: unknown) => {
+      // Relay: shu tarmoqdagi PC'ga magic packet (dev — BroadcastChannel)
+      const p = pcWakeSchema.parse(raw);
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(WOL_CHANNEL);
+        ch.postMessage({ mac: p.mac });
+        ch.close();
+      }
+      patch({ lastWake: { mac: p.mac, at: Date.now() } });
+    });
     socket.on(ServerToAgentEvent.OrderUpdated, (raw: unknown) => {
       const o = raw as OrderView;
       patch((v) => ({ orders: [o, ...v.orders.filter((x) => x.id !== o.id)] }));
@@ -167,12 +251,14 @@ export function useAgent(agentKey: string) {
       () => socket.connected && socket.emit(AgentToServerEvent.Heartbeat, {}),
       AGENT_HEARTBEAT_SEC * 1000,
     );
+    const healthTimer = setInterval(sendHealth, 60_000);
     return () => {
       clearInterval(hb);
+      clearInterval(healthTimer);
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [agentKey]);
+  }, [agentKey, bootId]);
 
   const requestEnd = async (sessionId: string) => {
     await socketRef.current?.emitWithAck(AgentToServerEvent.SessionEndRequest, { sessionId });

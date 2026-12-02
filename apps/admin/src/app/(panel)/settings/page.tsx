@@ -724,13 +724,15 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
 function PcDialog({ pc, zones, onClose }: { pc: Pc | null; zones: Zone[]; onClose: () => void }) {
   const [zoneId, setZoneId] = useState(pc?.zoneId ?? zones[0]?.id ?? '');
   const [number, setNumber] = useState(pc ? String(pc.number) : '');
+  const [mac, setMac] = useState(pc?.macAddress ?? '');
   const n = Number(number);
-  const valid = Number.isInteger(n) && n >= 1 && n <= 9999 && !!zoneId;
+  const macOk = mac.trim() === '' || MAC_RE.test(mac.trim());
+  const valid = Number.isInteger(n) && n >= 1 && n <= 9999 && !!zoneId && macOk;
   const save = useClubMutation<void>(
     () => ({
       path: pc ? `/pcs/${pc.id}` : '/pcs',
       method: pc ? 'PATCH' : 'POST',
-      body: { zoneId, number: n },
+      body: pc ? { zoneId, number: n, macAddress: mac.trim() || null } : { zoneId, number: n },
     }),
     { invalidate: ['pcs', 'zones'], success: t('common.saved'), onSuccess: onClose },
   );
@@ -738,7 +740,7 @@ function PcDialog({ pc, zones, onClose }: { pc: Pc | null; zones: Zone[]; onClos
     <Dialog
       open
       onClose={onClose}
-      title={pc ? 'PC #' + pc.number : t('settings.addPc')}
+      title={pc ? t('pc.title', { n: pc.number }) : t('settings.addPc')}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -768,7 +770,24 @@ function PcDialog({ pc, zones, onClose }: { pc: Pc | null; zones: Zone[]; onClos
             ))}
           </Select>
         </Field>
+        {pc && (
+          <Field
+            label={t('settings.mac')}
+            hint={t('settings.macHint')}
+            error={macOk ? null : t('settings.macInvalid')}
+          >
+            <Input
+              className="font-mono"
+              value={mac}
+              placeholder="AA:BB:CC:DD:EE:FF"
+              maxLength={17}
+              onChange={(e) => setMac(e.target.value)}
+            />
+          </Field>
+        )}
       </div>
     </Dialog>
   );
 }
+
+const MAC_RE = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;

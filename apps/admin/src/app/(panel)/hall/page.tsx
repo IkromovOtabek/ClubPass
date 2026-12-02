@@ -17,6 +17,7 @@ import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/
 import { useActiveSessions, useClubMutation, usePcs, useShift, useZones } from '@/lib/queries';
 import type { AdminSession, Pc } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { pcIssues } from '@clubpass/shared';
 import { t } from '@/i18n';
 import {
   Badge,
@@ -224,10 +225,15 @@ function PcCard({
   const [menu, setMenu] = useState(false);
   const n = pc.number;
 
-  const command = useClubMutation<'lock' | 'unlock' | 'reboot'>(
+  const command = useClubMutation<'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake'>(
     (action) => ({ path: `/pcs/${pc.id}/command`, body: { action } }),
-    { invalidate: ['pcs', 'activeSessions', 'sessions'], success: t('hall.done') },
+    {
+      invalidate: ['pcs', 'activeSessions', 'sessions'],
+      success: (_r, action) => (action === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
+    },
   );
+  const offlineWithMac = pc.status === 'OFFLINE' && !!pc.macAddress;
+  const issues = pc.status === 'OFFLINE' ? [] : pcIssues(pc.health);
   const maintenance = useClubMutation<boolean>(
     (on) => ({ path: `/pcs/${pc.id}`, method: 'PATCH', body: { maintenance: on } }),
     { invalidate: ['pcs'], success: t('hall.done') },
@@ -245,6 +251,17 @@ function PcCard({
       label: t('hall.openCash'),
       run: onOpenCash,
       show: pc.status === 'IDLE',
+    },
+    {
+      // O'chiq PC: yoqiladi va agent ulanganda naqd sessiya avtomatik ochiladi
+      label: t('hall.wakeAndOpen'),
+      run: onOpenCash,
+      show: offlineWithMac,
+    },
+    {
+      label: t('hall.powerOn'),
+      run: () => command.mutate('wake'),
+      show: isManager && offlineWithMac,
     },
     {
       label: t('hall.endSession'),
@@ -289,6 +306,17 @@ function PcCard({
         onConfirm({ text: t('hall.rebootConfirm', { n }), run: () => command.mutate('reboot') }),
       show: isManager && (pc.status === 'IDLE' || pc.status === 'MAINTENANCE'),
     },
+    {
+      label: t('hall.powerOff'),
+      danger: true,
+      run: () =>
+        onConfirm({
+          text: t('hall.powerOffConfirm', { n }),
+          danger: true,
+          run: () => command.mutate('shutdown'),
+        }),
+      show: isManager && (pc.status === 'IDLE' || pc.status === 'MAINTENANCE'),
+    },
   ];
   const visible = actions.filter((a) => a.show);
   const primary = visible[0];
@@ -320,6 +348,17 @@ function PcCard({
         </div>
         <Badge tone={statusTone[pc.status]}>{t(`pc.status.${pc.status}`)}</Badge>
       </div>
+
+      {issues.length > 0 && (
+        <div className="border-danger/30 bg-danger/5 flex flex-wrap items-center gap-1.5 rounded-lg border px-2.5 py-1.5">
+          <AlertTriangle className="text-danger h-3.5 w-3.5 shrink-0" />
+          {issues.map((i) => (
+            <span key={i} className="text-danger text-xs font-semibold">
+              {t(`issue.${i}`)}
+            </span>
+          ))}
+        </div>
+      )}
 
       {session ? (
         <div className="flex flex-col gap-1 text-sm">
@@ -363,7 +402,12 @@ function PcCard({
               size="sm"
               className="flex-1"
               variant={primary.danger ? 'danger' : pc.status === 'IDLE' ? 'default' : 'outline'}
-              disabled={busy || (primary.label === t('hall.openCash') && !hasShift)}
+              disabled={
+                busy ||
+                ((primary.label === t('hall.openCash') ||
+                  primary.label === t('hall.wakeAndOpen')) &&
+                  !hasShift)
+              }
               loading={busy}
               onClick={primary.run}
             >
@@ -431,7 +475,7 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
       : mode === 'amount'
         ? amountTiyin === null || BigInt(amountTiyin) <= 0n
         : false;
-  const open = useClubMutation<void>(
+  const open = useClubMutation<void, { pending?: boolean }>(
     () => ({
       path: `/pcs/${pc.id}/cash-session`,
       body:
@@ -443,7 +487,7 @@ function OpenCashDialog({ pc, onClose }: { pc: Pc; onClose: () => void }) {
     }),
     {
       invalidate: ['pcs', 'activeSessions', 'sessions'],
-      success: t('hall.done'),
+      success: (r) => (r.pending ? t('hall.wakingOpen', { n: pc.number }) : t('hall.done')),
       onSuccess: onClose,
     },
   );
