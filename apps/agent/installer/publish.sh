@@ -15,3 +15,14 @@ for p in ClubPass.Service ClubPass.Shell; do
 done
 cp "$ROOT/installer/install.ps1" "$OUT/"
 echo "Publish: $OUT"
+
+# Admin paneldan yuklab olinadigan arxiv (.env: AGENT_DOWNLOAD_FILE=../agent/publish/ClubPassAgent-win-<arch>.zip).
+# Ichida bitta papka — Windows'da "Extract All" Yuklamalar\ClubPassAgent-win-<arch> ga chiqaradi.
+NAME="ClubPassAgent-win-$ARCH"
+ZIP="$ROOT/publish/$NAME.zip"
+STAGE="$(mktemp -d)"
+cp -R "$OUT" "$STAGE/$NAME"
+rm -f "$ZIP"
+(cd "$STAGE" && zip -qr "$ZIP" "$NAME")
+rm -rf "$STAGE"
+echo "Arxiv: $ZIP"

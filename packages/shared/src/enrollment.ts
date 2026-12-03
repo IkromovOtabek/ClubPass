@@ -70,9 +70,7 @@ export function hardwareChanged(
   return (
     differs(prev.cpu, next.cpu) ||
     differs(prev.gpu, next.gpu) ||
-    (prev.ramGb !== undefined &&
-      next.ramGb !== undefined &&
-      Math.abs(prev.ramGb - next.ramGb) >= 1)
+    (prev.ramGb !== undefined && next.ramGb !== undefined && Math.abs(prev.ramGb - next.ramGb) >= 1)
   );
 }
 
@@ -179,3 +177,15 @@ export const lanUpdatedSchema = z.object({
   count: z.number().int().nonnegative(),
 });
 export type LanUpdatedPayload = z.infer<typeof lanUpdatedSchema>;
+
+// --- Agentni yuklab olish (ochiq) ---
+/** Admin panel "Agentni yuklab olish" tugmasi uchun yuklab olinadigan arxiv nomi */
+export const AGENT_DOWNLOAD_FILE_NAME = 'ClubPassAgent-win-x64.zip';
+
+/** `GET app/agent` javobi: agent arxivi serverda bormi */
+export interface AgentDownloadInfo {
+  available: boolean;
+  fileName: string;
+  /** Mahalliy fayl bo'lsa — hajmi (bayt); tashqi havolada null */
+  sizeBytes: number | null;
+}

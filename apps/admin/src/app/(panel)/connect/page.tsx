@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Cable,
   CheckCheck,
+  ChevronRight,
   Copy,
   Cpu,
+  Download,
   FileDown,
   KeyRound,
   Loader2,
@@ -19,6 +21,7 @@ import {
 import { useClub } from '@/lib/club';
 import { formatDateTime } from '@/lib/money';
 import {
+  useAgentDownload,
   useClubMutation,
   useEnrollTokens,
   useEnrollments,
@@ -36,7 +39,7 @@ import type {
   Zone,
 } from '@/lib/types';
 import { useToast } from '@/components/toast';
-import { t } from '@/i18n';
+import { t, type TextKey } from '@/i18n';
 import {
   Badge,
   Button,
@@ -84,7 +87,10 @@ function ConnIcon({ type }: { type: NetConnectionType | null }) {
 function ConnBadge({ type, speed }: { type: NetConnectionType | null; speed?: number | null }) {
   const s = speedText(speed);
   return (
-    <Badge tone={type === 'ETHERNET' ? 'green' : type === 'WIFI' ? 'amber' : 'neutral'} className="gap-1">
+    <Badge
+      tone={type === 'ETHERNET' ? 'green' : type === 'WIFI' ? 'amber' : 'neutral'}
+      className="gap-1"
+    >
       <ConnIcon type={type} />
       {t(`connect.conn.${type ?? 'UNKNOWN'}`)}
       {s && <span className="opacity-75">· {s}</span>}
@@ -107,6 +113,7 @@ export default function ConnectPage() {
         }
       />
       <p className="text-muted-foreground -mt-3 max-w-3xl text-sm">{t('connect.intro')}</p>
+      <DownloadCard />
       <PendingCard />
       <div className="grid gap-5 lg:grid-cols-2">
         <TokenCard />
@@ -247,7 +254,9 @@ function PendingRow({ e, zones, free }: { e: Enrollment; zones: Zone[]; free: Pc
           <span className="font-semibold">{e.hostname}</span>
           <ConnBadge type={e.connectionType} speed={e.linkSpeedMbps} />
           {e.network && (
-            <Badge tone={e.network === 'OTHER' ? 'amber' : 'blue'}>{t(`connect.net.${e.network}`)}</Badge>
+            <Badge tone={e.network === 'OTHER' ? 'amber' : 'blue'}>
+              {t(`connect.net.${e.network}`)}
+            </Badge>
           )}
         </div>
         <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 font-mono text-xs">
@@ -323,13 +332,109 @@ function PendingRow({ e, zones, free }: { e: Enrollment; zones: Zone[]; free: Pc
   );
 }
 
+// --- Agentni yuklab olish va yo'riqnomalar ---
+
+function DownloadCard() {
+  const info = useAgentDownload();
+  const mb = info.data?.sizeBytes ? Math.round(info.data.sizeBytes / 1024 / 1024) : null;
+  return (
+    <Card>
+      <CardHeader
+        title={t('connect.dl.title')}
+        icon={Download}
+        tone="primary"
+        action={
+          info.data?.available ? (
+            <a
+              href="/api/app/agent/download"
+              download={info.data.fileName}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap"
+            >
+              <Download className="h-4 w-4" />
+              {t('connect.dl.button')}
+              {mb !== null && (
+                <span className="opacity-75">· {t('connect.dl.size', { n: mb })}</span>
+              )}
+            </a>
+          ) : null
+        }
+      >
+        <p className="text-muted-foreground max-w-3xl text-xs">{t('connect.dl.hint')}</p>
+      </CardHeader>
+      {info.data && !info.data.available && (
+        <div className="border-warning/40 bg-warning/5 mx-5 mb-4 rounded-lg border p-3 text-sm">
+          <p className="font-medium">{t('connect.dl.missing')}</p>
+          <p className="text-muted-foreground mt-1 text-xs">{t('connect.dl.missingHint')}</p>
+        </div>
+      )}
+      {info.isError && (
+        <div className="px-5 pb-4">
+          <ErrorBox error={info.error} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function CopyCode({ text }: { text: string }) {
+  const toast = useToast();
+  return (
+    <div className="flex items-start gap-2">
+      <code className="bg-muted flex-1 rounded-md p-2 font-mono text-[11px] break-all whitespace-pre-wrap select-all">
+        {text}
+      </code>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={t('connect.m1.copy')}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => toast(t('connect.m1.copied')));
+        }}
+      >
+        <Copy className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+type HowToSection = { label: TextKey; body: TextKey; extra?: ReactNode };
+
+/** Yig'iladigan yo'riqnoma: har bo'lim — qatorlar (\n) raqamlangan ro'yxat */
+function HowTo({ sections }: { sections: HowToSection[] }) {
+  return (
+    <details className="group border-border border-t">
+      <summary className="text-primary flex cursor-pointer list-none items-center gap-1.5 px-5 py-3 text-sm font-semibold select-none [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+        {t('connect.howto')}
+      </summary>
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        {sections.map((sec) => (
+          <section key={sec.body}>
+            <h4 className="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wide uppercase">
+              {t(sec.label)}
+            </h4>
+            <ol className="marker:text-muted-foreground list-decimal space-y-1.5 pl-5 text-sm">
+              {t(sec.body)
+                .split('\n')
+                .map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+            </ol>
+            {sec.extra && <div className="mt-2">{sec.extra}</div>}
+          </section>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 // --- 1-usul: ulash fayli ---
 
 function cmdFile(token: string, clubName: string): string {
   return [
     '@echo off',
     ':: ClubPass: "' + clubName.replace(/[%"]/g, '') + '" klubiga kompyuterni ulash.',
-    ':: Agent papkasiga (install.ps1 yoniga) qo\'ying va administrator sifatida ishga tushiring.',
+    ":: Agent papkasiga (install.ps1 yoniga) qo'ying va administrator sifatida ishga tushiring.",
     'cd /d "%~dp0"',
     'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -Server ' +
       SERVER_URL +
@@ -351,7 +456,6 @@ function download(name: string, text: string) {
 
 function TokenCard() {
   const { club } = useClub();
-  const toast = useToast();
   const tokens = useEnrollTokens();
   const [hours, setHours] = useState(24);
   const [created, setCreated] = useState<{ token: string; expiresAt: string } | null>(null);
@@ -359,10 +463,13 @@ function TokenCard() {
     () => ({ path: '/enroll-tokens', body: { hours } }),
     { invalidate: ['enrollTokens'], onSuccess: (r) => setCreated(r) },
   );
-  const revoke = useClubMutation<string>((id) => ({ path: `/enroll-tokens/${id}`, method: 'DELETE' }), {
-    invalidate: ['enrollTokens'],
-    success: t('connect.m1.revoked'),
-  });
+  const revoke = useClubMutation<string>(
+    (id) => ({ path: `/enroll-tokens/${id}`, method: 'DELETE' }),
+    {
+      invalidate: ['enrollTokens'],
+      success: t('connect.m1.revoked'),
+    },
+  );
   const command = created
     ? `.\\install.ps1 -Server ${SERVER_URL} -EnrollToken ${created.token}`
     : '';
@@ -398,21 +505,7 @@ function TokenCard() {
               {t('connect.m1.download')}
             </Button>
             <p className="text-muted-foreground text-xs">{t('connect.m1.command')}</p>
-            <div className="flex items-start gap-2">
-              <code className="bg-muted flex-1 rounded-md p-2 font-mono text-[11px] break-all select-all">
-                {command}
-              </code>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t('connect.m1.copy')}
-                onClick={() => {
-                  void navigator.clipboard?.writeText(command).then(() => toast(t('connect.m1.copied')));
-                }}
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
-            </div>
+            <CopyCode text={command} />
           </div>
         )}
 
@@ -445,11 +538,24 @@ function TokenCard() {
           </div>
         )}
       </div>
+      <HowTo
+        sections={[
+          { label: 'connect.howto.admin', body: 'connect.m1.steps.admin' },
+          { label: 'connect.howto.pc', body: 'connect.m1.steps.pc' },
+          { label: 'connect.howto.result', body: 'connect.m1.steps.result' },
+        ]}
+      />
     </Card>
   );
 }
 
 // --- 2-usul: ekrandagi kod ---
+
+const CLAIM_COMMAND =
+  'cd $HOME\\Downloads\\ClubPassAgent-win-x64\n' +
+  'Get-ChildItem | Unblock-File\n' +
+  'powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Server ' +
+  SERVER_URL;
 
 function ClaimCard() {
   const [code, setCode] = useState('');
@@ -488,6 +594,22 @@ function ClaimCard() {
           {t('connect.m2.submit')}
         </Button>
       </form>
+      <HowTo
+        sections={[
+          {
+            label: 'connect.howto.pc',
+            body: 'connect.m2.steps.pc',
+            extra: (
+              <>
+                <p className="text-muted-foreground mb-1 text-xs">{t('connect.howto.command')}</p>
+                <CopyCode text={CLAIM_COMMAND} />
+              </>
+            ),
+          },
+          { label: 'connect.howto.admin', body: 'connect.m2.steps.admin' },
+          { label: 'connect.howto.result', body: 'connect.m2.steps.result' },
+        ]}
+      />
     </Card>
   );
 }
@@ -531,11 +653,20 @@ function LanCard() {
         action={
           <div className="flex items-center gap-2">
             {(devices.data?.length ?? 0) > 0 && (
-              <Button size="sm" variant="ghost" loading={clear.isPending} onClick={() => clear.mutate()}>
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={clear.isPending}
+                onClick={() => clear.mutate()}
+              >
                 {t('connect.m3.clear')}
               </Button>
             )}
-            <Button size="sm" loading={start.isPending || !!scanning} onClick={() => start.mutate()}>
+            <Button
+              size="sm"
+              loading={start.isPending || !!scanning}
+              onClick={() => start.mutate()}
+            >
               <ScanSearch className="h-4 w-4" />
               {t('connect.m3.scan')}
             </Button>
@@ -569,7 +700,9 @@ function LanCard() {
                   {list.map((d) => (
                     <tr key={d.id}>
                       <td className="py-1.5 pr-3 font-mono text-xs">{d.ip}</td>
-                      <td className="text-muted-foreground py-1.5 pr-3 font-mono text-xs">{d.mac}</td>
+                      <td className="text-muted-foreground py-1.5 pr-3 font-mono text-xs">
+                        {d.mac}
+                      </td>
                       <td className="py-1.5 pr-3">{d.hostname ?? '—'}</td>
                       <td className="py-1.5 text-right">
                         <Badge tone={kindTone[d.kind]}>
@@ -584,6 +717,12 @@ function LanCard() {
           </>
         )}
       </div>
+      <HowTo
+        sections={[
+          { label: 'connect.howto.admin', body: 'connect.m3.steps.admin' },
+          { label: 'connect.howto.result', body: 'connect.m3.steps.result' },
+        ]}
+      />
     </Card>
   );
 }
@@ -607,7 +746,10 @@ function InventoryCard() {
           {pcs.data?.map((pc) => {
             const hw = hardwareText(pc.hardware);
             return (
-              <li key={pc.id} className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:gap-3">
+              <li
+                key={pc.id}
+                className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:gap-3"
+              >
                 <span className="w-14 shrink-0 font-semibold">#{pc.number}</span>
                 <div className="min-w-0 flex-1">
                   {pc.hostname ? (

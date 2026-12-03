@@ -1,5 +1,6 @@
 // API javoblari (pul — tiyin satri, sana — ISO satr)
 export type {
+  AgentDownloadInfo,
   OrderView,
   PcHealthPayload,
   PcStatusPayload,

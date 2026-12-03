@@ -6,6 +6,7 @@ import { api, errorText } from './api';
 import { clubKey, useClub } from './club';
 import type {
   AdminSession,
+  AgentDownloadInfo,
   Booking,
   Enrollment,
   EnrollToken,
@@ -101,6 +102,15 @@ export function useEnrollTokens() {
   return useQuery({
     queryKey: clubKey(club.id, 'enrollTokens'),
     queryFn: () => api<EnrollToken[]>(base + '/enroll-tokens'),
+  });
+}
+
+/** Agent arxivi serverda bormi (klubga bog'liq emas) */
+export function useAgentDownload() {
+  return useQuery({
+    queryKey: ['agentDownload'],
+    queryFn: () => api<AgentDownloadInfo>('/app/agent'),
+    staleTime: 5 * 60_000,
   });
 }
 

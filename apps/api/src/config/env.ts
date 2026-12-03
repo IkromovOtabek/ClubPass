@@ -26,6 +26,12 @@ const envSchema = z.object({
   /** Mobil ilova do'konlari: qulf ekranidagi "yuklab olish" QR'i /app/download orqali shu yerga yo'naltiradi */
   APP_IOS_URL: z.url().optional(),
   APP_ANDROID_URL: z.url().optional(),
+  /**
+   * Windows agent arxivi (admin panel → Kompyuter qo'shish → "Agentni yuklab olish"). Biri yetarli:
+   * URL — tashqi havola (CDN, GitHub Release), FILE — serverdagi zip yo'li (nisbiy bo'lsa API ishchi papkasidan).
+   */
+  AGENT_DOWNLOAD_URL: z.url().optional(),
+  AGENT_DOWNLOAD_FILE: z.string().min(1).optional(),
   QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
   /** Skanerlangan (band qilingan) token mijoz uchun shuncha yashaydi */
   QR_CLAIM_TTL_SEC: z.coerce.number().int().positive().default(120),

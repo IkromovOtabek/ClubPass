@@ -649,7 +649,8 @@ export const uz = {
   'settings.bookingDepositInvalid': '0 dan 240 gacha',
 
   'pcsim.enroll.title': 'Kompyuterni ulash',
-  'pcsim.enroll.codeHint': "Admin panel → Kompyuter qo'shish → «Kod bilan ulash» ga shu kodni kiriting",
+  'pcsim.enroll.codeHint':
+    "Admin panel → Kompyuter qo'shish → «Kod bilan ulash» ga shu kodni kiriting",
   'pcsim.enroll.until': 'Kod {at} gacha amal qiladi (keyin yangisi chiqadi)',
   'pcsim.enroll.sent': "So'rov yuborildi",
   'pcsim.enroll.wait': '{club}: admin tasdiqlashini kuting',
@@ -666,7 +667,8 @@ export const uz = {
   'connect.approve': 'Tasdiqlash',
   'connect.reject': 'Rad etish',
   'connect.approveAll': 'Hammasini tasdiqlash',
-  'connect.approveAllConfirm': '{n} ta kompyuter "{zone}" zonasiga ketma-ket raqamlar bilan qo\'shilsinmi?',
+  'connect.approveAllConfirm':
+    '{n} ta kompyuter "{zone}" zonasiga ketma-ket raqamlar bilan qo\'shilsinmi?',
   'connect.approved': 'PC #{n} ulandi',
   'connect.approvedAll': "{n} ta kompyuter qo'shildi",
   'connect.rejected': 'Rad etildi',
@@ -692,7 +694,7 @@ export const uz = {
   'connect.ram': '{n} GB RAM',
   'connect.disk': '{n} GB disk',
   'connect.seen': "So'nggi aloqa: {at}",
-  'connect.m1.title': "1-usul. Ulash fayli (tavsiya)",
+  'connect.m1.title': '1-usul. Ulash fayli (tavsiya)',
   'connect.m1.hint':
     "Bitta fayl barcha kompyuterlar uchun. Agent papkasiga (install.ps1 yoniga) qo'ying va har kompyuterda administrator sifatida ishga tushiring.",
   'connect.m1.create': 'Ulash faylini yaratish',
@@ -709,7 +711,8 @@ export const uz = {
   'connect.m1.until': '{at} gacha',
   'connect.m1.used': '{n} ta kompyuter',
   'connect.m1.revoke': 'Bekor qilish',
-  'connect.m1.revokeConfirm': "Token bekor qilinsinmi? U bilan yangi kompyuter ulanmaydi (ulanganlari ishlayveradi).",
+  'connect.m1.revokeConfirm':
+    'Token bekor qilinsinmi? U bilan yangi kompyuter ulanmaydi (ulanganlari ishlayveradi).',
   'connect.m1.revoked': 'Token bekor qilindi',
   'connect.m2.title': '2-usul. Kod bilan ulash',
   'connect.m2.hint':
@@ -727,10 +730,40 @@ export const uz = {
   'connect.m3.kind.PC': 'PC #{n}',
   'connect.m3.kind.ENROLLMENT': "So'rov yuborgan",
   'connect.m3.kind.UNKNOWN': "Agent o'rnatilmagan",
-  'connect.m3.onlyUnknown': "Faqat agentsizlar",
+  'connect.m3.onlyUnknown': 'Faqat agentsizlar',
   'connect.lan.done': 'Tarmoq skanerlandi: {n} ta qurilma',
+  'connect.dl.title': 'Avval: agentni yuklab oling',
+  'connect.dl.hint':
+    "Agent — har bir mijoz kompyuteriga o'rnatiladigan dastur (Windows 10/11, 64-bit). U ekranni qulflaydi, QR ko'rsatadi va vaqtni serverga bog'laydi. Arxivni bir marta yuklab, fleshkaga yozing — barcha kompyuterlar uchun bitta.",
+  'connect.dl.button': 'Agentni yuklab olish',
+  'connect.dl.size': '{n} MB',
+  'connect.dl.missing': 'Agent arxivi hali serverga joylanmagan.',
+  'connect.dl.missingHint':
+    "Server administratori: apps/agent/installer/publish.sh x64 ni ishga tushirib, .env'da AGENT_DOWNLOAD_FILE (yoki AGENT_DOWNLOAD_URL) ni ko'rsatsin.",
+  'connect.howto': "Batafsil yo'riqnoma",
+  'connect.howto.admin': 'Admin panelda (siz)',
+  'connect.howto.pc': 'Mijoz kompyuterida',
+  'connect.howto.result': "Nima bo'ladi",
+  'connect.howto.command': "PowerShell buyrug'i (administrator):",
+  'connect.m1.steps.admin':
+    "«Amal qilish muddati»ni tanlang (bugun o'rnatsangiz — 24 soat) va «Ulash faylini yaratish»ni bosing.\n«ClubPass-ulash.cmd yuklab olish» — faylni agent arxivi bilan birga fleshkaga yozing. Token faqat shu daqiqada ko'rinadi.",
+  'connect.m1.steps.pc':
+    "Windows'ga administrator huquqli akkaunt bilan kiring.\nAgent arxivini (ClubPassAgent-win-x64.zip) Yuklamalar papkasiga ko'chiring → o'ng tugma → «Extract All» (Barchasini chiqarish).\nClubPass-ulash.cmd faylini chiqarilgan papkaga, install.ps1 yoniga qo'ying.\nClubPass-ulash.cmd ustida o'ng tugma → «Run as administrator». «Windows protected your PC» chiqsa: «More info» → «Run anyway».\nQora oynada «ClubPass o'rnatildi va ishga tushdi» yozuvi chiqqach, istalgan tugmani bosib yoping.",
+  'connect.m1.steps.result':
+    "Kompyuter ekrani qulflanadi va «So'rov yuborildi — admin tasdiqlashini kuting» yozuvi chiqadi.\nKompyuter shu sahifadagi «Yangi kompyuterlar» ro'yxatida paydo bo'ladi: zona va raqamni tanlab «Tasdiqlash»ni bosing (ko'p bo'lsa — «Hammasini tasdiqlash»).\nBir necha soniyada kompyuterda QR ekrani chiqadi — kompyuter ishga tayyor.\nBitta fayl muddati tugaguncha istalgan sondagi kompyuterda ishlaydi. Fayl begona qo'lga tushsa — pastdagi ro'yxatdan tokenni «Bekor qilish» (ulangan kompyuterlar ishlayveradi).",
+  'connect.m2.steps.pc':
+    "Agent arxivini Yuklamalar papkasiga chiqaring (1-usuldagi kabi).\nStart → «PowerShell» deb yozing → o'ng tugma → «Run as administrator».\nPastdagi buyruqni nusxalab PowerShell'ga qo'ying va Enter bosing.\nKompyuter ekranida 8 belgili kod (masalan, NVG9 FW8E) va uning QR'i chiqadi.",
+  'connect.m2.steps.admin':
+    "Ekrandagi kodni yuqoridagi maydonga kiriting (bo'sh joysiz ham bo'ladi) va «Qo'shish»ni bosing.\nKompyuter «Yangi kompyuterlar»ga tushadi — zona va raqamni tanlab «Tasdiqlash».",
+  'connect.m2.steps.result':
+    "Kod kiritilgach ekranda «So'rov yuborildi», tasdiqdan keyin QR ekrani chiqadi.\nKod 15 daqiqa amal qiladi; keyin ekranda o'zi yangisi chiqadi, eskisi ishlamaydi.\nQachon qulay: 1–2 ta kompyuter yoki token faylini olib yurish noqulay bo'lganda. Ko'p kompyuter bo'lsa — 1-usul tezroq.",
+  'connect.m3.steps.admin':
+    "Bu usul agent o'rnatmaydi — tarmoqdagi qaysi kompyuterlarda agent yo'qligini topadi.\nShart: klubda kamida bitta agenti bor va yoniq kompyuter bo'lsin.\n«Skanerlash»ni bosing — o'sha kompyuter tarmoqni ~30 soniya tekshiradi.\n«Faqat agentsizlar»ni yoqing — faqat agent o'rnatish kerak bo'lgan qurilmalar qoladi.",
+  'connect.m3.steps.result':
+    "Yashil «PC #N» — ulangan kompyuter; ko'k «So'rov yuborgan» — «Yangi kompyuterlar»da tasdiq kutyapti; sariq «Agent o'rnatilmagan» — shu qurilmaga 1 yoki 2-usul bilan agent o'rnating.\nKompyuterni IP yoki MAC bo'yicha toping: o'sha kompyuterda «cmd» → ipconfig /all.\nRo'yxatda printer, router, telefon ham chiqishi mumkin — ularga agent kerak emas.",
   'connect.inv.title': 'Kompyuterlar tavsifi',
-  'connect.inv.hint': "Agent har ulanishda yangilaydi. Protsessor, videokarta yoki RAM o'zgarsa ogohlantiriladi.",
+  'connect.inv.hint':
+    "Agent har ulanishda yangilaydi. Protsessor, videokarta yoki RAM o'zgarsa ogohlantiriladi.",
   'connect.inv.changed': "Apparat o'zgardi",
   'connect.inv.ack': "Ko'rib chiqildim",
   'connect.inv.noInfo': "Ma'lumot yo'q (agent eski yoki ulanmagan)",

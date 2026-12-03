@@ -1,6 +1,10 @@
-import { Controller, Get, Headers, Redirect } from '@nestjs/common';
+import { Controller, Get, Headers, NotFoundException, Redirect, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
+import { AGENT_DOWNLOAD_FILE_NAME, type AgentDownloadInfo } from '@clubpass/shared';
+import type { Response } from 'express';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Env } from '../config/env';
 
 export type MobilePlatform = 'ios' | 'android' | 'other';
@@ -36,5 +40,41 @@ export class AppLinksController {
           ? (android ?? bot)
           : (android ?? ios ?? bot);
     return { url, statusCode: 302 };
+  }
+
+  /** Admin panel: agent arxivi bormi (tugmani ko'rsatish/o'chirish uchun). Ochiq — sir yo'q. */
+  @Get('agent')
+  agentInfo(): AgentDownloadInfo {
+    const src = this.agentSource();
+    return {
+      available: src !== null,
+      fileName: AGENT_DOWNLOAD_FILE_NAME,
+      sizeBytes: src?.kind === 'file' ? src.size : null,
+    };
+  }
+
+  /** Windows agent arxivi: tashqi havolaga (302) yo'naltiradi yoki serverdagi zip'ni beradi. */
+  @Get('agent/download')
+  agentDownload(@Res() res: Response): void {
+    const src = this.agentSource();
+    if (!src) throw new NotFoundException('Agent arxivi serverga joylanmagan');
+    if (src.kind === 'url') return res.redirect(302, src.url);
+    res.set('Cache-Control', 'no-store');
+    res.download(src.path, AGENT_DOWNLOAD_FILE_NAME);
+  }
+
+  private agentSource():
+    { kind: 'url'; url: string } | { kind: 'file'; path: string; size: number } | null {
+    const url = this.config.get('AGENT_DOWNLOAD_URL', { infer: true });
+    if (url) return { kind: 'url', url };
+    const file = this.config.get('AGENT_DOWNLOAD_FILE', { infer: true });
+    if (!file) return null;
+    const path = resolve(process.cwd(), file);
+    try {
+      const st = statSync(path);
+      return st.isFile() ? { kind: 'file', path, size: st.size } : null;
+    } catch {
+      return null;
+    }
   }
 }
