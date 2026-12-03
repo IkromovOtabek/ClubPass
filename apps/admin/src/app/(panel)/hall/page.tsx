@@ -30,6 +30,7 @@ import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { pcIssues } from '@clubpass/shared';
+import { GuideBanner } from '@/lib/guide';
 import { t } from '@/i18n';
 import {
   Badge,
@@ -135,6 +136,7 @@ export default function HallPage() {
   return (
     <>
       <PageHeader title={t('hall.title')} icon={LayoutGrid} />
+      <GuideBanner />
       {shift.data === null && (
         <div className="border-warning/30 bg-warning/10 text-warning-foreground mb-6 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
           <AlertTriangle className="h-4 w-4 shrink-0" />

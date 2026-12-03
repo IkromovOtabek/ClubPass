@@ -68,7 +68,7 @@ export const uz = {
 
   'hall.title': 'Zal',
   'hall.pcsInZone': '{n} ta PC',
-  'hall.noPcs': "Kompyuterlar qo'shilmagan. Sozlamalar → Kompyuterlar",
+  'hall.noPcs': "Kompyuterlar qo'shilmagan. «Kompyuter qo'shish» sahifasida agentni o'rnating",
   'hall.cash': 'Naqd',
   'hall.wallet': 'Hamyon',
   'hall.toPay': "To'lanadi",
@@ -422,6 +422,12 @@ export const uz = {
   'guide.manual': "Qo'lda",
   'guide.copy': 'Nusxalash',
   'guide.goTo': "{page} sahifasiga o'tish",
+  'guide.minutes': "~{n} daq",
+  'guide.total': "Jami ~{n} daqiqa",
+  'guide.banner.title': "Klubni sozlash: {done} / {total}",
+  'guide.banner.next': "Keyingi qadam: {step}",
+  'guide.banner.open': "Qo'llanmani ochish",
+  'guide.banner.hide': "Yashirish",
   'guide.s1.title': "Klub ma'lumotlari va texnik PIN",
   'guide.s1.summary': "Nom, manzil, vaqt mintaqasi va kompyuterlardagi texnik rejim PIN'i",
   'guide.s1.body':
@@ -429,19 +435,25 @@ export const uz = {
   'guide.s2.title': 'Zonalar va tariflar',
   'guide.s2.summary': 'Standart, VIP kabi zonalar va har biriga soatlik narx',
   'guide.s2.body':
-    "Sozlamalar → Zonalar: zalni zonalarga bo'ling (masalan, Standart, VIP, Bootcamp).\nSozlamalar → Tariflar: har bir zonaga soatlik narx qo'shing. Tungi tarif uchun amal qilish vaqtini kiriting (masalan, 22:00–08:00).\nNarx daqiqalik yechiladi: soatlik narx / 60, yuqoriga yaxlitlab.",
-  'guide.s3.title': "Kompyuterlarni qo'shish",
-  'guide.s3.summary': 'Har bir kompyuterga raqam va zona — stol ustidagi raqam bilan bir xil',
+    "Sozlamalar → Zonalar: zalni zonalarga bo'ling (masalan, Standart, VIP, Bootcamp).\nSozlamalar → Tariflar: har bir zonaga soatlik narx qo'shing. Tungi tarif uchun amal qilish vaqtini kiriting (masalan, 22:00–08:00).\nSozlamalar → Paketlar (ixtiyoriy): «3 soat» yoki «Tungi paket» kabi oldindan to'lanadigan paketlar.\nNarx daqiqalik yechiladi: soatlik narx / 60, yuqoriga yaxlitlab.",
+  'guide.s3.title':
+    "Windows kompyuterni tayyorlash",
+  'guide.s3.summary':
+    "Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq",
   'guide.s3.body':
-    "Sozlamalar → Kompyuterlar → Kompyuter qo'shish: raqam va zonani tanlang.\nRaqamlar zaldagi stikerlar bilan bir xil bo'lsin — mijoz va kassir shu raqam bilan ishlaydi.\nKompyuter agent ulanmaguncha «Oflayn» bo'lib turadi.",
-  'guide.s4.title': 'Windows kompyuterni tayyorlash',
-  'guide.s4.summary': 'Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq',
-  'guide.s4.body':
     "Windows 10 yoki 11 (64-bit), internet (kabel tavsiya etiladi).\nIkki akkaunt yarating: administrator (xodim uchun, parol bilan) va oddiy «mijoz» (Standard user) — mijozlar shu akkauntda o'tiradi.\n«mijoz» akkaunti uchun avtomatik kirishni yoqing (netplwiz).\nUyqu va ekran o'chishini o'chiring: Sozlamalar → Tizim → Quvvat → «Hech qachon».\nO'yinlarni o'rnating va .exe yo'llarini yozib oling (masalan, C:\\Games\\CS2\\cs2.exe).",
-  'guide.s5.title': "ClubPass agentini o'rnatish",
-  'guide.s5.summary': 'Ulanish kodi bilan bir buyruqda o‘rnatiladi',
+  'guide.s4.title':
+    "ClubPass agentini o'rnatish",
+  'guide.s4.summary':
+    "Kompyuter qo'shish sahifasidan arxiv va ulash fayli — har kompyuterda ikki bosish",
+  'guide.s4.body':
+    "Kompyuter qo'shish → «Agentni yuklab olish» — bitta arxiv barcha kompyuterlar uchun.\nShu sahifada «1-usul. Ulash fayli» → «Ulash faylini yaratish» → ClubPass-ulash.cmd'ni yuklab oling. Ikkalasini fleshkaga yozing.\nHar bir kompyuterda (administrator akkauntida): arxivni Yuklamalar'ga chiqaring, ClubPass-ulash.cmd'ni install.ps1 yoniga qo'ying → o'ng tugma → «Run as administrator».\nFayl bo'lmasa — pastdagi buyruqni administrator PowerShell'da ishga tushiring: ekranda 8 belgili kod chiqadi, uni «2-usul. Kod bilan ulash»ga kiritasiz.\n«ClubPass o'rnatildi va ishga tushdi» chiqsa — tayyor. Agent Windows xizmati bo'lib, kompyuter yonganda o'zi ishga tushadi.",
+  'guide.s5.title':
+    "Kompyuterlarni tasdiqlash",
+  'guide.s5.summary':
+    "«Yangi kompyuterlar»da zona va raqam — stol ustidagi raqam bilan bir xil",
   'guide.s5.body':
-    "Agent arxivini (ClubPassAgent-win-x64.zip) kompyuterga ko'chiring va Yuklamalar papkasiga chiqaring.\nAdmin panel → Sozlamalar → Kompyuterlar → kerakli PC yonidagi «Ulanish kodi». Kod 10 daqiqa amal qiladi va bir martalik.\nKompyuterda Start → PowerShell → o'ng tugma → «Run as administrator» va pastdagi buyruqni ishga tushiring (<KOD> o'rniga kodni yozing).\n«ClubPass o'rnatildi va ishga tushdi» chiqsa — tayyor. Agent Windows xizmati bo'lib, kompyuter yonganda o'zi ishga tushadi.",
+    "Kompyuter qo'shish → «Yangi kompyuterlar»: o'rnatilgan har bir kompyuter shu yerda nomi, IP va MAC bilan chiqadi.\nZona va raqamni tanlab «Tasdiqlash» (ko'p bo'lsa — «Hammasini tasdiqlash», raqamlar ketma-ket qo'yiladi).\nRaqamlar zaldagi stikerlar bilan bir xil bo'lsin — mijoz va kassir shu raqam bilan ishlaydi.\nAgent o'rnatilmagan kompyuterni «3-usul. Tarmoqni skanerlash» topib beradi.",
   'guide.s6.title': 'Ulanishni tekshirish',
   'guide.s6.summary': 'Kompyuterda qulf ekrani, admin zalida «Bo‘sh»',
   'guide.s6.body':

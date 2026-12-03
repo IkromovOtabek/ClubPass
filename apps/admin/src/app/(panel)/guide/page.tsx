@@ -2,76 +2,20 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Check, ChevronDown, Copy, Info } from 'lucide-react';
-import { useClub } from '@/lib/club';
-import { useGames, usePcs, useTariffs, useZones } from '@/lib/queries';
+import { BookOpen, Check, ChevronDown, Clock, Copy, Info } from 'lucide-react';
+import { useGuideSteps, type GuideStep } from '@/lib/guide';
 import { cn } from '@/lib/cn';
 import { t, type TextKey } from '@/i18n';
-import { Badge, Card, PageHeader } from '@/components/ui';
-
-/** Agentlar ulanadigan API manzili (o'rnatish buyrug'ida ko'rsatiladi) */
-const API_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
-
-interface Step {
-  n: number;
-  /** true/false — klub holatidan aniqlanadi; null — qo'lda bajariladigan (ma'lumot) */
-  done: boolean | null;
-  link?: { href: string; label: TextKey };
-  code?: string;
-}
+import { Badge, Card, PageHeader, Spinner } from '@/components/ui';
 
 /**
  * Klubni noldan ulash qo'llanmasi: qadamlar klubning joriy holatidan avtomatik belgilanadi
- * (zonalar, tariflar, kompyuterlar, agentlar, MAC, o'yinlar).
+ * (`useGuideSteps`), har qadamda taxminiy vaqt.
  */
 export default function GuidePage() {
-  const { club } = useClub();
-  const zones = useZones();
-  const tariffs = useTariffs();
-  const pcs = usePcs();
-  const games = useGames();
-  const list = pcs.data ?? [];
-
-  const steps: Step[] = [
-    {
-      n: 1,
-      done: !!club.address && club.hasAgentPin,
-      link: { href: '/settings', label: 'nav.settings' },
-    },
-    {
-      n: 2,
-      done: (zones.data?.length ?? 0) > 0 && (tariffs.data?.length ?? 0) > 0,
-      link: { href: '/settings', label: 'nav.settings' },
-    },
-    { n: 3, done: list.length > 0, link: { href: '/settings', label: 'nav.settings' } },
-    { n: 4, done: null },
-    {
-      n: 5,
-      done: list.some((p) => p.hasAgent),
-      link: { href: '/settings', label: 'nav.settings' },
-      code:
-        'cd $HOME\\Downloads\\ClubPassAgent-win-x64\nGet-ChildItem | Unblock-File\npowershell -ExecutionPolicy Bypass -File .\\install.ps1 -Server ' +
-        API_URL +
-        ' -Code <KOD>',
-    },
-    {
-      n: 6,
-      done: list.some((p) => p.status !== 'OFFLINE'),
-      link: { href: '/hall', label: 'nav.hall' },
-    },
-    {
-      n: 7,
-      done: list.some((p) => !!p.macAddress),
-      link: { href: '/settings', label: 'nav.settings' },
-    },
-    { n: 8, done: (games.data?.length ?? 0) > 0, link: { href: '/games', label: 'nav.games' } },
-    { n: 9, done: null },
-    { n: 10, done: null, link: { href: '/cash', label: 'nav.cash' } },
-    { n: 11, done: null },
-  ];
-  const auto = steps.filter((s) => s.done !== null);
-  const doneCount = auto.filter((s) => s.done).length;
+  const { steps, ready, doneCount, autoCount, totalMinutes } = useGuideSteps();
   const firstOpen = steps.find((s) => s.done === false)?.n ?? null;
+  if (!ready) return <Spinner />;
 
   return (
     <>
@@ -80,18 +24,22 @@ export default function GuidePage() {
         <div className="min-w-0 flex-1">
           <div className="text-lg font-bold">{t('guide.intro')}</div>
           <p className="text-muted-foreground mt-1 text-sm">{t('guide.introHint')}</p>
+          <p className="text-muted-foreground mt-1 flex items-center gap-1 text-sm font-medium">
+            <Clock className="h-3.5 w-3.5" />
+            {t('guide.total', { n: totalMinutes })}
+          </p>
         </div>
         <div className="w-full max-w-xs">
           <div className="flex justify-between text-sm font-semibold">
             <span>{t('guide.progress')}</span>
             <span className="tabular">
-              {doneCount} / {auto.length}
+              {doneCount} / {autoCount}
             </span>
           </div>
           <div className="bg-muted mt-2 h-2.5 overflow-hidden rounded-full">
             <div
               className="from-primary h-full rounded-full bg-linear-to-r to-violet-500 transition-all"
-              style={{ width: `${(doneCount / auto.length) * 100}%` }}
+              style={{ width: `${(doneCount / autoCount) * 100}%` }}
             />
           </div>
         </div>
@@ -106,7 +54,7 @@ export default function GuidePage() {
   );
 }
 
-function StepCard({ step, defaultOpen }: { step: Step; defaultOpen: boolean }) {
+function StepCard({ step, defaultOpen }: { step: GuideStep; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const [copied, setCopied] = useState(false);
   const key = `guide.s${step.n}` as const;
@@ -137,6 +85,11 @@ function StepCard({ step, defaultOpen }: { step: Step; defaultOpen: boolean }) {
             {t(`${key}.summary` as TextKey)}
           </div>
         </div>
+        {step.minutes && (
+          <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">
+            {t('guide.minutes', { n: step.minutes })}
+          </span>
+        )}
         {step.done !== null && (
           <Badge tone={step.done ? 'green' : 'amber'}>
             {step.done ? t('guide.done') : t('guide.todo')}
