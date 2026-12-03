@@ -1,3 +1,4 @@
+export * from './access-codes';
 export * from './bookings';
 export * from './enrollment';
 export * from './format';

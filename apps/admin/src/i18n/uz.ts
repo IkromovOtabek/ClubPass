@@ -826,6 +826,23 @@ export const uz = {
   'menu.adjustHint': 'Masalan, inventarizatsiyada 2 ta kam chiqsa: -2',
   'menu.stockNote': 'Izoh (ixtiyoriy)',
   'menu.history': 'Oxirgi harakatlar',
+
+  'codes.title': 'Kirish kodlari',
+  'codes.hint':
+    "Telegram'i yo'q mijozga: pulni oling, kod yarating — mijoz istalgan bo'sh kompyuterda «Kod bilan kirish»ni bosib kiritadi. Kod 30 daqiqa amal qiladi.",
+  'codes.create': 'Kod yaratish',
+  'codes.created': 'Kirish kodi',
+  'codes.createdHint': 'Mijozga ayting. {time} gacha amal qiladi va bir marta ishlaydi.',
+  'codes.active': 'Faol kodlar',
+  'codes.until': '{time} gacha',
+  'codes.wallet': 'Mijoz hamyonidan',
+  'codes.cancel': 'Kodni bekor qilish',
+  'codes.cancelled': 'Kod bekor qilindi',
+  'codes.forCustomer': 'Kirish kodi berish (hamyonidan)',
+  'pcsim.codeLogin': 'Kod bilan kirish',
+  'pcsim.codeTitle': 'Kassir bergan 6 xonali kod',
+  'pcsim.codeSubmit': 'Kirish',
+  'pcsim.codeBack': 'QR kodga qaytish',
 } as const;
 
 export type TextKey = keyof typeof uz;

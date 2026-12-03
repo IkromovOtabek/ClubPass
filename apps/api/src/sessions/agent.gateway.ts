@@ -16,6 +16,7 @@ import {
   SessionEndReason,
   WsNamespace,
   agentHealthSchema,
+  agentCodeLoginSchema,
   agentHelloSchema,
   deviceInfoSchema,
   lanScanResultSchema,
@@ -39,6 +40,7 @@ import { parseAgentPin } from '../clubs/agent-pin';
 import { OrdersService } from '../orders/orders.service';
 import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
 import { PcPowerService } from './pc-power.service';
+import { AccessCodesService } from './access-codes.service';
 import { SessionsService } from './sessions.service';
 
 interface AgentSocketData {
@@ -66,6 +68,7 @@ export class AgentGateway
     private readonly orders: OrdersService,
     private readonly power: PcPowerService,
     private readonly lan: LanService,
+    private readonly accessCodes: AccessCodesService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -258,6 +261,30 @@ export class AgentGateway
     if (!session) return { ok: false };
     await this.sessions.end(session.id, SessionEndReason.AgentRequest);
     return { ok: true };
+  }
+
+  /** Qulf ekranida kassir bergan bir martalik kod */
+  @SubscribeMessage(AgentToServerEvent.CodeLogin)
+  async codeLogin(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentCodeLoginSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false, error: 'Kod 6 ta raqam' };
+    try {
+      await this.accessCodes.login(socket.data.pcId, parsed.data.code);
+      return { ok: true };
+    } catch (err) {
+      return this.ackError(err, 'Kod bilan kirilmadi');
+    }
+  }
+
+  private ackError(err: unknown, logPrefix: string) {
+    if (err instanceof HttpException) {
+      const res = err.getResponse();
+      const message =
+        typeof res === 'object' && res && 'message' in res ? res.message : err.message;
+      return { ok: false, status: err.getStatus(), error: String(message) };
+    }
+    this.logger.error(logPrefix + ': ' + String(err));
+    return { ok: false, error: 'Server xatosi' };
   }
 
   /** Launcher o'yinlari va bar menyusi */

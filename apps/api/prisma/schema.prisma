@@ -771,3 +771,36 @@ model StockMovement {
   @@index([menuItemId, createdAt])
   @@index([refId])
 }
+
+/// Bir martalik kirish kodi turi: hamyon (mavjud mijoz) yoki naqd (kassir pulni oldi)
+enum AccessCodeKind {
+  WALLET
+  CASH
+}
+
+/// Kassir beradigan 6 xonali kod: Telegram'i yo'q mijoz kompyuter qulf ekranida kiritadi.
+/// Kod o'zi saqlanmaydi — sha256(clubId:code). Qisqa muddatli va bir martalik.
+model AccessCode {
+  id             String         @id @default(uuid()) @db.Uuid
+  clubId         String         @db.Uuid
+  codeHash       String
+  kind           AccessCodeKind
+  /// WALLET: kimning hamyonidan
+  userId         String?        @db.Uuid
+  /// CASH: oldindan to'langan (bittasi)
+  prepaidMinutes Int?
+  prepaidAmount  BigInt?
+  packageId      String?        @db.Uuid
+  /// CASH: pul qaysi smenaga tushgan
+  shiftId        String?        @db.Uuid
+  createdById    String         @db.Uuid
+  expiresAt      DateTime
+  usedAt         DateTime?
+  cancelledAt    DateTime?
+  pcId           String?        @db.Uuid
+  sessionId      String?        @db.Uuid
+  createdAt      DateTime       @default(now())
+
+  @@index([clubId, codeHash])
+  @@index([shiftId])
+}

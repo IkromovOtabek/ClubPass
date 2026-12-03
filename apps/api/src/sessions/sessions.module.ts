@@ -3,6 +3,8 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { LanService } from '../enrollment/lan.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
+import { AccessCodesController } from './access-codes.controller';
+import { AccessCodesService } from './access-codes.service';
 import { AdminGateway } from './admin.gateway';
 import { AgentGateway } from './agent.gateway';
 import { PcPowerService } from './pc-power.service';
@@ -13,11 +15,12 @@ import { SessionsService } from './sessions.service';
 @Global()
 @Module({
   imports: [WalletModule, BookingsModule],
-  controllers: [SessionsController],
+  controllers: [SessionsController, AccessCodesController],
   providers: [
     RealtimeService,
     QrTokenService,
     SessionsService,
+    AccessCodesService,
     PcPowerService,
     AgentGateway,
     AdminGateway,

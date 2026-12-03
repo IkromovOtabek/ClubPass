@@ -280,5 +280,12 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
     return res ?? { ok: false, error: 'offline' };
   };
 
-  return { view, requestEnd, order };
+  /** Qulf ekranida kassir bergan bir martalik kod */
+  const codeLogin = async (code: string) => {
+    const res = (await socketRef.current?.emitWithAck(AgentToServerEvent.CodeLogin, { code })) as
+      { ok: boolean; error?: string } | undefined;
+    return res ?? { ok: false, error: 'offline' };
+  };
+
+  return { view, requestEnd, order, codeLogin };
 }

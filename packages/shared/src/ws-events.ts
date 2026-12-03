@@ -45,6 +45,8 @@ export const AgentToServerEvent = {
   Info: 'agent.info',
   /** LAN skaneri natijasi (LanScanResultPayload) */
   LanScanResult: 'agent.lanScanResult',
+  /** Qulf ekranida kassir bergan bir martalik kod (AgentCodeLoginPayload); ack: { ok, error? } */
+  CodeLogin: 'session.codeLogin',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -353,3 +355,9 @@ export const sessionUpdatedSchema = z.object({
   endReason: z.string().nullable(),
 });
 export type SessionUpdatedPayload = z.infer<typeof sessionUpdatedSchema>;
+
+/** Qulf ekranidagi 6 xonali kod */
+export const agentCodeLoginSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Kod 6 ta raqam'),
+});
+export type AgentCodeLoginPayload = z.infer<typeof agentCodeLoginSchema>;

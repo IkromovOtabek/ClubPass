@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin } from '@/lib/money';
 import { useClubMutation, useShift } from '@/lib/queries';
-import type { Customer, Shift, TopupResult } from '@/lib/types';
+import type { AccessCodeCreated, Customer, Shift, TopupResult } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import {
@@ -23,6 +23,7 @@ import {
   Spinner,
 } from '@/components/ui';
 import { BlockGrid } from '@/components/block-grid';
+import { AccessCodesCard, CodeDialog } from './access-codes';
 
 export default function CashPage() {
   const { isManager } = useClub();
@@ -56,6 +57,12 @@ export default function CashPage() {
             title: t('topup.title'),
             span: 6,
             node: <TopupCard hasShift={!!shift.data} />,
+          },
+          {
+            id: 'codes',
+            title: t('codes.title'),
+            span: 6,
+            node: <AccessCodesCard hasShift={!!shift.data} />,
           },
           ...(isManager
             ? [{ id: 'history', title: t('cash.history'), span: 12, node: <ShiftHistory /> }]
@@ -222,6 +229,12 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
   const [selected, setSelected] = useState<Customer | null>(null);
   const [amount, setAmount] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [code, setCode] = useState<AccessCodeCreated | null>(null);
+  // Telefoni yoki Telegram'i ishlamayotgan mijoz — kompyuterga hamyonidan kod bilan kiradi
+  const walletCode = useClubMutation<void, AccessCodeCreated>(
+    () => ({ path: '/access-codes', body: { userId: selected!.id } }),
+    { invalidate: ['accessCodes'], onSuccess: (r) => setCode(r) },
+  );
   // Bitta to'ldirish uchun bitta ID: takroriy bosish ikkinchi marta pul qo'shmaydi
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
@@ -340,9 +353,17 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
                 {t('topup.submit')}
               </Button>
             </div>
+            <Button
+              variant="outline"
+              loading={walletCode.isPending}
+              onClick={() => walletCode.mutate()}
+            >
+              {t('codes.forCustomer')}
+            </Button>
           </div>
         )}
       </div>
+      {code && <CodeDialog code={code} onClose={() => setCode(null)} />}
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}

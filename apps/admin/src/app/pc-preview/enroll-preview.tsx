@@ -127,9 +127,7 @@ export function EnrollPreview({ token }: { token: string | null }) {
           <div className="font-mono text-6xl font-black tracking-[0.25em] text-cyan-300">
             {code.slice(0, 4)} {code.slice(4)}
           </div>
-          {qr && (
-            <img src={qr} alt={code} className="h-40 w-40 rounded-xl bg-white p-2" />
-          )}
+          {qr && <img src={qr} alt={code} className="h-40 w-40 rounded-xl bg-white p-2" />}
           <p className="max-w-md text-center text-white/70">{t('pcsim.enroll.codeHint')}</p>
           {state?.claimExpiresAt && (
             <p className="text-xs text-white/40">
@@ -143,9 +141,7 @@ export function EnrollPreview({ token }: { token: string | null }) {
       {state?.status === 'PENDING' && (
         <>
           <h1 className="text-3xl font-extrabold">{t('pcsim.enroll.sent')}</h1>
-          <p className="text-white/70">
-            {t('pcsim.enroll.wait', { club: state.clubName ?? '' })}
-          </p>
+          <p className="text-white/70">{t('pcsim.enroll.wait', { club: state.clubName ?? '' })}</p>
         </>
       )}
       {state?.status === 'REJECTED' && (

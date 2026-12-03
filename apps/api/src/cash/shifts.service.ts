@@ -151,6 +151,21 @@ export class ShiftsService {
         'Ochiq naqd sessiyalar bor (' + s.activeCashSessions + ') — avval ularni yoping',
       );
     }
+    // Naqd kod bilan pul olingan, lekin kod hali ishlatilmagan — avval bekor qiling yoki ishlating
+    const pendingCodes = await this.prisma.accessCode.count({
+      where: {
+        shiftId,
+        kind: 'CASH',
+        usedAt: null,
+        cancelledAt: null,
+        expiresAt: { gt: this.clock.now() },
+      },
+    });
+    if (pendingCodes > 0) {
+      throw new ConflictException(
+        'Ishlatilmagan naqd kirish kodlari bor (' + pendingCodes + ') — bekor qiling yoki kuting',
+      );
+    }
     if (s.unpaidCashOrders > 0) {
       throw new ConflictException(
         "To'lanmagan naqd buyurtmalar bor (" + s.unpaidCashOrders + ") — to'lang yoki bekor qiling",

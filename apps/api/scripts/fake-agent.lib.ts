@@ -216,6 +216,16 @@ export class FakeAgent extends EventEmitter {
     })) as { ok: boolean; order?: OrderView; error?: string; status?: number };
   }
 
+  /** Qulf ekranida bir martalik kod (kassir bergan) */
+  async codeLogin(code: string): Promise<{ ok: boolean; error?: string; status?: number }> {
+    if (!this.socket) return { ok: false, error: 'ulanmagan' };
+    return (await this.socket.emitWithAck(AgentToServerEvent.CodeLogin, { code })) as {
+      ok: boolean;
+      error?: string;
+      status?: number;
+    };
+  }
+
   /** Kompyuter holatini yuborish (agent.health). */
   async health(payload: AgentHealthPayload): Promise<{ ok: boolean }> {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.Health, payload)) as

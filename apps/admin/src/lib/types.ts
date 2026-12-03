@@ -367,3 +367,22 @@ export interface Booking {
   user?: { id: string; firstName: string | null; phone: string | null } | null;
   createdBy?: { login: string | null } | null;
 }
+
+export interface AccessCodeView {
+  id: string;
+  kind: 'WALLET' | 'CASH';
+  userId: string | null;
+  prepaidMinutes: number | null;
+  prepaidAmount: string | null;
+  packageId: string | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
+/** Yaratilgan kod — kodning o'zi faqat shu javobda */
+export interface AccessCodeCreated {
+  id: string;
+  code: string;
+  kind: 'WALLET' | 'CASH';
+  expiresAt: string;
+}

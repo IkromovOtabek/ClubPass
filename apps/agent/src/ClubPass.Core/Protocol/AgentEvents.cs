@@ -39,6 +39,9 @@ public static class AgentToServer
 
     /// <summary>LAN skaneri natijasi (<see cref="LanScanResultPayload"/>)</summary>
     public const string LanScanResult = "agent.lanScanResult";
+
+    /// <summary>Qulf ekranida kassir bergan 6 xonali kod: { code } → ack { ok, error? }</summary>
+    public const string CodeLogin = "session.codeLogin";
 }
 
 public static class AgentProtocol

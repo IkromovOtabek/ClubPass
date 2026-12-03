@@ -822,4 +822,21 @@ export const ru: Dictionary = {
   'menu.adjustHint': 'Например, при инвентаризации не хватает 2: -2',
   'menu.stockNote': 'Комментарий (необязательно)',
   'menu.history': 'Последние движения',
+
+  'codes.title': 'Коды входа',
+  'codes.hint':
+    'Клиенту без Telegram: примите оплату, создайте код — клиент вводит его на любом свободном компьютере через «Вход по коду». Код действует 30 минут.',
+  'codes.create': 'Создать код',
+  'codes.created': 'Код входа',
+  'codes.createdHint': 'Сообщите клиенту. Действует до {time}, один раз.',
+  'codes.active': 'Активные коды',
+  'codes.until': 'до {time}',
+  'codes.wallet': 'Из кошелька клиента',
+  'codes.cancel': 'Отменить код',
+  'codes.cancelled': 'Код отменён',
+  'codes.forCustomer': 'Выдать код входа (из кошелька)',
+  'pcsim.codeLogin': 'Вход по коду',
+  'pcsim.codeTitle': '6-значный код от кассира',
+  'pcsim.codeSubmit': 'Войти',
+  'pcsim.codeBack': 'Назад к QR',
 };

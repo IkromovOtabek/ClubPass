@@ -175,7 +175,24 @@ export class SessionsService {
    */
   async start(userId: string, token: string, packageId?: string) {
     const pcId = await this.claimQr(token, userId);
+    // Token shu yerda (tekshiruvlardan keyin) iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
+    return this.startWallet(userId, pcId, packageId, async () => {
+      if ((await this.qr.consumeClaim(token, userId)) !== pcId) {
+        throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
+      }
+    });
+  }
 
+  /**
+   * Hamyon sessiyasi berilgan PC'da (QR yoki kassir bergan bir martalik kod bilan).
+   * `beforeCommit` — barcha tekshiruvlar o'tgach, sessiya yozilishidan oldin (QR tokenni yoqish).
+   */
+  async startWallet(
+    userId: string,
+    pcId: string,
+    packageId?: string,
+    beforeCommit?: () => Promise<void>,
+  ) {
     const ctx = await this.loadStartContext(pcId);
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
       throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
@@ -201,10 +218,7 @@ export class SessionsService {
     const firstCharge = pkg ? pkg.price : ctx.perMinute;
     const firstMinutes = pkg ? pkg.minutes : 1;
 
-    // Token shu yerda iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
-    if ((await this.qr.consumeClaim(token, userId)) !== pcId) {
-      throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
-    }
+    await beforeCommit?.();
 
     const sessionId = randomUUID();
     const now = this.clock.now();

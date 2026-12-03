@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  KeyRound,
   Banknote,
   Clock,
   Gamepad2,
@@ -79,7 +80,7 @@ export function PcPreview() {
 function PcScreen() {
   const key = useSearchParams().get('key') ?? 'dev-agent-pc-3';
   const [faults, setFaults] = useState<FaultSim>({ disk: false, hot: false, mouse: false });
-  const { view, requestEnd, order } = useAgent(key, faults);
+  const { view, requestEnd, order, codeLogin } = useAgent(key, faults);
   const now = useNow() + view.clockOffset;
   const s = view.session;
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
@@ -162,7 +163,7 @@ function PcScreen() {
             onOrder={order}
           />
         ) : (
-          <LockScreen view={view} now={now} />
+          <LockScreen view={view} now={now} onCodeLogin={codeLogin} />
         )}
       </div>
     </div>
@@ -194,8 +195,17 @@ function ConnBadge({ view }: { view: AgentView }) {
 
 // ─── Qulf ekrani ────────────────────────────────────────────────────────────
 
-function LockScreen({ view, now }: { view: AgentView; now: number }) {
+function LockScreen({
+  view,
+  now,
+  onCodeLogin,
+}: {
+  view: AgentView;
+  now: number;
+  onCodeLogin: (code: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
   const [download, setDownload] = useState(false);
+  const [codeMode, setCodeMode] = useState(false);
   const qrImg = useQrImage(view.qr?.url);
   const appImg = useQrImage(DOWNLOAD_URL);
   const img = download ? appImg : qrImg;
@@ -229,6 +239,8 @@ function LockScreen({ view, now }: { view: AgentView; now: number }) {
             <div className="text-5xl font-black text-amber-300">{t('pcsim.maintenanceTitle')}</div>
             <div className="text-xl text-white/60">{t('pcsim.maintenanceText')}</div>
           </div>
+        ) : codeMode ? (
+          <CodePad onSubmit={onCodeLogin} onBack={() => setCodeMode(false)} />
         ) : (
           <div className="flex flex-col items-center text-center">
             <div
@@ -271,9 +283,80 @@ function LockScreen({ view, now }: { view: AgentView; now: number }) {
               {download ? <ArrowLeft className="h-5 w-5" /> : <Smartphone className="h-5 w-5" />}
               {download ? t('pcsim.backToQr') : t('pcsim.downloadApp')}
             </button>
+            {!download && (
+              <button
+                type="button"
+                onClick={() => setCodeMode(true)}
+                className="mt-3 flex items-center gap-2.5 rounded-2xl border border-cyan-400/40 px-5 py-3 text-base font-semibold text-cyan-200 transition-colors hover:bg-cyan-400/10"
+              >
+                <KeyRound className="h-5 w-5" />
+                {t('pcsim.codeLogin')}
+              </button>
+            )}
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 6 xonali kod kiritish (kassir bergan) */
+function CodePad({
+  onSubmit,
+  onBack,
+}: {
+  onSubmit: (code: string) => Promise<{ ok: boolean; error?: string }>;
+  onBack: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await onSubmit(code);
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error ?? t('common.error'));
+      setCode('');
+    }
+  };
+  return (
+    <div className="flex flex-col items-center text-center">
+      <KeyRound className="h-14 w-14 text-cyan-300 drop-shadow-[0_0_18px_rgba(34,211,238,0.7)]" />
+      <div className="mt-5 text-3xl font-bold">{t('pcsim.codeTitle')}</div>
+      <form
+        className="mt-7 flex flex-col items-center gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.length === 6 && !busy) void submit();
+        }}
+      >
+        <input
+          autoFocus
+          inputMode="numeric"
+          value={code}
+          maxLength={6}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          className="w-[320px] rounded-2xl border border-cyan-400/50 bg-black/40 px-6 py-4 text-center font-mono text-5xl tracking-[0.4em] text-white outline-none focus:border-cyan-300 focus:shadow-[0_0_24px_rgba(34,211,238,0.5)]"
+        />
+        {error && <div className="text-lg text-rose-300">{error}</div>}
+        <button
+          type="submit"
+          disabled={code.length !== 6 || busy}
+          className="rounded-2xl bg-cyan-400 px-10 py-3 text-xl font-bold text-black transition-opacity disabled:opacity-40"
+        >
+          {t('pcsim.codeSubmit')}
+        </button>
+      </form>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-6 flex items-center gap-2 text-base text-white/60 hover:text-white"
+      >
+        <ArrowLeft className="h-5 w-5" />
+        {t('pcsim.codeBack')}
+      </button>
     </div>
   );
 }
