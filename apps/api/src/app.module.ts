@@ -8,6 +8,7 @@ import { CashModule } from './cash/cash.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ClubsModule } from './clubs/clubs.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
+import { LoyaltyModule } from './loyalty/loyalty.module';
 import { PlatformModule } from './platform/platform.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
@@ -33,6 +34,7 @@ import { WalletModule } from './wallet/wallet.module';
     PrismaModule,
     InfraModule,
     NotificationsModule,
+    LoyaltyModule,
     HealthModule,
     AuthModule,
     UsersModule,

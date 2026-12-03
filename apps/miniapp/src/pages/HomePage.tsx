@@ -45,6 +45,11 @@ export function HomePage() {
       <Card className="balance-card">
         <span className="muted">{t('home.balance')}</span>
         <strong className="balance">{formatSum(me.data.balance)}</strong>
+        {BigInt(me.data.bonusBalance) > 0n && (
+          <span className="bonus-line">
+            🎁 {t('wallet.bonus')}: <strong>{formatSum(me.data.bonusBalance)}</strong>
+          </span>
+        )}
       </Card>
 
       {session ? (

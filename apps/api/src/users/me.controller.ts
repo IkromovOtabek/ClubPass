@@ -46,6 +46,9 @@ export class MeController {
       firstName: user.firstName,
       phone: user.phone,
       balance: wallet.balance,
+      /** Bonus (keshbek, promo, sovg'a) — avval shu sarflanadi */
+      bonusBalance: wallet.bonusBalance,
+      birthDate: user.birthDate ? user.birthDate.toISOString().slice(0, 10) : null,
     };
   }
 
@@ -79,7 +82,11 @@ export class MeController {
   @Get('wallet')
   async wallet(@CurrentTgUser() user: User) {
     const wallet = await this.wallets.getByUserId(user.id);
-    return { balance: wallet.balance, updatedAt: wallet.updatedAt };
+    return {
+      balance: wallet.balance,
+      bonusBalance: wallet.bonusBalance,
+      updatedAt: wallet.updatedAt,
+    };
   }
 
   @Get('wallet/ledger')

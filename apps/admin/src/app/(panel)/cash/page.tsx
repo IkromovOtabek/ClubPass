@@ -295,7 +295,11 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
                       {c.phone ?? 'ID ' + c.telegramId}
                     </span>
                   </span>
-                  <span className="tabular text-muted-foreground">{formatSum(c.balance)}</span>
+                  <span className="tabular text-muted-foreground">
+                    {formatSum(c.balance)}
+                    {c.bonusBalance !== '0' &&
+                      ' + ' + t('topup.bonus', { sum: formatSum(c.bonusBalance) })}
+                  </span>
                 </button>
               </li>
             ))}

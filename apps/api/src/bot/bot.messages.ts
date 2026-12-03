@@ -52,6 +52,12 @@ export const botText = {
     formatSum(p.total) +
     '\nBalans: ' +
     formatSum(p.balance),
+  birthday: (clubName: string, amount: string) =>
+    '🎂 Tug‘ilgan kuningiz bilan!\n\n' +
+    clubName +
+    ' sizga ' +
+    formatSum(amount) +
+    ' bonus sovg‘a qildi. Bonus barcha hamkor klublarda o‘yin va bar uchun ishlaydi.',
   booking: (p: {
     kind: 'created' | 'cancelled' | 'noShow';
     clubName: string;

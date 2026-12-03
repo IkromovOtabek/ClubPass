@@ -26,6 +26,7 @@ import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { StaffCard } from './staff-card';
 import { PackagesCard } from './packages-card';
+import { PromoCodesCard } from './promo-card';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
 import { t } from '@/i18n';
@@ -76,6 +77,16 @@ export default function SettingsPage() {
             span: 6,
             node: <PackagesCard onConfirm={setConfirm} />,
           },
+          ...(isManager
+            ? [
+                {
+                  id: 'promo',
+                  title: t('promo.title'),
+                  span: 6,
+                  node: <PromoCodesCard onConfirm={setConfirm} />,
+                },
+              ]
+            : []),
           {
             id: 'pcs',
             title: t('settings.pcs'),
@@ -292,6 +303,12 @@ function ClubCard() {
   const [deposit, setDeposit] = useState(String(club.bookingDepositMinutes ?? 60));
   const depositMin = Number(deposit);
   const depositOk = /^\d{1,3}$/.test(deposit) && depositMin <= 240;
+  // Keshbek foizda (5 = 5%), tug'ilgan kun bonusi so'mda
+  const [cashback, setCashback] = useState(String((club.cashbackBps ?? 0) / 100));
+  const cashbackBps = Math.round(Number(cashback.replace(',', '.')) * 100);
+  const cashbackOk = Number.isFinite(cashbackBps) && cashbackBps >= 0 && cashbackBps <= 5000;
+  const [birthday, setBirthday] = useState(tiyinToSumInput(club.birthdayBonus ?? '0'));
+  const birthdayTiyin = birthday.trim() === '' ? '0' : sumInputToTiyin(birthday);
   const [pin, setPin] = useState('');
   const onSaved = () => void qc.invalidateQueries({ queryKey: ['clubs'] });
 
@@ -304,6 +321,8 @@ function ClubCard() {
         address: address.trim() || null,
         timezone: timezone.trim(),
         bookingDepositMinutes: depositMin,
+        cashbackBps,
+        birthdayBonus: birthdayTiyin,
       },
     }),
     { success: t('common.saved'), onSuccess: onSaved },
@@ -357,10 +376,42 @@ function ClubCard() {
             onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))}
           />
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label={t('settings.cashback')}
+            hint={t('settings.cashbackHint')}
+            error={!cashbackOk ? t('settings.cashbackInvalid') : null}
+          >
+            <Input
+              inputMode="decimal"
+              value={cashback}
+              disabled={!owner}
+              onChange={(e) => setCashback(e.target.value)}
+            />
+          </Field>
+          <Field
+            label={t('settings.birthdayBonus')}
+            hint={t('settings.birthdayBonusHint')}
+            error={birthdayTiyin === null ? t('common.invalidSum') : null}
+          >
+            <Input
+              inputMode="decimal"
+              value={birthday}
+              disabled={!owner}
+              onChange={(e) => setBirthday(e.target.value)}
+            />
+          </Field>
+        </div>
         {owner && (
           <Button
             className="self-start"
-            disabled={name.trim().length < 2 || !timezone.trim() || !depositOk}
+            disabled={
+              name.trim().length < 2 ||
+              !timezone.trim() ||
+              !depositOk ||
+              !cashbackOk ||
+              birthdayTiyin === null
+            }
             loading={save.isPending}
             onClick={() => save.mutate()}
           >

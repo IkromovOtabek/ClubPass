@@ -735,6 +735,31 @@ export const uz = {
   'connect.inv.ack': "Ko'rib chiqildim",
   'connect.inv.noInfo': "Ma'lumot yo'q (agent eski yoki ulanmagan)",
   'connect.settingsLink': "Agent orqali qo'shish",
+
+  'settings.cashback': 'Keshbek, %',
+  'settings.cashbackHint':
+    'Hamyondan sarflanganining ulushi bonusga qaytadi (bonusdan to‘langaniga emas). 0 — o‘chiq.',
+  'settings.cashbackInvalid': '0 dan 50 gacha',
+  'settings.birthdayBonus': 'Tug‘ilgan kun bonusi',
+  'settings.birthdayBonusHint':
+    'Oxirgi 90 kunda shu klubda o‘ynagan mijozga o‘sha kuni. 0 — o‘chiq.',
+  'promo.title': 'Promo-kodlar',
+  'promo.hint':
+    'Mijoz Mini App’da kodni kiritadi — bonus balansiga tushadi. Har mijoz bir marta ishlatadi.',
+  'promo.add': 'Promo-kod qo‘shish',
+  'promo.code': 'Kod',
+  'promo.codeHint': '3–32 belgi: lotin harflari, raqam, _ va -',
+  'promo.amount': 'Bonus summasi',
+  'promo.maxUses': 'Necha marta',
+  'promo.maxUsesHint': 'Bo‘sh — cheksiz',
+  'promo.validTo': 'Amal qilish muddati',
+  'promo.validToHint': 'Bo‘sh — muddatsiz',
+  'promo.used': '{n} / {max} ishlatilgan',
+  'promo.until': '{date} gacha',
+  'promo.expired': 'Muddati o‘tgan',
+  'promo.exhausted': 'Limit tugagan',
+  'promo.deleteConfirm': '{code} o‘chirilsinmi? Ishlatilgan bo‘lsa — nofaol qilinadi.',
+  'topup.bonus': '{sum} bonus',
 } as const;
 
 export type TextKey = keyof typeof uz;

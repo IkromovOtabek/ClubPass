@@ -20,6 +20,7 @@ import {
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
 import { ShiftsService } from '../cash/shifts.service';
+import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -44,6 +45,7 @@ export class OrdersService {
     private readonly shifts: ShiftsService,
     private readonly realtime: RealtimeService,
     private readonly clock: ClockService,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   /** Agentdan: faqat shu PC'dagi faol sessiya davomida. */
@@ -99,7 +101,8 @@ export class OrdersService {
       });
       if (input.payMethod === OrderPayMethod.WALLET) {
         const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: session.userId! } });
-        await this.wallets.debit(
+        // Avval bonus, keyin asosiy hisob
+        await this.wallets.charge(
           {
             walletId: wallet.id,
             amount: total,
@@ -138,6 +141,8 @@ export class OrdersService {
         await this.transition(orderId, [OrderStatus.NEW, OrderStatus.ACCEPTED], {
           status: OrderStatus.DELIVERED,
         });
+        // Keshbek — yetkazilgandan keyin (bekor qilinadigan buyurtmaga berilmaydi)
+        if (order.payMethod === OrderPayMethod.WALLET) await this.loyalty.cashbackForOrder(orderId);
         break;
       case 'pay': {
         if (order.payMethod !== OrderPayMethod.CASH) {
@@ -181,15 +186,11 @@ export class OrdersService {
       if (payMethod === OrderPayMethod.WALLET) {
         const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
         const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: o.userId! } });
-        await this.wallets.credit(
-          {
-            walletId: wallet.id,
-            amount: o.total,
-            type: LedgerType.REFUND,
-            refId: orderId,
-            clubId: o.clubId,
-            idempotencyKey: 'order:' + orderId + ':refund',
-          },
+        // Qaysi hisobdan yechilgan bo'lsa, o'shanga qaytadi (bonus — bonusga)
+        await this.wallets.refundCharge(
+          wallet.id,
+          'order:' + orderId,
+          'order:' + orderId + ':refund',
           tx,
         );
       }

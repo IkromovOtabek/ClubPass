@@ -39,6 +39,8 @@ const clubSelect = {
   agentPinHash: true,
   pcBackground: true,
   bookingDepositMinutes: true,
+  cashbackBps: true,
+  birthdayBonus: true,
   status: true,
   trialEndsAt: true,
   createdAt: true,

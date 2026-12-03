@@ -23,6 +23,18 @@ enum LedgerType {
   BOOKING_DEPOSIT
   /// Bron depoziti qaytarildi (kelib sessiya boshlaganda yoki o'z vaqtida bekor qilganda)
   BOOKING_REFUND
+  /// Bonus: sarflangan puldan klub qaytargan ulush
+  CASHBACK
+  /// Bonus: promo-kod
+  PROMO_BONUS
+  /// Bonus: tug'ilgan kun sovg'asi
+  BIRTHDAY_BONUS
+}
+
+/// Hamyon hisobi: asosiy (to'ldirilgan pul) yoki bonus (keshbek, promo, sovg'a — naqdlanmaydi)
+enum LedgerAccount {
+  MAIN
+  BONUS
 }
 
 /// Bron holati: BOOKED — kutilmoqda; STARTED — mijoz kelib sessiya ochildi; NO_SHOW — kelmadi
@@ -109,59 +121,66 @@ enum StaffRole {
 
 /// Mijoz (Telegram orqali) yoki xodim (login/parol orqali). Bitta odam ikkalasi bo'lishi mumkin.
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  telegramId   BigInt?  @unique
-  phone        String?  @unique
+  id           String    @id @default(uuid()) @db.Uuid
+  telegramId   BigInt?   @unique
+  phone        String?   @unique
   firstName    String?
   /// Admin panel uchun login (faqat xodimlarda)
-  login        String?  @unique
+  login        String?   @unique
   passwordHash String?
   /// Platforma super admini (barcha klublarni boshqaradi). Faqat CLI skript orqali beriladi.
-  isSuperAdmin Boolean  @default(false)
+  isSuperAdmin Boolean   @default(false)
+  /// Tug'ilgan kun (bir marta kiritiladi) — sovg'a bonusi uchun
+  birthDate    DateTime? @db.Date
   /// Admin panel bloklari joylashuvi (sahifa → tartib, kenglik, yashirilganlar); null — standart
   uiLayout     Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  wallet          Wallet?
-  staff           Staff[]
-  sessions        Session[]
-  payments        Payment[]
-  ownedClubs      Club[]
-  openedSessions  Session[]   @relation("SessionOpenedBy")
-  orders          Order[]
-  openedShifts    CashShift[] @relation("ShiftOpenedBy")
-  closedShifts    CashShift[] @relation("ShiftClosedBy")
-  bookings        Booking[]
-  createdBookings Booking[]   @relation("BookingCreatedBy")
+  wallet           Wallet?
+  staff            Staff[]
+  sessions         Session[]
+  payments         Payment[]
+  ownedClubs       Club[]
+  openedSessions   Session[]         @relation("SessionOpenedBy")
+  orders           Order[]
+  openedShifts     CashShift[]       @relation("ShiftOpenedBy")
+  closedShifts     CashShift[]       @relation("ShiftClosedBy")
+  bookings         Booking[]
+  createdBookings  Booking[]         @relation("BookingCreatedBy")
+  promoRedemptions PromoRedemption[]
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
 model Wallet {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @unique @db.Uuid
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @db.Uuid
   /// tiyin; DB darajasida >= 0 (CHECK constraint migratsiyada)
-  balance   BigInt   @default(0)
-  updatedAt DateTime @updatedAt
+  balance      BigInt   @default(0)
+  /// Bonus balans, tiyin (>= 0). Barcha klublarda o'yin vaqti va bar uchun, avval shu sarflanadi.
+  bonusBalance BigInt   @default(0)
+  updatedAt    DateTime @updatedAt
 
   user    User          @relation(fields: [userId], references: [id])
   entries LedgerEntry[]
 }
 
 model LedgerEntry {
-  id             String     @id @default(uuid()) @db.Uuid
-  walletId       String     @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  walletId       String        @db.Uuid
   /// +kirim / -chiqim, tiyin
   amount         BigInt
   type           LedgerType
+  /// Qaysi hisob: asosiy yoki bonus (balanceAfter — shu hisob balansi)
+  account        LedgerAccount @default(MAIN)
   /// Bog'liq obyekt: Payment.id, Session.id va h.k.
   refId          String?
   /// Qaysi klubga tegishli (settlement uchun). SESSION_CHARGE'da majburiy.
-  clubId         String?    @db.Uuid
+  clubId         String?       @db.Uuid
   /// Takroriy yozuvdan himoya (masalan, "session:<id>:minute:<n>", "payment:<id>")
-  idempotencyKey String?    @unique
+  idempotencyKey String?       @unique
   balanceAfter   BigInt
-  createdAt      DateTime   @default(now())
+  createdAt      DateTime      @default(now())
 
   wallet Wallet @relation(fields: [walletId], references: [id])
   club   Club?  @relation(fields: [clubId], references: [id])
@@ -230,6 +249,10 @@ model Club {
   platformNote          String?
   /// Mini App broni depoziti: shuncha daqiqalik tarif narxi (0 — depozitsiz)
   bookingDepositMinutes Int        @default(60)
+  /// Keshbek: hamyondan (asosiy hisob) sarflanganining ulushi bonusga, bazis punkt (500 = 5%)
+  cashbackBps           Int        @default(0)
+  /// Tug'ilgan kun bonusi, tiyin (0 — o'chiq); oxirgi 90 kunda shu klubda o'ynaganlarga
+  birthdayBonus         BigInt     @default(0)
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
@@ -250,6 +273,7 @@ model Club {
   enrollTokens   PcEnrollToken[]
   enrollments    PcEnrollment[]
   lanDevices     LanDevice[]
+  promoCodes     PromoCode[]
 }
 
 model Zone {
@@ -656,4 +680,39 @@ model LanDevice {
   club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
 
   @@unique([clubId, mac])
+}
+
+/// Promo-kod: klub yaratadi, kiritilganda bonus balansga `amount` tushadi (bir mijozga bir marta)
+model PromoCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  clubId    String    @db.Uuid
+  /// Katta harflarda, butun platformada yagona
+  code      String    @unique
+  /// Bonus, tiyin
+  amount    BigInt
+  /// Necha marta ishlatilishi mumkin; null — cheksiz
+  maxUses   Int?
+  usedCount Int       @default(0)
+  validFrom DateTime?
+  validTo   DateTime?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  club        Club              @relation(fields: [clubId], references: [id])
+  redemptions PromoRedemption[]
+
+  @@index([clubId, createdAt])
+}
+
+model PromoRedemption {
+  id        String   @id @default(uuid()) @db.Uuid
+  promoId   String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  promo PromoCode @relation(fields: [promoId], references: [id])
+  user  User      @relation(fields: [userId], references: [id])
+
+  @@unique([promoId, userId])
 }

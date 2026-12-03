@@ -24,6 +24,10 @@ export interface Club {
   pcBackground: string | null;
   /** Mini App broni depoziti, daqiqa */
   bookingDepositMinutes: number;
+  /** Keshbek, bazis punkt (500 = 5%) */
+  cashbackBps: number;
+  /** Tug'ilgan kun bonusi, tiyin */
+  birthdayBonus: string;
   role: StaffRole;
   status: ClubStatus;
   trialEndsAt: string | null;
@@ -237,6 +241,20 @@ export interface Customer {
   phone: string | null;
   telegramId: string | null;
   balance: string;
+  bonusBalance: string;
+}
+
+export interface PromoCode {
+  id: string;
+  code: string;
+  /** tiyin */
+  amount: string;
+  maxUses: number | null;
+  usedCount: number;
+  validFrom: string | null;
+  validTo: string | null;
+  isActive: boolean;
+  createdAt: string;
 }
 
 export interface TopupResult {

@@ -56,6 +56,9 @@ export interface Me {
   firstName: string | null;
   phone: string | null;
   balance: string;
+  /** Bonus (keshbek, promo, sovg'a) — avval shu sarflanadi */
+  bonusBalance: string;
+  birthDate: string | null;
 }
 
 export interface SessionDto {
@@ -96,7 +99,8 @@ export interface QrPreview {
 export interface LedgerEntryDto {
   id: string;
   amount: string;
-  type: 'TOPUP' | 'SESSION_CHARGE' | 'REFUND' | 'MANUAL' | 'BOOKING_DEPOSIT' | 'BOOKING_REFUND';
+  type: string;
+  account: 'MAIN' | 'BONUS';
   balanceAfter: string;
   createdAt: string;
 }
@@ -176,6 +180,13 @@ export const endpoints = {
   myBookings: () => api<BookingDto[]>('/me/bookings'),
   cancelBooking: (id: string) =>
     api<BookingDto>('/me/bookings/' + id + '/cancel', { method: 'POST' }),
+  redeemPromo: (code: string) =>
+    api<{ amount: string; bonusBalance: string; clubName: string }>('/me/promo', {
+      method: 'POST',
+      body: { code },
+    }),
+  setBirthDate: (birthDate: string) =>
+    api<{ birthDate: string }>('/me/birth-date', { method: 'PUT', body: { birthDate } }),
   submitPhone: (response: string) =>
     api<{ phone: string }>('/me/phone', { method: 'POST', body: { response } }),
 };

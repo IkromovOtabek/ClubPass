@@ -75,6 +75,16 @@ export const ru: Dictionary = {
   },
   wallet: {
     title: 'Кошелёк',
+    bonus: 'Бонус',
+    bonusHint:
+      'Бонусы (кешбэк, промокод, подарок) работают во всех клубах-партнёрах для игры и бара и списываются первыми. Не выводятся.',
+    promoTitle: 'Промокод',
+    promoPlaceholder: 'Введите код',
+    promoApply: 'Применить',
+    promoDone: '{club} начислил вам {sum} бонусов!',
+    birthTitle: 'Ваш день рождения',
+    birthHint: 'В этот день клубы, где вы играли, подарят бонус. Дата вводится один раз.',
+    birthSave: 'Сохранить',
     topUp: 'Пополнить',
     phoneRequired: 'Чтобы пополнить баланс, поделитесь номером телефона',
     sharePhone: 'Поделиться номером',
@@ -106,6 +116,9 @@ export const ru: Dictionary = {
       TOPUP_REVERSAL: 'Оплата отменена',
       BOOKING_DEPOSIT: 'Депозит брони',
       BOOKING_REFUND: 'Возврат депозита',
+      CASHBACK: 'Кешбэк',
+      PROMO_BONUS: 'Промокод',
+      BIRTHDAY_BONUS: 'Подарок на день рождения',
     },
   },
   booking: {

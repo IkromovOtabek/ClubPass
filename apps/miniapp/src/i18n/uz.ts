@@ -73,6 +73,16 @@ export const uz = {
   },
   wallet: {
     title: 'Hamyon',
+    bonus: 'Bonus',
+    bonusHint:
+      'Bonus (keshbek, promo-kod, sovg‘a) barcha hamkor klublarda o‘yin va bar uchun ishlaydi va avval sarflanadi. Naqdlanmaydi.',
+    promoTitle: 'Promo-kod',
+    promoPlaceholder: 'Kodni kiriting',
+    promoApply: 'Qo‘llash',
+    promoDone: '{club} sizga {sum} bonus berdi!',
+    birthTitle: 'Tug‘ilgan kuningiz',
+    birthHint: 'O‘sha kuni o‘ynagan klublaringiz sovg‘a bonusi beradi. Sana bir marta kiritiladi.',
+    birthSave: 'Saqlash',
     topUp: 'To‘ldirish',
     phoneRequired: 'Balansni to‘ldirish uchun telefon raqamingizni ulashing',
     sharePhone: 'Raqamni ulashish',
@@ -104,6 +114,9 @@ export const uz = {
       TOPUP_REVERSAL: 'To‘lov bekor qilindi',
       BOOKING_DEPOSIT: 'Bron depoziti',
       BOOKING_REFUND: 'Depozit qaytarildi',
+      CASHBACK: 'Keshbek',
+      PROMO_BONUS: 'Promo-kod',
+      BIRTHDAY_BONUS: 'Tug‘ilgan kun sovg‘asi',
     },
   },
   booking: {

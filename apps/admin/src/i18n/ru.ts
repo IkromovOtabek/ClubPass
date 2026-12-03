@@ -733,4 +733,28 @@ export const ru: Dictionary = {
   'connect.inv.ack': 'Проверено',
   'connect.inv.noInfo': 'Нет данных (старый агент или не подключён)',
   'connect.settingsLink': 'Добавить через агент',
+
+  'settings.cashback': 'Кешбэк, %',
+  'settings.cashbackHint':
+    'Доля потраченного из кошелька возвращается бонусами (не с оплаты бонусами). 0 — выключено.',
+  'settings.cashbackInvalid': 'От 0 до 50',
+  'settings.birthdayBonus': 'Бонус на день рождения',
+  'settings.birthdayBonusHint':
+    'Клиенту, игравшему в клубе за последние 90 дней, в этот день. 0 — выключено.',
+  'promo.title': 'Промокоды',
+  'promo.hint': 'Клиент вводит код в Mini App — бонус зачисляется. Каждый клиент — один раз.',
+  'promo.add': 'Добавить промокод',
+  'promo.code': 'Код',
+  'promo.codeHint': '3–32 символа: латиница, цифры, _ и -',
+  'promo.amount': 'Сумма бонуса',
+  'promo.maxUses': 'Сколько раз',
+  'promo.maxUsesHint': 'Пусто — без ограничений',
+  'promo.validTo': 'Срок действия',
+  'promo.validToHint': 'Пусто — бессрочно',
+  'promo.used': 'использовано {n} / {max}',
+  'promo.until': 'до {date}',
+  'promo.expired': 'Истёк',
+  'promo.exhausted': 'Лимит исчерпан',
+  'promo.deleteConfirm': 'Удалить {code}? Если использовался — будет отключён.',
+  'topup.bonus': '{sum} бонусов',
 };

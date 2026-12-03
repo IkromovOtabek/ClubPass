@@ -10,7 +10,7 @@ const customerSelect = {
   firstName: true,
   phone: true,
   telegramId: true,
-  wallet: { select: { balance: true } },
+  wallet: { select: { balance: true, bonusBalance: true } },
 } as const;
 
 type CustomerRow = Prisma.UserGetPayload<{ select: typeof customerSelect }>;
@@ -22,6 +22,7 @@ function toCustomerDto(u: CustomerRow) {
     phone: u.phone,
     telegramId: u.telegramId,
     balance: u.wallet?.balance ?? 0n,
+    bonusBalance: u.wallet?.bonusBalance ?? 0n,
   };
 }
 

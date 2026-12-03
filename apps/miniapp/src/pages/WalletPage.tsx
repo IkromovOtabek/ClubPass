@@ -53,8 +53,10 @@ export function WalletPage() {
       <Card className="balance-card">
         <span className="muted">{t('home.balance')}</span>
         <strong className="balance">{formatSum(me.data.balance)}</strong>
+        <Row label={t('wallet.bonus')} value={formatSum(me.data.bonusBalance)} />
         {hasPhone && <Row label={t('wallet.phone')} value={me.data.phone} />}
       </Card>
+      <p className="muted small bonus-hint">{t('wallet.bonusHint')}</p>
 
       {hasPhone ? (
         <TopUp />
@@ -65,6 +67,9 @@ export function WalletPage() {
       )}
       {info && <p className="muted center-text">{info}</p>}
       {sharePhone.isError && <ErrorBox error={sharePhone.error} />}
+
+      <PromoCard />
+      {!me.data.birthDate && <BirthDateCard />}
 
       <h2>{t('wallet.history')}</h2>
       {ledger.isPending ? (
@@ -78,7 +83,10 @@ export function WalletPage() {
           {entries.map((e) => (
             <div className="list-item" key={e.id}>
               <div>
-                <div>{tMaybe('wallet.types.' + e.type, e.type)}</div>
+                <div>
+                  {tMaybe('wallet.types.' + e.type, e.type)}
+                  {e.account === 'BONUS' && <span className="tag-bonus">{t('wallet.bonus')}</span>}
+                </div>
                 <div className="muted small">{formatDateTime(e.createdAt)}</div>
               </div>
               <div className={'amount ' + (BigInt(e.amount) < 0n ? 'neg' : 'pos')}>
@@ -107,5 +115,78 @@ export function WalletPage() {
         />
       )}
     </Page>
+  );
+}
+
+/** Promo-kod: bonus darhol bonus balansga tushadi */
+function PromoCard() {
+  const qc = useQueryClient();
+  const [code, setCode] = useState('');
+  const redeem = useMutation({
+    mutationFn: () => endpoints.redeemPromo(code.trim()),
+    onSuccess: async (r) => {
+      tg.haptic('success');
+      setCode('');
+      await qc.invalidateQueries({ queryKey: qk.me });
+      await qc.invalidateQueries({ queryKey: qk.ledger });
+      void tg.alert(t('wallet.promoDone', { sum: formatSum(r.amount), club: r.clubName }));
+    },
+    onError: () => tg.haptic('error'),
+  });
+  return (
+    <Card>
+      <strong>{t('wallet.promoTitle')}</strong>
+      <div className="inline-form">
+        <input
+          className="input"
+          value={code}
+          placeholder={t('wallet.promoPlaceholder')}
+          autoCapitalize="characters"
+          maxLength={32}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        <button
+          className="btn"
+          disabled={code.trim().length < 3 || redeem.isPending}
+          onClick={() => redeem.mutate()}
+        >
+          {t('wallet.promoApply')}
+        </button>
+      </div>
+      {redeem.isError && <p className="error-text small">{(redeem.error as Error).message}</p>}
+    </Card>
+  );
+}
+
+/** Tug'ilgan kun — bir marta kiritiladi, o'sha kuni klublardan sovg'a bonusi */
+function BirthDateCard() {
+  const qc = useQueryClient();
+  const [date, setDate] = useState('');
+  const save = useMutation({
+    mutationFn: () => endpoints.setBirthDate(date),
+    onSuccess: async () => {
+      tg.haptic('success');
+      await qc.invalidateQueries({ queryKey: qk.me });
+    },
+    onError: () => tg.haptic('error'),
+  });
+  return (
+    <Card>
+      <strong>{t('wallet.birthTitle')}</strong>
+      <p className="muted small">{t('wallet.birthHint')}</p>
+      <div className="inline-form">
+        <input
+          className="input"
+          type="date"
+          value={date}
+          max={new Date().toISOString().slice(0, 10)}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <button className="btn" disabled={!date || save.isPending} onClick={() => save.mutate()}>
+          {t('wallet.birthSave')}
+        </button>
+      </div>
+      {save.isError && <p className="error-text small">{(save.error as Error).message}</p>}
+    </Card>
   );
 }

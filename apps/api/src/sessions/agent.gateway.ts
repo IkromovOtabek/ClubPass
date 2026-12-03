@@ -146,7 +146,11 @@ export class AgentGateway
         const wallet = active.userId
           ? await this.prisma.wallet.findUnique({ where: { userId: active.userId } })
           : null;
-        const resync = this.sessions.startPayload(active, wallet?.balance ?? 0n, pc.agentKeyHash);
+        const resync = this.sessions.startPayload(
+          active,
+          (wallet?.balance ?? 0n) + (wallet?.bonusBalance ?? 0n),
+          pc.agentKeyHash,
+        );
         socket.emit(ServerToAgentEvent.SessionStart, resync);
       } else if (status === PcStatus.IDLE) {
         await this.sessions.reissueQr(pc.id);

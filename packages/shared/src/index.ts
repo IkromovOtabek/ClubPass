@@ -2,6 +2,7 @@ export * from './bookings';
 export * from './enrollment';
 export * from './format';
 export * from './health';
+export * from './loyalty';
 export * from './money';
 export * from './platform';
 export * from './schemas';

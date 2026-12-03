@@ -27,6 +27,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Booking, Package } from '@prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
+import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isPackageAvailable, packageMinutes } from './package-timing';
 import { ClockService } from '../infra/infra.module';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -62,6 +63,7 @@ export class SessionsService {
     private readonly clock: ClockService,
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   /**
@@ -115,7 +117,10 @@ export class SessionsService {
     const reservation = await this.bookings.reservationFor(pcId, this.clock.now());
     const reservedForOther = reservation !== null && reservation.userId !== userId;
     // O'z broni bo'lsa depozit sessiya boshlanganda qaytadi — balansga qo'shib hisoblanadi
-    const balance = wallet.balance + (reservation && !reservedForOther ? reservation.deposit : 0n);
+    const balance =
+      wallet.balance +
+      wallet.bonusBalance +
+      (reservation && !reservedForOther ? reservation.deposit : 0n);
     const next = reservation ? null : await this.bookings.nextBooking(pcId, 180);
     return {
       pc: { id: ctx.pc.id, number: ctx.pc.number, status: ctx.pc.status, online: ctx.online },
@@ -133,6 +138,8 @@ export class SessionsService {
         pricePerMinute: ctx.perMinute,
       },
       balance,
+      /** Shundan bonus (avval shu sarflanadi) */
+      bonusBalance: wallet.bonusBalance,
       minRequired,
       packages: ctx.packages.map((p) => ({
         id: p.id,
@@ -185,7 +192,8 @@ export class SessionsService {
     const reservation = await this.checkReservation(pcId, { userId }, ctx.pc.club.timezone);
     const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
-    const available = wallet.balance + (reservation?.deposit ?? 0n);
+    // Bonus ham o'yin vaqtiga ketadi; o'z bronining depoziti startda qaytadi
+    const available = wallet.balance + wallet.bonusBalance + (reservation?.deposit ?? 0n);
     if (available < (pkg ? pkg.price : ctx.perMinute * MIN_START_MINUTES)) {
       throw new InsufficientFundsException();
     }
@@ -227,7 +235,7 @@ export class SessionsService {
         });
         // Bron egasi keldi: bron yopiladi, depozit hamyonga qaytadi (keyin odatdagi yechim)
         if (reservation) await this.bookings.consumeForSession(tx, reservation, sessionId);
-        const entry = await this.wallets.debit(
+        const r = await this.wallets.charge(
           {
             walletId: wallet.id,
             amount: firstCharge,
@@ -238,7 +246,7 @@ export class SessionsService {
           },
           tx,
         );
-        return { session: created, balanceAfter: entry.balanceAfter };
+        return { session: created, balanceAfter: r.balance + r.bonusBalance };
       }));
     } catch (err) {
       // Sessiya ochilmadi — agentga yangi QR
@@ -404,6 +412,8 @@ export class SessionsService {
     this.emitPc(pc.id, pc.clubId, pc.status, pc.lastSeenAt);
     this.emitSession(ended);
     if (pc.status === PcStatus.IDLE) await this.reissueQr(pc.id);
+    // Keshbek: hamyon sessiyasida asosiy hisobdan sarflanganining klub belgilagan ulushi
+    if (ended.userId) await this.loyalty.cashbackForSession(ended.id);
     void this.notifications.sessionEnded(ended);
     return ended;
   }
@@ -455,7 +465,8 @@ export class SessionsService {
           }
         } else {
           const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
-          const entry = await this.wallets.debit(
+          // Avval bonus, keyin asosiy hisob; agentga umumiy balans
+          const r = await this.wallets.charge(
             {
               walletId: wallet.id,
               amount: price,
@@ -466,7 +477,7 @@ export class SessionsService {
             },
             tx,
           );
-          balance = entry.balanceAfter;
+          balance = r.balance + r.bonusBalance;
         }
         const updated = await tx.session.update({
           where: { id: s.id },

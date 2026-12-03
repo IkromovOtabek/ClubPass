@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SessionStatus } from '@prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
+import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { CHARGE_LEAD_MS, SessionsService, type ChargeResult } from '../sessions/sessions.service';
@@ -17,6 +18,7 @@ export class BillingService {
     private readonly sessions: SessionsService,
     private readonly clock: ClockService,
     private readonly bookings: BookingsService,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   /** Vaqti kelgan barcha sessiyalarni qayta ishlaydi. Har bir sessiya alohida tranzaksiyada. */
@@ -36,11 +38,12 @@ export class BillingService {
         this.logger.error('Sessiya ' + id + ' billing xatosi: ' + String(err));
       }
     }
-    // Ushlab turish oynasi o'tgan bronlar — "kelmadi"
+    // Ushlab turish oynasi o'tgan bronlar — "kelmadi"; tug'ilgan kun bonuslari (10 daqiqada bir)
     try {
       await this.bookings.expireDue();
+      await this.loyalty.processBirthdays();
     } catch (err) {
-      this.logger.error('Bronlar muddati tekshirilmadi: ' + String(err));
+      this.logger.error('Bron/bonus tekshiruvi bajarilmadi: ' + String(err));
     }
     return stats;
   }

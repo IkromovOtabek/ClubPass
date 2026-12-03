@@ -106,6 +106,15 @@ export class NotificationsService {
     });
   }
 
+  async birthday(userId: string, clubName: string, amount: bigint): Promise<void> {
+    await this.safe(async () => {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.telegramId) {
+        await this.bot.send(user.telegramId, botText.birthday(clubName, amount.toString()));
+      }
+    });
+  }
+
   private async safe(fn: () => Promise<void>): Promise<void> {
     try {
       await fn();

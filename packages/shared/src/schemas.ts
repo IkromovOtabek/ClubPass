@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nonNegativeTiyinSchema } from './loyalty';
 import { positiveTiyinSchema } from './money';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
 
@@ -24,6 +25,10 @@ export const updateClubSchema = z
     pcBackground: pcBackgroundSchema.nullable(),
     /** Mini App broni depoziti: necha daqiqalik narx (0 — depozitsiz) */
     bookingDepositMinutes: z.number().int().min(0).max(240),
+    /** Keshbek, bazis punkt (500 = 5%), 0–5000 */
+    cashbackBps: z.number().int().min(0).max(5000),
+    /** Tug'ilgan kun bonusi, tiyin satri (0 — o'chiq) */
+    birthdayBonus: nonNegativeTiyinSchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
