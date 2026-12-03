@@ -3,6 +3,17 @@ import { ServerToAgentEvent, type CatalogPayload } from '@clubpass/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 
+/** Sotuvda bormi: qoldig'i 0 emas; combo — tarkibidagi hisoblanadigan mahsulotlar yetarli. */
+function inStock(i: {
+  stock: number | null;
+  components: { qty: number; item: { stock: number | null } }[];
+}): boolean {
+  if (i.components.length > 0) {
+    return i.components.every((c) => c.item.stock === null || c.item.stock >= c.qty);
+  }
+  return i.stock === null || i.stock > 0;
+}
+
 /** O'yinlar katalogi va bar menyusi; agentlar uchun yig'ma ko'rinish. */
 @Injectable()
 export class CatalogService {
@@ -22,7 +33,11 @@ export class CatalogService {
         where: { clubId, isActive: true },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         include: {
-          items: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
+          items: {
+            where: { isActive: true },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+            include: { components: { include: { item: { select: { stock: true } } } } },
+          },
         },
       }),
     ]);
@@ -36,6 +51,7 @@ export class CatalogService {
         group: g.groupName,
       })),
       menu: categories
+        .map((c) => ({ ...c, items: c.items.filter(inStock) }))
         .filter((c) => c.items.length > 0)
         .map((c) => ({
           id: c.id,

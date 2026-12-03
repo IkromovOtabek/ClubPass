@@ -477,12 +477,21 @@ model MenuItem {
   photoUrl   String?
   sortOrder  Int      @default(0)
   isActive   Boolean  @default(true)
+  /// Ombor qoldig'i (dona); null — hisoblanmaydi. Combo'da doim null (tarkibidan hisoblanadi)
+  stock      Int?
+  /// Shuncha yoki kam qolsa — "kam qoldi" ogohlantirishi
+  lowStockAt Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  club       Club         @relation(fields: [clubId], references: [id])
-  category   MenuCategory @relation(fields: [categoryId], references: [id])
+  club       Club             @relation(fields: [clubId], references: [id])
+  category   MenuCategory     @relation(fields: [categoryId], references: [id])
   orderItems OrderItem[]
+  /// Combo bo'lsa — tarkibi
+  components ComboComponent[] @relation("ComboOf")
+  /// Qaysi combo'larga kiradi
+  usedIn     ComboComponent[] @relation("ComboPart")
+  stockMoves StockMovement[]
 
   @@index([clubId, categoryId])
 }
@@ -715,4 +724,50 @@ model PromoRedemption {
   user  User      @relation(fields: [userId], references: [id])
 
   @@unique([promoId, userId])
+}
+
+/// Combo tarkibi: combo (MenuItem) → oddiy mahsulot × qty. Qoldiq tarkibdagi mahsulotlardan kamayadi.
+model ComboComponent {
+  id      String @id @default(uuid()) @db.Uuid
+  comboId String @db.Uuid
+  itemId  String @db.Uuid
+  qty     Int
+
+  combo MenuItem @relation("ComboOf", fields: [comboId], references: [id], onDelete: Cascade)
+  item  MenuItem @relation("ComboPart", fields: [itemId], references: [id])
+
+  @@unique([comboId, itemId])
+}
+
+/// Ombor harakati sababi
+enum StockReason {
+  /// Kirim (yetkazib beruvchidan)
+  RECEIPT
+  /// Qo'lda tuzatish (inventarizatsiya, buzilgan)
+  ADJUST
+  /// Buyurtma bilan chiqim
+  ORDER
+  /// Bekor qilingan buyurtma — qaytdi
+  CANCEL
+}
+
+/// Ombor jurnali: har bir o'zgarish (kim, nima uchun, qancha qoldi)
+model StockMovement {
+  id         String      @id @default(uuid()) @db.Uuid
+  clubId     String      @db.Uuid
+  menuItemId String      @db.Uuid
+  delta      Int
+  reason     StockReason
+  stockAfter Int
+  /// Buyurtma id (ORDER/CANCEL)
+  refId      String?
+  userId     String?     @db.Uuid
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@index([clubId, createdAt])
+  @@index([menuItemId, createdAt])
+  @@index([refId])
 }

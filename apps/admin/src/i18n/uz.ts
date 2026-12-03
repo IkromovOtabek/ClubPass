@@ -422,12 +422,12 @@ export const uz = {
   'guide.manual': "Qo'lda",
   'guide.copy': 'Nusxalash',
   'guide.goTo': "{page} sahifasiga o'tish",
-  'guide.minutes': "~{n} daq",
-  'guide.total': "Jami ~{n} daqiqa",
-  'guide.banner.title': "Klubni sozlash: {done} / {total}",
-  'guide.banner.next': "Keyingi qadam: {step}",
+  'guide.minutes': '~{n} daq',
+  'guide.total': 'Jami ~{n} daqiqa',
+  'guide.banner.title': 'Klubni sozlash: {done} / {total}',
+  'guide.banner.next': 'Keyingi qadam: {step}',
   'guide.banner.open': "Qo'llanmani ochish",
-  'guide.banner.hide': "Yashirish",
+  'guide.banner.hide': 'Yashirish',
   'guide.s1.title': "Klub ma'lumotlari va texnik PIN",
   'guide.s1.summary': "Nom, manzil, vaqt mintaqasi va kompyuterlardagi texnik rejim PIN'i",
   'guide.s1.body':
@@ -436,22 +436,17 @@ export const uz = {
   'guide.s2.summary': 'Standart, VIP kabi zonalar va har biriga soatlik narx',
   'guide.s2.body':
     "Sozlamalar → Zonalar: zalni zonalarga bo'ling (masalan, Standart, VIP, Bootcamp).\nSozlamalar → Tariflar: har bir zonaga soatlik narx qo'shing. Tungi tarif uchun amal qilish vaqtini kiriting (masalan, 22:00–08:00).\nSozlamalar → Paketlar (ixtiyoriy): «3 soat» yoki «Tungi paket» kabi oldindan to'lanadigan paketlar.\nNarx daqiqalik yechiladi: soatlik narx / 60, yuqoriga yaxlitlab.",
-  'guide.s3.title':
-    "Windows kompyuterni tayyorlash",
-  'guide.s3.summary':
-    "Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq",
+  'guide.s3.title': 'Windows kompyuterni tayyorlash',
+  'guide.s3.summary': 'Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq',
   'guide.s3.body':
     "Windows 10 yoki 11 (64-bit), internet (kabel tavsiya etiladi).\nIkki akkaunt yarating: administrator (xodim uchun, parol bilan) va oddiy «mijoz» (Standard user) — mijozlar shu akkauntda o'tiradi.\n«mijoz» akkaunti uchun avtomatik kirishni yoqing (netplwiz).\nUyqu va ekran o'chishini o'chiring: Sozlamalar → Tizim → Quvvat → «Hech qachon».\nO'yinlarni o'rnating va .exe yo'llarini yozib oling (masalan, C:\\Games\\CS2\\cs2.exe).",
-  'guide.s4.title':
-    "ClubPass agentini o'rnatish",
+  'guide.s4.title': "ClubPass agentini o'rnatish",
   'guide.s4.summary':
     "Kompyuter qo'shish sahifasidan arxiv va ulash fayli — har kompyuterda ikki bosish",
   'guide.s4.body':
     "Kompyuter qo'shish → «Agentni yuklab olish» — bitta arxiv barcha kompyuterlar uchun.\nShu sahifada «1-usul. Ulash fayli» → «Ulash faylini yaratish» → ClubPass-ulash.cmd'ni yuklab oling. Ikkalasini fleshkaga yozing.\nHar bir kompyuterda (administrator akkauntida): arxivni Yuklamalar'ga chiqaring, ClubPass-ulash.cmd'ni install.ps1 yoniga qo'ying → o'ng tugma → «Run as administrator».\nFayl bo'lmasa — pastdagi buyruqni administrator PowerShell'da ishga tushiring: ekranda 8 belgili kod chiqadi, uni «2-usul. Kod bilan ulash»ga kiritasiz.\n«ClubPass o'rnatildi va ishga tushdi» chiqsa — tayyor. Agent Windows xizmati bo'lib, kompyuter yonganda o'zi ishga tushadi.",
-  'guide.s5.title':
-    "Kompyuterlarni tasdiqlash",
-  'guide.s5.summary':
-    "«Yangi kompyuterlar»da zona va raqam — stol ustidagi raqam bilan bir xil",
+  'guide.s5.title': 'Kompyuterlarni tasdiqlash',
+  'guide.s5.summary': '«Yangi kompyuterlar»da zona va raqam — stol ustidagi raqam bilan bir xil',
   'guide.s5.body':
     "Kompyuter qo'shish → «Yangi kompyuterlar»: o'rnatilgan har bir kompyuter shu yerda nomi, IP va MAC bilan chiqadi.\nZona va raqamni tanlab «Tasdiqlash» (ko'p bo'lsa — «Hammasini tasdiqlash», raqamlar ketma-ket qo'yiladi).\nRaqamlar zaldagi stikerlar bilan bir xil bo'lsin — mijoz va kassir shu raqam bilan ishlaydi.\nAgent o'rnatilmagan kompyuterni «3-usul. Tarmoqni skanerlash» topib beradi.",
   'guide.s6.title': 'Ulanishni tekshirish',
@@ -805,6 +800,32 @@ export const uz = {
   'promo.exhausted': 'Limit tugagan',
   'promo.deleteConfirm': '{code} o‘chirilsinmi? Ishlatilgan bo‘lsa — nofaol qilinadi.',
   'topup.bonus': '{sum} bonus',
+
+  'menu.combo': 'Combo',
+  'menu.isCombo': 'Combo (to‘plam)',
+  'menu.comboHint': 'Bir nechta mahsulot bitta narxda; qoldiq tarkibidagi mahsulotlardan kamayadi.',
+  'menu.pickItem': 'Mahsulotni tanlang',
+  'menu.addPart': 'Mahsulot qo‘shish',
+  'menu.comboInvalid': 'Kamida 2 xil mahsulot tanlang (takrorsiz)',
+  'menu.trackStock': 'Ombor hisobi',
+  'menu.trackHint': 'Qoldiq buyurtmada kamayadi; tugasa mijoz menyusida ko‘rinmaydi.',
+  'menu.initialStock': 'Boshlang‘ich qoldiq',
+  'menu.lowStockAt': '"Kam qoldi" chegarasi',
+  'menu.lowStockHint': 'Shuncha yoki kam qolsa ogohlantiriladi',
+  'menu.lowStock': 'Kam qoldi yoki tugadi',
+  'menu.pcs': '{n} dona',
+  'menu.stockTitle': 'Kirim / tuzatish',
+  'menu.stockDialog': '{name} — qoldiq {n} dona',
+  'menu.stockSaved': 'Saqlandi, qoldiq: {n} dona',
+  'menu.reason.RECEIPT': 'Kirim',
+  'menu.reason.ADJUST': 'Tuzatish',
+  'menu.reason.ORDER': 'Buyurtma',
+  'menu.reason.CANCEL': 'Bekor — qaytdi',
+  'menu.receiptQty': 'Necha dona keldi',
+  'menu.adjustQty': 'O‘zgarish (+ yoki −)',
+  'menu.adjustHint': 'Masalan, inventarizatsiyada 2 ta kam chiqsa: -2',
+  'menu.stockNote': 'Izoh (ixtiyoriy)',
+  'menu.history': 'Oxirgi harakatlar',
 } as const;
 
 export type TextKey = keyof typeof uz;

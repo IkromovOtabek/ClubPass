@@ -261,6 +261,12 @@ export const updateMenuCategorySchema = menuCategoryFields
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
 export type UpdateMenuCategoryInput = z.infer<typeof updateMenuCategorySchema>;
 
+/** Combo tarkibi: 2–10 xil oddiy mahsulot */
+export const comboComponentsSchema = z
+  .array(z.object({ itemId: z.uuid(), qty: z.number().int().min(1).max(10) }))
+  .min(2, 'Combo kamida 2 xil mahsulotdan iborat')
+  .max(10)
+  .refine((v) => new Set(v.map((c) => c.itemId)).size === v.length, 'Mahsulot takrorlanmasin');
 const menuItemFields = z.object({
   categoryId: z.uuid(),
   name: z.string().trim().min(1).max(80),
@@ -268,13 +274,46 @@ const menuItemFields = z.object({
   photoUrl: z.url().max(500).nullable().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   isActive: z.boolean().optional(),
+  /** "Kam qoldi" chegarasi; null — ogohlantirishsiz */
+  lowStockAt: z.number().int().min(0).max(100_000).nullable().optional(),
+  /** Combo tarkibi; null — oddiy mahsulot */
+  components: comboComponentsSchema.nullable().optional(),
 });
-export const createMenuItemSchema = menuItemFields;
+export const createMenuItemSchema = menuItemFields.extend({
+  /** Boshlang'ich qoldiq (ombor hisobi yoqiladi); bo'sh — hisoblanmaydi. Combo'da berilmaydi. */
+  stock: z.number().int().min(0).max(100_000).nullable().optional(),
+});
 export type CreateMenuItemInput = z.infer<typeof createMenuItemSchema>;
 export const updateMenuItemSchema = menuItemFields
+  .extend({
+    /** Ombor hisobini yoqish (qoldiq 0 dan) yoki o'chirish; miqdor — faqat `stock` harakati bilan */
+    trackStock: z.boolean(),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
 export type UpdateMenuItemInput = z.infer<typeof updateMenuItemSchema>;
+
+// --- Ombor ---
+export const StockMoveReasonValues = ['RECEIPT', 'ADJUST'] as const;
+export const stockMoveSchema = z
+  .object({
+    /** + kirim / ± tuzatish, dona */
+    delta: z
+      .number()
+      .int()
+      .min(-100_000)
+      .max(100_000)
+      .refine((v) => v !== 0, "0 bo'lmasin"),
+    reason: z.enum(StockMoveReasonValues),
+    note: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => v.reason !== 'RECEIPT' || v.delta > 0, 'Kirim musbat bo‘lishi kerak');
+export type StockMoveInput = z.infer<typeof stockMoveSchema>;
+export const stockMovementsQuerySchema = z.object({
+  itemId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type StockMovementsQuery = z.infer<typeof stockMovementsQuerySchema>;
 
 // --- Buyurtmalar ---
 export const OrderStatusValues = ['NEW', 'ACCEPTED', 'DELIVERED', 'CANCELLED'] as const;

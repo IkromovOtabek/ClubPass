@@ -283,6 +283,27 @@ export interface MenuItem {
   photoUrl: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Ombor qoldig'i; null — hisoblanmaydi (combo'da doim null) */
+  stock: number | null;
+  lowStockAt: number | null;
+  /** Combo tarkibi; bo'sh — oddiy mahsulot */
+  components: {
+    id: string;
+    itemId: string;
+    qty: number;
+    item: { id: string; name: string; stock: number | null };
+  }[];
+}
+
+export interface StockMovement {
+  id: string;
+  menuItemId: string;
+  delta: number;
+  reason: 'RECEIPT' | 'ADJUST' | 'ORDER' | 'CANCEL';
+  stockAfter: number;
+  note: string | null;
+  createdAt: string;
+  menuItem: { name: string };
 }
 
 export interface MenuCategory {

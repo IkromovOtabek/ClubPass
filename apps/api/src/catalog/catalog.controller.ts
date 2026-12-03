@@ -2,11 +2,13 @@ import {
   Body,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
@@ -14,20 +16,31 @@ import {
   createGameSchema,
   createMenuCategorySchema,
   createMenuItemSchema,
+  stockMoveSchema,
+  stockMovementsQuerySchema,
   updateGameSchema,
   updateMenuCategorySchema,
   updateMenuItemSchema,
   type CreateGameInput,
   type CreateMenuCategoryInput,
   type CreateMenuItemInput,
+  type StockMoveInput,
+  type StockMovementsQuery,
   type UpdateGameInput,
   type UpdateMenuCategoryInput,
   type UpdateMenuItemInput,
 } from '@clubpass/shared';
-import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
+import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
+import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogService } from './catalog.service';
+import { InventoryService } from './inventory.service';
+
+/** Admin menyusi: mahsulot + combo tarkibi (nomlari bilan) */
+const itemInclude = {
+  components: { include: { item: { select: { id: true, name: true, stock: true } } } },
+} as const;
 
 /** Nom takrorlansa — 409 (unique [clubId, name]). */
 async function uniqueName<T>(op: Promise<T>): Promise<T> {
@@ -96,6 +109,7 @@ export class MenuController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
+    private readonly inventory: InventoryService,
   ) {}
 
   /** To'liq menyu (nofaollar bilan) — admin uchun */
@@ -105,7 +119,9 @@ export class MenuController {
     return this.prisma.menuCategory.findMany({
       where: { clubId },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: { items: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
+      include: {
+        items: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: itemInclude },
+      },
     });
   }
 
@@ -137,17 +153,61 @@ export class MenuController {
     return c;
   }
 
+  /** Mahsulot yoki combo (`components`). `stock` berilsa ombor hisobi yoqiladi (combo'da emas). */
   @Post('items')
   @AdminAuth(...MANAGERS)
   @ApiZodBody(createMenuItemSchema)
   async createItem(
     @Param('clubId', ParseUUIDPipe) clubId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
     @Body(new ZodValidationPipe(createMenuItemSchema)) body: CreateMenuItemInput,
   ) {
     await this.catalog.category(clubId, body.categoryId);
-    const item = await this.prisma.menuItem.create({ data: { ...body, clubId } });
+    const { components, stock, ...data } = body;
+    const isCombo = !!components && components.length > 0;
+    const item = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.menuItem.create({
+        data: { ...data, clubId, stock: isCombo ? null : (stock ?? null) },
+      });
+      if (isCombo) await this.inventory.setComponents(tx, clubId, created.id, components);
+      else if (stock) await this.inventory.initial(tx, clubId, created.id, stock, admin.userId);
+      return tx.menuItem.findUniqueOrThrow({ where: { id: created.id }, include: itemInclude });
+    });
     this.catalog.changed(clubId);
     return item;
+  }
+
+  /** Kirim (har qanday xodim) yoki tuzatish (egasi/administrator) */
+  @Post('items/:itemId/stock')
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(stockMoveSchema)
+  async moveStock(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(stockMoveSchema)) body: StockMoveInput,
+  ) {
+    if (body.reason === 'ADJUST') {
+      const staff = await this.prisma.staff.findUnique({
+        where: { clubId_userId: { clubId, userId: admin.userId } },
+        select: { role: true },
+      });
+      if (!staff || !MANAGERS.includes(staff.role)) {
+        throw new ForbiddenException('Tuzatishni faqat egasi yoki administrator qiladi');
+      }
+    }
+    const r = await this.inventory.move(clubId, itemId, admin.userId, body);
+    if (r.availabilityChanged) this.catalog.changed(clubId);
+    return { stock: r.stock };
+  }
+
+  @Get('stock-movements')
+  @AdminAuth(...MANAGERS)
+  movements(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Query(new ZodValidationPipe(stockMovementsQuerySchema)) q: StockMovementsQuery,
+  ) {
+    return this.inventory.movements(clubId, q.itemId, q.limit);
   }
 
   @Patch('items/:itemId')
@@ -158,9 +218,28 @@ export class MenuController {
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body(new ZodValidationPipe(updateMenuItemSchema)) body: UpdateMenuItemInput,
   ) {
-    await this.catalog.item(clubId, itemId);
+    const current = await this.catalog.item(clubId, itemId);
     if (body.categoryId) await this.catalog.category(clubId, body.categoryId);
-    const item = await this.prisma.menuItem.update({ where: { id: itemId }, data: body });
+    const { components, trackStock, ...data } = body;
+    const item = await this.prisma.$transaction(async (tx) => {
+      if (components !== undefined) {
+        await this.inventory.setComponents(tx, clubId, itemId, components);
+      }
+      const isCombo = (await tx.comboComponent.count({ where: { comboId: itemId } })) > 0;
+      // Ombor hisobi: yoqilsa 0 dan (miqdor — kirim bilan), o'chirilsa null; combo'da doim null
+      const stock = isCombo
+        ? null
+        : trackStock === undefined
+          ? undefined
+          : trackStock
+            ? (current.stock ?? 0)
+            : null;
+      return tx.menuItem.update({
+        where: { id: itemId },
+        data: { ...data, ...(stock !== undefined && { stock }) },
+        include: itemInclude,
+      });
+    });
     this.catalog.changed(clubId);
     return item;
   }

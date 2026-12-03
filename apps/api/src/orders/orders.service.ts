@@ -20,6 +20,8 @@ import {
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
 import { ShiftsService } from '../cash/shifts.service';
+import { CatalogService } from '../catalog/catalog.service';
+import { InventoryService } from '../catalog/inventory.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -46,6 +48,8 @@ export class OrdersService {
     private readonly realtime: RealtimeService,
     private readonly clock: ClockService,
     private readonly loyalty: LoyaltyService,
+    private readonly inventory: InventoryService,
+    private readonly catalog: CatalogService,
   ) {}
 
   /** Agentdan: faqat shu PC'dagi faol sessiya davomida. */
@@ -82,6 +86,7 @@ export class OrdersService {
     const total = lines.reduce((sum, l) => sum + l.price * BigInt(l.qty), 0n);
     const id = randomUUID();
     const now = this.clock.now();
+    let soldOut = false;
 
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
@@ -99,6 +104,13 @@ export class OrdersService {
         },
         include: orderInclude,
       });
+      // Ombor: chiqim (yetmasa — butun buyurtma bekor)
+      soldOut = await this.inventory.reserve(
+        tx,
+        session.clubId,
+        id,
+        lines.map((l) => ({ menuItemId: l.menuItemId, qty: l.qty })),
+      );
       if (input.payMethod === OrderPayMethod.WALLET) {
         const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: session.userId! } });
         // Avval bonus, keyin asosiy hisob
@@ -116,6 +128,8 @@ export class OrdersService {
       }
       return created;
     });
+    // Biror mahsulot tugadi — agentlar menyuni yangilaydi
+    if (soldOut) this.catalog.changed(order.clubId);
     return this.publish(order);
   }
 
@@ -176,7 +190,7 @@ export class OrdersService {
     if (payMethod === OrderPayMethod.CASH && paidAt) {
       throw new ConflictException("Naqd to'langan buyurtmani bekor qilib bo'lmaydi");
     }
-    await this.prisma.$transaction(async (tx) => {
+    const restocked = await this.prisma.$transaction(async (tx) => {
       const res = await tx.order.updateMany({
         where: { id: orderId, status: { in: [OrderStatus.NEW, OrderStatus.ACCEPTED] } },
         data: { status: OrderStatus.CANCELLED, cancelReason: reason ?? null },
@@ -194,7 +208,13 @@ export class OrdersService {
           tx,
         );
       }
+      // Ombor: chiqim qaytadi
+      return this.inventory.release(tx, orderId);
     });
+    if (restocked) {
+      const o = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+      this.catalog.changed(o.clubId);
+    }
   }
 
   private async transition(
