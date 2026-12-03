@@ -398,3 +398,20 @@ export interface ClubNews {
   expiresAt: string | null;
   createdAt: string;
 }
+
+export interface ChatMessageView {
+  id: string;
+  sender: 'CUSTOMER' | 'STAFF';
+  body: string;
+  isCall: boolean;
+  createdAt: string;
+}
+
+export interface ChatThreadView {
+  id: string;
+  user: { id: string; firstName: string | null; phone: string | null } | null;
+  pc: { id: string; number: number } | null;
+  unread: number;
+  lastMessageAt: string;
+  last: ChatMessageView | null;
+}

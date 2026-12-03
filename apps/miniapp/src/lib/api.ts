@@ -159,6 +159,22 @@ export interface NewsDto {
   publishedAt: string;
 }
 
+export interface ChatMessageDto {
+  id: string;
+  sender: 'CUSTOMER' | 'STAFF';
+  body: string;
+  isCall: boolean;
+  createdAt: string;
+}
+
+export interface ChatThreadDto {
+  clubId: string;
+  clubName: string;
+  unread: number;
+  lastMessageAt: string;
+  last: ChatMessageDto | null;
+}
+
 export const endpoints = {
   me: () => api<Me>('/me'),
   activeSession: () => api<{ session: SessionDto | null }>('/me/session'),
@@ -182,6 +198,10 @@ export const endpoints = {
     }),
   payment: (id: string) => api<PaymentDto>('/me/payments/' + id),
   news: () => api<NewsDto[]>('/me/news'),
+  chats: () => api<ChatThreadDto[]>('/me/chats'),
+  chatMessages: (clubId: string) => api<ChatMessageDto[]>('/me/chats/' + clubId + '/messages'),
+  chatSend: (clubId: string, body: string) =>
+    api<ChatMessageDto>('/me/chats/' + clubId + '/messages', { method: 'POST', body: { body } }),
   bookingClubs: () => api<BookingClub[]>('/me/bookings/clubs'),
   bookingAvailability: (q: BookingSlot) =>
     api<{ available: boolean; freePcs: number; deposit: string }>(

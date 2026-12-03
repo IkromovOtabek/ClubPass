@@ -647,3 +647,63 @@ h2 {
 .news-body.open {
   display: block;
 }
+
+/* Chat */
+.list-btn {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.one-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.chat-hint {
+  margin: -8px 4px 12px;
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 72px;
+}
+
+.bubble {
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  font-size: 15px;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+.bubble.mine {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.bubble.theirs {
+  align-self: flex-start;
+  background: var(--card);
+}
+
+.bubble-time {
+  margin-top: 2px;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.chat-form {
+  position: sticky;
+  bottom: 12px;
+}

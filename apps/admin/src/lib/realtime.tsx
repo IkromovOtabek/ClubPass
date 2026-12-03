@@ -14,6 +14,7 @@ import { useToast } from '@/components/toast';
 import { getToken } from './api';
 import { announce } from './speech';
 import { clubKey, useClub } from './club';
+import type { ChatUpdatedPayload } from '@clubpass/shared';
 import type {
   OrderView,
   Pc,
@@ -140,6 +141,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
         if (soundRef.current) announce(t('voice.newOrder', { n: o.pcNumber }));
+      }
+    });
+
+    // Chat: yangi mijoz xabari yoki "admin chaqirish" — ro'yxat yangilanadi, chaqiruvda ovoz
+    socket.on(ServerToAdminEvent.ChatUpdated, (c: ChatUpdatedPayload) => {
+      if (c.clubId !== clubId) return;
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'chats') });
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'chat', c.threadId) });
+      if (c.isCall) {
+        toast(t('chat.callAlert'), 'info');
+        if (soundRef.current) announce(t('voice.call'));
       }
     });
 

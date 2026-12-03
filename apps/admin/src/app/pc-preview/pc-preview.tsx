@@ -5,7 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  BellRing,
   KeyRound,
+  MessageCircle,
+  Send,
   Banknote,
   Clock,
   Gamepad2,
@@ -43,6 +46,7 @@ const DOWNLOAD_URL = WS_URL + '/app/download';
 const neonText = 'text-cyan-300 [text-shadow:0_0_22px_rgba(34,211,238,0.75)]';
 
 type OrderFn = ReturnType<typeof useAgent>['order'];
+type ChatFns = Pick<ReturnType<typeof useAgent>, 'chatSend' | 'chatOpen'>;
 
 const noopSubscribe = () => () => {};
 
@@ -80,7 +84,7 @@ export function PcPreview() {
 function PcScreen() {
   const key = useSearchParams().get('key') ?? 'dev-agent-pc-3';
   const [faults, setFaults] = useState<FaultSim>({ disk: false, hot: false, mouse: false });
-  const { view, requestEnd, order, codeLogin } = useAgent(key, faults);
+  const { view, requestEnd, order, codeLogin, chatSend, chatOpen } = useAgent(key, faults);
   const now = useNow() + view.clockOffset;
   const s = view.session;
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
@@ -161,6 +165,7 @@ function PcScreen() {
             onSettings={setSettings}
             onEnd={requestEnd}
             onOrder={order}
+            chat={{ chatSend, chatOpen }}
           />
         ) : (
           <LockScreen view={view} now={now} onCodeLogin={codeLogin} />
@@ -391,6 +396,7 @@ function Desktop({
   onSettings,
   onEnd,
   onOrder,
+  chat,
 }: {
   view: AgentView;
   now: number;
@@ -398,6 +404,7 @@ function Desktop({
   onSettings: (v: PcSettings) => void;
   onEnd: (sessionId: string) => Promise<void>;
   onOrder: OrderFn;
+  chat: ChatFns;
 }) {
   const [launched, setLaunched] = useState<string | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
@@ -479,6 +486,7 @@ function Desktop({
         onSettings={onSettings}
         onEnd={onEnd}
         onOrder={onOrder}
+        chat={chat}
       />
     </>
   );
@@ -525,7 +533,7 @@ function GameTile({ name, pink, onOpen }: { name: string; pink: boolean; onOpen:
 
 // ─── O'ng tepa panel (namuna: PC-bang ilovalari) ────────────────────────────
 
-type Tab = 'order' | 'orders';
+type Tab = 'order' | 'orders' | 'chat';
 
 function SidePanel({
   view,
@@ -534,6 +542,7 @@ function SidePanel({
   onSettings,
   onEnd,
   onOrder,
+  chat,
 }: {
   view: AgentView;
   now: number;
@@ -541,6 +550,7 @@ function SidePanel({
   onSettings: (v: PcSettings) => void;
   onEnd: (sessionId: string) => Promise<void>;
   onOrder: OrderFn;
+  chat: ChatFns;
 }) {
   const s = view.session;
   const [tab, setTab] = useState<Tab>('orders');
@@ -590,7 +600,7 @@ function SidePanel({
 
       {/* Tugmalar qatori */}
       {s && (
-        <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+        <div className="grid grid-cols-4 gap-2 px-4 pt-3">
           <TabButton
             active={tab === 'order'}
             icon={ShoppingBag}
@@ -603,6 +613,22 @@ function SidePanel({
             label={t('pcsim.myOrders')}
             onClick={() => setTab('orders')}
           />
+          <div className="relative">
+            <TabButton
+              active={tab === 'chat'}
+              icon={MessageCircle}
+              label={t('pcsim.chat')}
+              onClick={() => {
+                setTab('chat');
+                void chat.chatOpen();
+              }}
+            />
+            {view.chatUnread > 0 && tab !== 'chat' && (
+              <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-xs font-bold">
+                {view.chatUnread}
+              </span>
+            )}
+          </div>
           <TabButton
             danger
             icon={Power}
@@ -615,13 +641,85 @@ function SidePanel({
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {tab === 'order' && s ? (
+        {tab === 'chat' ? (
+          <ChatPanel view={view} onSend={chat.chatSend} />
+        ) : tab === 'order' && s ? (
           <OrderForm view={view} session={s} onOrder={onOrder} onDone={() => setTab('orders')} />
         ) : (
           <MyOrders view={view} />
         )}
       </div>
     </aside>
+  );
+}
+
+/** Administrator bilan suhbat: xabar yozish va "chaqirish" */
+function ChatPanel({ view, onSend }: { view: AgentView; onSend: ChatFns['chatSend'] }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (body: string, isCall: boolean) => {
+    setBusy(true);
+    setError(null);
+    const r = await onSend(body, isCall);
+    setBusy(false);
+    if (r.ok) setText('');
+    else setError(r.error ?? t('common.error'));
+  };
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void send('', true)}
+        className="flex items-center justify-center gap-2 rounded-xl border border-rose-400/50 py-2.5 font-semibold text-rose-200 transition-colors hover:bg-rose-500/10 disabled:opacity-50"
+      >
+        <BellRing className="h-4 w-4" />
+        {t('pcsim.callAdmin')}
+      </button>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        {view.chat.length === 0 && (
+          <p className="py-6 text-center text-sm text-white/45">{t('pcsim.chatEmpty')}</p>
+        )}
+        {view.chat.map((m) => (
+          <div
+            key={m.id}
+            className={cn(
+              'max-w-[85%] rounded-2xl px-3 py-2 text-sm',
+              m.sender === 'STAFF'
+                ? 'self-start bg-cyan-400/15 text-cyan-100'
+                : 'self-end bg-white/10 text-white',
+            )}
+          >
+            {m.isCall ? (m.body ? m.body : t('pcsim.callSent')) : m.body}
+          </div>
+        ))}
+      </div>
+      {error && <p className="text-sm text-rose-300">{error}</p>}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim() && !busy) void send(text.trim(), false);
+        }}
+      >
+        <input
+          value={text}
+          maxLength={1000}
+          placeholder={t('pcsim.chatPlaceholder')}
+          onChange={(e) => setText(e.target.value)}
+          className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm outline-none focus:border-cyan-400/60"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim() || busy}
+          className="rounded-xl bg-cyan-400 px-3 text-black disabled:opacity-40"
+          aria-label={t('pcsim.chat')}
+        >
+          <Send className="h-4 w-4" />
+        </button>
+      </form>
+    </div>
   );
 }
 

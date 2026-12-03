@@ -863,6 +863,25 @@ export const uz = {
   'news.untilHint': 'Bo‘sh — muddatsiz',
   'news.deleteConfirm': '«{title}» o‘chirilsinmi?',
   'pcsim.news': 'Klub yangiliklari',
+
+  'nav.chat': 'Chat',
+  'chat.title': 'Mijozlar bilan chat',
+  'chat.empty': 'Hali xabar yo‘q',
+  'chat.pick': 'Chapdan suhbatni tanlang',
+  'chat.customer': 'Mijoz',
+  'chat.pc': 'PC #{n}',
+  'chat.you': 'Siz',
+  'chat.call': 'Administratorni chaqirdi',
+  'chat.callWith': 'Chaqiruv: {text}',
+  'chat.placeholder': 'Javob yozing…',
+  'chat.send': 'Yuborish',
+  'chat.callAlert': 'Mijoz administratorni chaqirmoqda',
+  'voice.call': 'Mijoz administratorni chaqirmoqda',
+  'pcsim.chat': 'Administrator',
+  'pcsim.callAdmin': 'Administratorni chaqirish',
+  'pcsim.callSent': 'Chaqiruv yuborildi',
+  'pcsim.chatPlaceholder': 'Xabar yozing…',
+  'pcsim.chatEmpty': 'Savol bo‘lsa yozing yoki administratorni chaqiring',
 } as const;
 
 export type TextKey = keyof typeof uz;

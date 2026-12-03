@@ -29,6 +29,8 @@ export const ServerToAgentEvent = {
   OrderUpdated: 'order.updated',
   /** Mahalliy tarmoqni skanerlash (LanScanRequestPayload) — javob `agent.lanScanResult` */
   PcLanScan: 'pc.lanScan',
+  /** Xodim javobi (ChatMessageView) — ekranda ko'rsatiladi */
+  ChatMessage: 'chat.message',
 } as const;
 
 export const AgentToServerEvent = {
@@ -47,6 +49,10 @@ export const AgentToServerEvent = {
   LanScanResult: 'agent.lanScanResult',
   /** Qulf ekranida kassir bergan bir martalik kod (AgentCodeLoginPayload); ack: { ok, error? } */
   CodeLogin: 'session.codeLogin',
+  /** Xodimga xabar yoki "admin chaqirish" (AgentChatSendPayload); ack: { ok, messages } */
+  ChatSend: 'chat.send',
+  /** Suhbat tarixi; ack: { ok, messages: ChatMessageView[] } */
+  ChatHistory: 'chat.history',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -61,6 +67,8 @@ export const ServerToAdminEvent = {
   LanUpdated: 'lan.updated',
   /** Kompyuter ma'lumoti yangilandi (apparat o'zgargan bo'lishi mumkin) — { pcId, clubId } */
   PcInfo: 'pc.info',
+  /** Chatda yangi xabar (ChatUpdatedPayload) */
+  ChatUpdated: 'chat.updated',
 } as const;
 
 export type ServerToAgentEventName = (typeof ServerToAgentEvent)[keyof typeof ServerToAgentEvent];
@@ -372,3 +380,19 @@ export const agentCodeLoginSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Kod 6 ta raqam'),
 });
 export type AgentCodeLoginPayload = z.infer<typeof agentCodeLoginSchema>;
+
+/** Kompyuterdan xabar: matn yoki "admin chaqirish" (matnsiz ham bo'ladi) */
+export const agentChatSendSchema = z
+  .object({
+    body: z.string().trim().max(1000).optional(),
+    isCall: z.boolean().optional(),
+  })
+  .refine((v) => (v.body && v.body.length > 0) || v.isCall, 'Xabar bo‘sh');
+export type AgentChatSendPayload = z.infer<typeof agentChatSendSchema>;
+
+export interface ChatUpdatedPayload {
+  clubId: string;
+  threadId: string;
+  /** "Admin chaqirish" — ovozli ogohlantirish */
+  isCall: boolean;
+}

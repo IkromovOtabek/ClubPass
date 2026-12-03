@@ -3,6 +3,7 @@ import { t, useLocale } from './i18n';
 import { isDevBrowser } from './lib/api';
 import { RouterProvider, useRouter, type Route } from './lib/router';
 import { getWebApp } from './lib/telegram';
+import { ChatPage, ChatsPage } from './pages/ChatPage';
 import { BookPage, BookingsPage } from './pages/BookingsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
@@ -46,5 +47,9 @@ function ScreenRoute() {
       return <BookingsPage />;
     case 'book':
       return <BookPage />;
+    case 'chats':
+      return <ChatsPage />;
+    case 'chat':
+      return <ChatPage key={route.clubId} clubId={route.clubId} clubName={route.clubName} />;
   }
 }

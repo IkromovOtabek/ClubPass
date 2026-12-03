@@ -10,6 +10,8 @@ import {
   agentConfigSchema,
   agentReadySchema,
   catalogSchema,
+  chatMessageViewSchema,
+  type ChatMessageView,
   pcLockSchema,
   pcWakeSchema,
   qrTokenSchema,
@@ -59,6 +61,9 @@ export interface AgentView {
   powered: boolean;
   /** Relay sifatida yuborilgan oxirgi WoL (dev ko'rinish uchun) */
   lastWake?: { mac: string; at: number };
+  /** Administrator bilan suhbat va o'qilmagan javoblar */
+  chat: ChatMessageView[];
+  chatUnread: number;
 }
 
 /** Dev: nosozlikni simulyatsiya qilish */
@@ -73,6 +78,8 @@ const initial: AgentView = {
   maintenance: false,
   freeUnlock: false,
   orders: [],
+  chat: [],
+  chatUnread: 0,
   clockOffset: 0,
   background: null,
   powered: true,
@@ -191,6 +198,8 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         warningMinutes: undefined,
         freeUnlock: false,
         orders: [],
+        chat: [],
+        chatUnread: 0,
         session: {
           id: p.sessionId,
           payMode: p.payMode,
@@ -247,6 +256,11 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
       const o = raw as OrderView;
       patch((v) => ({ orders: [o, ...v.orders.filter((x) => x.id !== o.id)] }));
     });
+    // Administrator javobi
+    socket.on(ServerToAgentEvent.ChatMessage, (raw: unknown) => {
+      const m = chatMessageViewSchema.parse(raw);
+      patch((v) => ({ chat: [...v.chat, m], chatUnread: v.chatUnread + 1 }));
+    });
 
     const hb = setInterval(
       () => socket.connected && socket.emit(AgentToServerEvent.Heartbeat, {}),
@@ -280,6 +294,23 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
     return res ?? { ok: false, error: 'offline' };
   };
 
+  /** Administratorga xabar yoki chaqiruv */
+  const chatSend = async (body: string, isCall = false) => {
+    const res = (await socketRef.current?.emitWithAck(AgentToServerEvent.ChatSend, {
+      body,
+      isCall,
+    })) as { ok: boolean; messages?: ChatMessageView[]; error?: string } | undefined;
+    if (res?.ok && res.messages) setView((v) => ({ ...v, chat: res.messages!, chatUnread: 0 }));
+    return res ?? { ok: false, error: 'offline' };
+  };
+
+  /** Suhbat ochilganda: tarix va o'qildi */
+  const chatOpen = async () => {
+    const res = (await socketRef.current?.emitWithAck(AgentToServerEvent.ChatHistory, {})) as
+      { ok: boolean; messages?: ChatMessageView[] } | undefined;
+    setView((v) => ({ ...v, chat: res?.messages ?? v.chat, chatUnread: 0 }));
+  };
+
   /** Qulf ekranida kassir bergan bir martalik kod */
   const codeLogin = async (code: string) => {
     const res = (await socketRef.current?.emitWithAck(AgentToServerEvent.CodeLogin, { code })) as
@@ -287,5 +318,5 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
     return res ?? { ok: false, error: 'offline' };
   };
 
-  return { view, requestEnd, order, codeLogin };
+  return { view, requestEnd, order, codeLogin, chatSend, chatOpen };
 }

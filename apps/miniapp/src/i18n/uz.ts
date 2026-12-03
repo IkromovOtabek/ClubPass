@@ -11,7 +11,13 @@ export const uz = {
     currency: 'so‘m',
   },
   lang: { label: 'Til', uz: 'O‘zbekcha', ru: 'Русский' },
-  nav: { home: 'Bosh sahifa', wallet: 'Hamyon', history: 'Tarix', bookings: 'Bronlar' },
+  nav: {
+    home: 'Bosh sahifa',
+    wallet: 'Hamyon',
+    history: 'Tarix',
+    bookings: 'Bronlar',
+    chat: 'Chat',
+  },
   home: {
     hello: 'Salom, {name}!',
     balance: 'Balans',
@@ -158,6 +164,16 @@ export const uz = {
   },
   news: {
     title: 'Klub yangiliklari',
+  },
+  chat: {
+    title: 'Klublar bilan chat',
+    empty: 'Hali yozishmalar yo‘q. Savolingiz bo‘lsa klubni tanlab yozing.',
+    newTitle: 'Klubga yozish',
+    placeholder: 'Xabar yozing…',
+    send: 'Yuborish',
+    you: 'Siz',
+    call: 'Administrator chaqirildi',
+    hint: 'Javob shu yerda va Telegram bot orqali keladi.',
   },
   history: {
     title: 'Sessiyalar tarixi',

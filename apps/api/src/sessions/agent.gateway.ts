@@ -16,6 +16,7 @@ import {
   SessionEndReason,
   WsNamespace,
   agentHealthSchema,
+  agentChatSendSchema,
   agentCodeLoginSchema,
   agentHelloSchema,
   deviceInfoSchema,
@@ -40,6 +41,7 @@ import { parseAgentPin } from '../clubs/agent-pin';
 import { OrdersService } from '../orders/orders.service';
 import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
 import { PcPowerService } from './pc-power.service';
+import { ChatService } from '../chat/chat.service';
 import { NewsService } from '../news/news.service';
 import { AccessCodesService } from './access-codes.service';
 import { SessionsService } from './sessions.service';
@@ -71,6 +73,7 @@ export class AgentGateway
     private readonly lan: LanService,
     private readonly accessCodes: AccessCodesService,
     private readonly news: NewsService,
+    private readonly chat: ChatService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -287,6 +290,29 @@ export class AgentGateway
     }
     this.logger.error(logPrefix + ': ' + String(err));
     return { ok: false, error: 'Server xatosi' };
+  }
+
+  /** Kompyuterdan xodimga xabar yoki "admin chaqirish" */
+  @SubscribeMessage(AgentToServerEvent.ChatSend)
+  async chatSend(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentChatSendSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false, error: 'Xabar bo‘sh' };
+    try {
+      const messages = await this.chat.sendFromPc(
+        socket.data.pcId,
+        parsed.data.body ?? '',
+        parsed.data.isCall ?? false,
+      );
+      return { ok: true, messages };
+    } catch (err) {
+      return this.ackError(err, 'Chat xabari yozilmadi');
+    }
+  }
+
+  @SubscribeMessage(AgentToServerEvent.ChatHistory)
+  async chatHistory(@ConnectedSocket() socket: AgentSocket) {
+    if (!socket.data.pcId) return { ok: false };
+    return { ok: true, messages: await this.chat.historyForPc(socket.data.pcId) };
   }
 
   /** Launcher o'yinlari va bar menyusi */

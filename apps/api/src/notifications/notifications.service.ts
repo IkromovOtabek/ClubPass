@@ -106,6 +106,19 @@ export class NotificationsService {
     });
   }
 
+  /** Xodim chatda javob berdi */
+  async chatReply(userId: string, clubId: string, body: string): Promise<void> {
+    await this.safe(async () => {
+      const [user, club] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: userId } }),
+        this.prisma.club.findUnique({ where: { id: clubId }, select: { name: true } }),
+      ]);
+      if (user?.telegramId && club) {
+        await this.bot.send(user.telegramId, botText.chatReply(club.name, body));
+      }
+    });
+  }
+
   async birthday(userId: string, clubName: string, amount: bigint): Promise<void> {
     await this.safe(async () => {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });

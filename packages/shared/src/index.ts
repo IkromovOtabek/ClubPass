@@ -1,5 +1,6 @@
 export * from './access-codes';
 export * from './bookings';
+export * from './chat';
 export * from './enrollment';
 export * from './format';
 export * from './health';

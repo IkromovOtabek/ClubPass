@@ -15,7 +15,9 @@ export type Route =
   | { name: 'wallet' }
   | { name: 'history' }
   | { name: 'bookings' }
-  | { name: 'book' };
+  | { name: 'book' }
+  | { name: 'chats' }
+  | { name: 'chat'; clubId: string; clubName: string };
 
 interface RouterValue {
   route: Route;

@@ -23,6 +23,9 @@ public static class ServerToAgent
 
     /// <summary>Mahalliy tarmoqni skanerlash — javob `agent.lanScanResult`</summary>
     public const string PcLanScan = "pc.lanScan";
+
+    /// <summary>Xodim javobi { id, sender, body, isCall, createdAt } — ekranda ko'rsatiladi</summary>
+    public const string ChatMessage = "chat.message";
 }
 
 public static class AgentToServer
@@ -42,6 +45,12 @@ public static class AgentToServer
 
     /// <summary>Qulf ekranida kassir bergan 6 xonali kod: { code } → ack { ok, error? }</summary>
     public const string CodeLogin = "session.codeLogin";
+
+    /// <summary>Xodimga xabar { body?, isCall? } → ack { ok, messages }</summary>
+    public const string ChatSend = "chat.send";
+
+    /// <summary>Suhbat tarixi → ack { ok, messages }</summary>
+    public const string ChatHistory = "chat.history";
 }
 
 public static class AgentProtocol

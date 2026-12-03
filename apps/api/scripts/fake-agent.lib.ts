@@ -138,6 +138,11 @@ export class FakeAgent extends EventEmitter {
         this.record('catalog.updated', "katalog o'zgardi");
         this.emit('catalog.updated');
       });
+      socket.on(ServerToAgentEvent.ChatMessage, (m: unknown) => {
+        this.record('chat.message', JSON.stringify(m));
+        this.emit('chat.message', m);
+      });
+
       socket.on(ServerToAgentEvent.OrderUpdated, (raw: unknown) => {
         const o = raw as OrderView;
         this.record('order.updated', o.id + ' ' + o.status + (o.paid ? " (to'langan)" : ''));
@@ -214,6 +219,28 @@ export class FakeAgent extends EventEmitter {
       sessionId: this.sessionId,
       ...input,
     })) as { ok: boolean; order?: OrderView; error?: string; status?: number };
+  }
+
+  /** Xodimga xabar yoki "admin chaqirish" */
+  async chatSend(
+    body: string,
+    isCall = false,
+  ): Promise<{ ok: boolean; messages?: unknown[]; error?: string; status?: number }> {
+    if (!this.socket) return { ok: false, error: 'ulanmagan' };
+    return (await this.socket.emitWithAck(AgentToServerEvent.ChatSend, { body, isCall })) as {
+      ok: boolean;
+      messages?: unknown[];
+      error?: string;
+      status?: number;
+    };
+  }
+
+  async chatHistory(): Promise<{ ok: boolean; messages?: unknown[] }> {
+    if (!this.socket) return { ok: false };
+    return (await this.socket.emitWithAck(AgentToServerEvent.ChatHistory, {})) as {
+      ok: boolean;
+      messages?: unknown[];
+    };
   }
 
   /** Qulf ekranida bir martalik kod (kassir bergan) */

@@ -52,6 +52,8 @@ export const botText = {
     formatSum(p.total) +
     '\nBalans: ' +
     formatSum(p.balance),
+  chatReply: (clubName: string, body: string) =>
+    '💬 ' + clubName + ':\n\n' + body + '\n\nJavob berish uchun ClubPass → Chat bo‘limini oching.',
   birthday: (clubName: string, amount: string) =>
     '🎂 Tug‘ilgan kuningiz bilan!\n\n' +
     clubName +

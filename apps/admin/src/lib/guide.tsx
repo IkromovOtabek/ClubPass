@@ -129,7 +129,11 @@ export function GuideBanner() {
   const { ready, doneCount, autoCount, next } = useGuideSteps();
   const storageKey = 'clubpass.guideBanner.hidden.' + club.id;
   // Serverda va birinchi chizishda yashirin (hydration), keyin brauzer xotirasidan
-  const hidden = useSyncExternalStore(subscribeHidden, () => readHidden(storageKey), () => true);
+  const hidden = useSyncExternalStore(
+    subscribeHidden,
+    () => readHidden(storageKey),
+    () => true,
+  );
 
   if (!isManager || !ready || hidden || !next) return null;
   return (

@@ -71,6 +71,9 @@ export function HomePage() {
       <NewsFeed />
 
       <nav className="menu">
+        <button className="menu-item" onClick={() => navigate({ name: 'chats' })}>
+          {t('nav.chat')} <span>›</span>
+        </button>
         <button className="menu-item" onClick={() => navigate({ name: 'bookings' })}>
           {t('nav.bookings')} <span>›</span>
         </button>
