@@ -274,6 +274,7 @@ model Club {
   enrollments    PcEnrollment[]
   lanDevices     LanDevice[]
   promoCodes     PromoCode[]
+  news           ClubNews[]
 }
 
 model Zone {
@@ -803,4 +804,25 @@ model AccessCode {
 
   @@index([clubId, codeHash])
   @@index([shiftId])
+}
+
+/// Klub yangiligi: Mini App'da va kompyuter qulf ekranida
+model ClubNews {
+  id          String    @id @default(uuid()) @db.Uuid
+  clubId      String    @db.Uuid
+  title       String
+  body        String
+  imageUrl    String?
+  /// Mahkamlangan — ro'yxatda birinchi
+  pinned      Boolean   @default(false)
+  publishedAt DateTime  @default(now())
+  /// Shu paytdan keyin ko'rsatilmaydi; null — muddatsiz
+  expiresAt   DateTime?
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@index([clubId, publishedAt])
 }

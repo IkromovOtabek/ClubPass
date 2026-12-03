@@ -386,3 +386,15 @@ export interface AccessCodeCreated {
   kind: 'WALLET' | 'CASH';
   expiresAt: string;
 }
+
+export interface ClubNews {
+  id: string;
+  clubId: string;
+  title: string;
+  body: string;
+  imageUrl: string | null;
+  pinned: boolean;
+  publishedAt: string;
+  expiresAt: string | null;
+  createdAt: string;
+}

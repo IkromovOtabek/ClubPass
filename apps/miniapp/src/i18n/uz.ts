@@ -156,6 +156,9 @@ export const uz = {
       NO_SHOW: 'Kelmadingiz',
     },
   },
+  news: {
+    title: 'Klub yangiliklari',
+  },
   history: {
     title: 'Sessiyalar tarixi',
     empty: 'Hali sessiyalar yo‘q',

@@ -231,6 +231,17 @@ export const catalogSchema = z.object({
       ),
     }),
   ),
+  /** Klub yangiliklari (qulf ekrani uchun, 5 tagacha); eski agentlar e'tiborsiz qoldiradi */
+  news: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        title: z.string(),
+        body: z.string(),
+        imageUrl: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
 export type CatalogPayload = z.infer<typeof catalogSchema>;
 

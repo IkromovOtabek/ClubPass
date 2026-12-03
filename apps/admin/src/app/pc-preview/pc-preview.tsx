@@ -296,6 +296,27 @@ function LockScreen({
           </div>
         )}
       </div>
+      {(view.catalog?.news?.length ?? 0) > 0 && !view.maintenance && (
+        <div className="mt-6">
+          <div className="mb-2 text-sm tracking-[0.25em] text-fuchsia-300/80 uppercase">
+            {t('pcsim.news')}
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            {view.catalog!.news!.slice(0, 3).map((n) => (
+              <div
+                key={n.id}
+                className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur"
+              >
+                {n.imageUrl && <img src={n.imageUrl} alt="" className="h-24 w-full object-cover" />}
+                <div className="p-4">
+                  <div className="line-clamp-1 text-lg font-bold">{n.title}</div>
+                  <div className="mt-1 line-clamp-2 text-sm text-white/60">{n.body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

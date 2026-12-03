@@ -5,6 +5,7 @@ export * from './format';
 export * from './health';
 export * from './loyalty';
 export * from './money';
+export * from './news';
 export * from './platform';
 export * from './schemas';
 export * from './ws-events';

@@ -9,6 +9,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { ClubsModule } from './clubs/clubs.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
+import { NewsModule } from './news/news.module';
 import { PlatformModule } from './platform/platform.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
@@ -35,6 +36,7 @@ import { WalletModule } from './wallet/wallet.module';
     InfraModule,
     NotificationsModule,
     LoyaltyModule,
+    NewsModule,
     HealthModule,
     AuthModule,
     UsersModule,

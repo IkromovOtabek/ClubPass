@@ -843,6 +843,26 @@ export const uz = {
   'pcsim.codeTitle': 'Kassir bergan 6 xonali kod',
   'pcsim.codeSubmit': 'Kirish',
   'pcsim.codeBack': 'QR kodga qaytish',
+
+  'nav.news': 'Yangiliklar',
+  'news.title': 'Yangiliklar',
+  'news.subtitle':
+    "Mijozlar Mini App'da (shu klubda o'ynaganlar) va kompyuter qulf ekranida ko'radi.",
+  'news.add': 'Yangilik qo‘shish',
+  'news.edit': 'Yangilikni tahrirlash',
+  'news.publish': 'E’lon qilish',
+  'news.empty': 'Hali yangilik yo‘q. Turnir, aksiya yoki yangi o‘yin haqida yozing.',
+  'news.pinned': 'Mahkamlangan',
+  'news.pin': 'Ro‘yxat boshida turadi',
+  'news.expired': 'Muddati o‘tgan',
+  'news.titleLabel': 'Sarlavha',
+  'news.body': 'Matn',
+  'news.image': 'Rasm havolasi (ixtiyoriy)',
+  'news.imageHint': 'https:// bilan boshlanadigan havola',
+  'news.until': 'Ko‘rsatish muddati',
+  'news.untilHint': 'Bo‘sh — muddatsiz',
+  'news.deleteConfirm': '«{title}» o‘chirilsinmi?',
+  'pcsim.news': 'Klub yangiliklari',
 } as const;
 
 export type TextKey = keyof typeof uz;

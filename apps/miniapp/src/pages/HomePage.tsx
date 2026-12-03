@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
 import { LangSwitch } from '../components/LangSwitch';
@@ -67,6 +68,7 @@ export function HomePage() {
       )}
 
       {upcoming && <BookingCard booking={upcoming} />}
+      <NewsFeed />
 
       <nav className="menu">
         <button className="menu-item" onClick={() => navigate({ name: 'bookings' })}>
@@ -128,6 +130,31 @@ function ActiveSession({ session, balance }: { session: SessionDto; balance: big
       </Card>
       {end.isError && <ErrorBox error={end.error} />}
       <MainAction text={t('home.end')} onClick={() => void confirmEnd()} loading={end.isPending} />
+    </>
+  );
+}
+
+/** O'ynagan klublar yangiliklari (3 tagacha, bosilsa to'liq matn) */
+function NewsFeed() {
+  const news = useQuery({ queryKey: ['me', 'news'], queryFn: endpoints.news, staleTime: 60_000 });
+  const [open, setOpen] = useState<string | null>(null);
+  if (!news.data || news.data.length === 0) return null;
+  return (
+    <>
+      <h2>{t('news.title')}</h2>
+      {news.data.slice(0, 3).map((n) => (
+        <Card key={n.id} className="news-card">
+          <button className="news-btn" onClick={() => setOpen(open === n.id ? null : n.id)}>
+            {n.imageUrl && <img src={n.imageUrl} alt="" className="news-img" />}
+            <span className="muted small">
+              {n.pinned && '📌 '}
+              {n.clubName}
+            </span>
+            <strong>{n.title}</strong>
+            <span className={'news-body' + (open === n.id ? ' open' : '')}>{n.body}</span>
+          </button>
+        </Card>
+      ))}
     </>
   );
 }

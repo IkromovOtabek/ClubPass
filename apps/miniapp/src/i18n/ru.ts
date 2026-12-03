@@ -157,6 +157,9 @@ export const ru: Dictionary = {
       NO_SHOW: 'Вы не пришли',
     },
   },
+  news: {
+    title: 'Новости клубов',
+  },
   history: {
     title: 'История сеансов',
     empty: 'Сеансов пока нет',

@@ -148,6 +148,17 @@ export interface BookingSlot {
   durationMin: number;
 }
 
+export interface NewsDto {
+  id: string;
+  clubId: string;
+  clubName: string;
+  title: string;
+  body: string;
+  imageUrl: string | null;
+  pinned: boolean;
+  publishedAt: string;
+}
+
 export const endpoints = {
   me: () => api<Me>('/me'),
   activeSession: () => api<{ session: SessionDto | null }>('/me/session'),
@@ -170,6 +181,7 @@ export const endpoints = {
       body: { provider, amount },
     }),
   payment: (id: string) => api<PaymentDto>('/me/payments/' + id),
+  news: () => api<NewsDto[]>('/me/news'),
   bookingClubs: () => api<BookingClub[]>('/me/bookings/clubs'),
   bookingAvailability: (q: BookingSlot) =>
     api<{ available: boolean; freePcs: number; deposit: string }>(

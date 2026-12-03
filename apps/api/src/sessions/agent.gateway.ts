@@ -40,6 +40,7 @@ import { parseAgentPin } from '../clubs/agent-pin';
 import { OrdersService } from '../orders/orders.service';
 import { clubAgentsRoom, pcRoom, RealtimeService } from '../realtime/realtime.service';
 import { PcPowerService } from './pc-power.service';
+import { NewsService } from '../news/news.service';
 import { AccessCodesService } from './access-codes.service';
 import { SessionsService } from './sessions.service';
 
@@ -69,6 +70,7 @@ export class AgentGateway
     private readonly power: PcPowerService,
     private readonly lan: LanService,
     private readonly accessCodes: AccessCodesService,
+    private readonly news: NewsService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -291,7 +293,11 @@ export class AgentGateway
   @SubscribeMessage(AgentToServerEvent.CatalogGet)
   async catalogGet(@ConnectedSocket() socket: AgentSocket) {
     if (!socket.data.clubId) return { ok: false };
-    return { ok: true, catalog: await this.catalog.forAgent(socket.data.clubId) };
+    const [catalog, news] = await Promise.all([
+      this.catalog.forAgent(socket.data.clubId),
+      this.news.forAgent(socket.data.clubId),
+    ]);
+    return { ok: true, catalog: { ...catalog, news } };
   }
 
   /** Mijoz kompyuterdan buyurtma berdi */
