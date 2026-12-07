@@ -1,6 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
 import { LanService } from '../enrollment/lan.service';
+import { ProgramsController } from '../programs/programs.controller';
+import { ProgramsService } from '../programs/programs.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
 import { AccessCodesController } from './access-codes.controller';
@@ -15,7 +17,7 @@ import { SessionsService } from './sessions.service';
 @Global()
 @Module({
   imports: [WalletModule, BookingsModule],
-  controllers: [SessionsController, AccessCodesController],
+  controllers: [SessionsController, AccessCodesController, ProgramsController],
   providers: [
     RealtimeService,
     QrTokenService,
@@ -25,7 +27,8 @@ import { SessionsService } from './sessions.service';
     AgentGateway,
     AdminGateway,
     LanService,
+    ProgramsService,
   ],
-  exports: [RealtimeService, SessionsService, PcPowerService, LanService],
+  exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
 })
 export class SessionsModule {}

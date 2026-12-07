@@ -1,3 +1,4 @@
+using ClubPass.Core.Processes;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.Security;
 using ClubPass.Core.Time;
@@ -47,6 +48,9 @@ public sealed class AgentCore
 
     private ChatView _chat = ChatView.Empty;
 
+    /// <summary>Taqiqlangan dasturlar (normallashgan nomlar) — xizmat foydalanuvchi sessiyasida yopadi</summary>
+    private IReadOnlySet<string> _blockedApps = new HashSet<string>();
+
     /// <summary>Suhbat tabi ochiq — kelgan javob o'qilgan hisoblanadi</summary>
     private bool _chatOpen;
 
@@ -65,6 +69,17 @@ public sealed class AgentCore
 
     /// <summary>Suhbat o'zgardi (xabar keldi, tarix yuklandi, sessiya almashdi)</summary>
     public event Action<ChatView>? ChatChanged;
+
+    /// <summary>Admin jarayonni yopishni so'radi (normallashgan nom)</summary>
+    public event Action<string>? KillProcessRequested;
+
+    public IReadOnlySet<string> BlockedApps
+    {
+        get
+        {
+            lock (_gate) return _blockedApps;
+        }
+    }
 
     public ChatView Chat
     {
@@ -96,6 +111,7 @@ public sealed class AgentCore
     {
         _pc = p;
         _adminPin = p.Config.AdminPin;
+        SetBlockedApps(p.Config.BlockedApps);
         _maintenance = p.Status == PcStatus.Maintenance;
         // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
         if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
@@ -115,6 +131,7 @@ public sealed class AgentCore
     public void OnConfig(AgentConfigPayload p) => Mutate(() =>
     {
         _adminPin = p.AdminPin;
+        SetBlockedApps(p.BlockedApps);
         _view = _view with { PinConfigured = _adminPin is not null, Background = p.Background };
     });
 
@@ -261,6 +278,20 @@ public sealed class AgentCore
     {
         ArgumentNullException.ThrowIfNull(p);
         WakeRequested?.Invoke(p.Mac);
+    }
+
+    public void OnPcKillProcess(PcKillProcessPayload p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        var name = AppPolicy.Normalize(p.Exe);
+        if (name.Length > 0) KillProcessRequested?.Invoke(name);
+    }
+
+    /// <summary>null — server bu maydonni yubormadi (boshqa sozlama o'zgardi): ro'yxat o'zgarmaydi</summary>
+    private void SetBlockedApps(IReadOnlyList<string>? names)
+    {
+        if (names is null) return;
+        _blockedApps = names.Select(AppPolicy.Normalize).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
     }
 
     // ------------------------------------------------------------ Lokal amallar

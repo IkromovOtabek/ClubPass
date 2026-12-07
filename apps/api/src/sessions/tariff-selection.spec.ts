@@ -48,7 +48,7 @@ describe('tariff selection', () => {
     expect(selectTariff([night], at(14), TZ)).toBeNull();
   });
 
-  it("hafta kuni: dam olish kunlari tarifi ustun, tunni kesuvchi oyna boshlangan kunga tegishli", () => {
+  it('hafta kuni: dam olish kunlari tarifi ustun, tunni kesuvchi oyna boshlangan kunga tegishli', () => {
     // 2026-11-27 — juma, 28 — shanba, 29 — yakshanba (Toshkent)
     const day = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 10, d, h - 5, m));
     const all = t('all', 6000n);

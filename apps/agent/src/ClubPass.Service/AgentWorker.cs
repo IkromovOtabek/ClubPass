@@ -82,6 +82,7 @@ internal sealed class AgentWorker(
                 }
             },
             ct);
+        core.KillProcessRequested += exe => _ = Task.Run(() => policy.KillByName(watchdog.ActiveSessionId, exe), ct);
         connection.CatalogReceived += pipe.PublishCatalog;
         core.ChatChanged += pipe.PublishChat;
         pipe.CommandReceived += (channel, msg) => HandleShellCommandAsync(core, connection, channel, msg, ct);
@@ -89,7 +90,8 @@ internal sealed class AgentWorker(
 
         log.LogInformation("Agent ishga tushdi: PC #{Number} ({Club}), server {Url}", settings.PcNumber, settings.ClubName, settings.ServerUrl);
         var ticker = TickAsync(core, ct);
-        await Task.WhenAll(connection.RunAsync(ct), ticker, background);
+        var apps = AppMonitorAsync(core, connection, settings.KeepProcesses, ct);
+        await Task.WhenAll(connection.RunAsync(ct), ticker, apps, background);
     }
 
     private async Task<AgentSettings?> LoadSettingsAsync(CancellationToken ct)
@@ -192,6 +194,38 @@ internal sealed class AgentWorker(
         {
             log.LogError("Sozlama saqlanmadi: {Message}", e.Message);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Har 5 soniyada taqiqlangan dasturlarni yopadi (texnik rejimdan tashqari), har daqiqada
+    /// ishlayotgan dasturlar ro'yxatini serverga yuboradi (statistika va admin ro'yxati).
+    /// </summary>
+    private async Task AppMonitorAsync(
+        AgentCore core, AgentConnection connection, IReadOnlyList<string>? keep, CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        var n = 0;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                var sessionId = watchdog.ActiveSessionId;
+                try
+                {
+                    if (core.View.Mode != ShellMode.TechMode) policy.KillBlocked(sessionId, core.BlockedApps);
+                    if (++n % 12 == 0)
+                        await connection.SendAppUsageAsync(
+                            SystemPolicy.UserApps(sessionId, keep ?? Core.Processes.ProcessPolicy.DefaultAllowList));
+                }
+                catch (Exception e)
+                {
+                    log.LogWarning("Dasturlar nazorati xatosi: {Message}", e.Message);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 

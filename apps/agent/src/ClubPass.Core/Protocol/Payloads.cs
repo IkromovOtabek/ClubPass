@@ -9,7 +9,8 @@ namespace ClubPass.Core.Protocol;
 public sealed record AgentPin(string Salt, int Iterations, string Hash);
 
 /// <summary>Background: tayyor fon kaliti (neon, aurora…), `asset:&lt;uuid&gt;` (yuklangan rasm) yoki https havola; null — standart</summary>
-public sealed record AgentConfigPayload(AgentPin? AdminPin, string? Background = null);
+/// <summary>BlockedApps — taqiqlangan dasturlar (normallashgan nom); null — o'zgarmagan (oldingisi qoladi)</summary>
+public sealed record AgentConfigPayload(AgentPin? AdminPin, string? Background = null, IReadOnlyList<string>? BlockedApps = null);
 
 public sealed record AgentReadyPayload(
     string PcId,
@@ -130,6 +131,12 @@ public sealed record AgentHelloPayload(string Version, string? Hostname);
 
 /// <summary>`pc.wake`: shu tarmoqdagi boshqa PC'ga Wake-on-LAN paketi yuborish</summary>
 public sealed record PcWakePayload(string TargetPcId, string Mac);
+
+/// <summary>Exe — normallashgan nom (yo'lsiz, `.exe`siz, kichik harf)</summary>
+public sealed record PcKillProcessPayload(string Exe);
+
+/// <summary>Foydalanuvchi sessiyasidagi dasturlar (tizim jarayonlarisiz), normallashgan nomlar</summary>
+public sealed record AppUsagePayload(IReadOnlyList<string> Apps);
 
 /// <summary>
 /// `agent.health` (har daqiqada). Server sxemasida maydonlar ixtiyoriy, null qabul qilinmaydi —

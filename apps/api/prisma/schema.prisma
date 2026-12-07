@@ -296,6 +296,8 @@ model Club {
   chatThreads    ChatThread[]
   auditLog       AuditLog[]
   cashMovements  CashMovement[]
+  blockedApps    BlockedApp[]
+  appUsage       AppUsageDaily[]
 }
 
 model Zone {
@@ -384,10 +386,11 @@ model Pc {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  club        Club         @relation(fields: [clubId], references: [id])
-  zone        Zone         @relation(fields: [zoneId], references: [id])
+  club        Club            @relation(fields: [clubId], references: [id])
+  zone        Zone            @relation(fields: [zoneId], references: [id])
   sessions    Session[]
   orders      Order[]
+  appUsage    AppUsageDaily[]
   bookings    Booking[]
   chatThreads ChatThread[]
 
@@ -961,4 +964,33 @@ model CashMovement {
   staff User      @relation(fields: [staffId], references: [id])
 
   @@index([shiftId, createdAt])
+}
+
+/// Taqiqlangan dastur: agent foydalanuvchi sessiyasida shu nomli jarayonni darhol yopadi
+model BlockedApp {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @db.Uuid
+  /// EXE nomi: yo'lsiz, `.exe`siz, kichik harf (normalizeExeName)
+  exe       String
+  note      String?
+  createdAt DateTime @default(now())
+
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@unique([clubId, exe])
+}
+
+/// Dastur statistikasi: sessiya davomida har daqiqalik agent hisoboti bo'yicha (kun — klub vaqt mintaqasida)
+model AppUsageDaily {
+  clubId  String   @db.Uuid
+  pcId    String   @db.Uuid
+  day     DateTime @db.Date
+  exe     String
+  minutes Int      @default(0)
+
+  club Club @relation(fields: [clubId], references: [id])
+  pc   Pc   @relation(fields: [pcId], references: [id])
+
+  @@id([pcId, day, exe])
+  @@index([clubId, day])
 }

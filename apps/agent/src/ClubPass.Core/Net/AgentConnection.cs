@@ -204,6 +204,21 @@ public sealed class AgentConnection
         }
     }
 
+    /// <summary>`agent.appUsage`: ishlayotgan dasturlar (aloqa bo'lmasa — o'tkazib yuboriladi)</summary>
+    public async Task SendAppUsageAsync(IReadOnlyList<string> apps)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return;
+        try
+        {
+            await client.EmitAsync(AgentToServer.AppUsage, new AppUsagePayload(apps)).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Dasturlar hisoboti yuborilmadi: {Message}", e.Message);
+        }
+    }
+
     /// <summary>`agent.info`: nom, IP, ulanish turi, apparat — har ulanishda</summary>
     private async Task SendInfoAsync(SocketIOClient.SocketIO client)
     {
@@ -287,6 +302,7 @@ public sealed class AgentConnection
         client.On(ServerToAgent.PcShutdown, _ => _core.OnPcShutdown());
         Handle<PcWakePayload>(client, ServerToAgent.PcWake, _core.OnPcWake);
         Handle<ChatMessageView>(client, ServerToAgent.ChatMessage, _core.OnChatMessage);
+        Handle<PcKillProcessPayload>(client, ServerToAgent.PcKillProcess, _core.OnPcKillProcess);
         return client;
     }
 

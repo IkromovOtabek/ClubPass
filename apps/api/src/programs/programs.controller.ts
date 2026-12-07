@@ -1,0 +1,106 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import {
+  createBlockedAppSchema,
+  pcKillProcessSchema,
+  reportQuerySchema,
+  type CreateBlockedAppInput,
+  type PcKillProcessPayload,
+  type ReportQuery,
+} from '@clubpass/shared';
+import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
+import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProgramsService } from './programs.service';
+
+/** Dasturlar: taqiqlanganlar, kompyuterda ishlayotganlar (jonli), yopish va statistika. */
+@ApiTags('programs')
+@Controller('clubs/:clubId')
+export class ProgramsController {
+  constructor(
+    private readonly programs: ProgramsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  private async pc(clubId: string, pcId: string) {
+    const pc = await this.prisma.pc.findFirst({
+      where: { id: pcId, clubId },
+      select: { id: true },
+    });
+    if (!pc) throw new NotFoundException('Kompyuter topilmadi');
+    return pc;
+  }
+
+  @Get('blocked-apps')
+  @AdminAuth(...ANY_STAFF)
+  list(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    return this.programs.listBlocked(clubId);
+  }
+
+  @Post('blocked-apps')
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(createBlockedAppSchema)
+  add(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body(new ZodValidationPipe(createBlockedAppSchema)) body: CreateBlockedAppInput,
+  ) {
+    return this.programs.addBlocked(clubId, body.exe, body.note);
+  }
+
+  @Delete('blocked-apps/:blockedAppId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @AdminAuth(...MANAGERS)
+  async remove(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('blockedAppId', ParseUUIDPipe) id: string,
+  ) {
+    await this.programs.removeBlocked(clubId, id);
+  }
+
+  /** Kompyuterda hozir ishlayotgan dasturlar (agentning oxirgi hisoboti, ≤ 3 daqiqa). */
+  @Get('pcs/:pcId/apps')
+  @AdminAuth(...MANAGERS)
+  async live(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.pc(clubId, pcId);
+    return this.programs.live(pcId);
+  }
+
+  @Post('pcs/:pcId/kill-process')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(pcKillProcessSchema)
+  async kill(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(pcKillProcessSchema)) body: PcKillProcessPayload,
+  ) {
+    await this.pc(clubId, pcId);
+    return this.programs.killProcess(pcId, body.exe);
+  }
+
+  /** Eng ko'p o'ynalgan dasturlar (sessiya vaqtida, daqiqa). */
+  @Get('reports/apps')
+  @AdminAuth(...MANAGERS)
+  @ApiZodQuery(reportQuerySchema)
+  top(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Query(new ZodValidationPipe(reportQuerySchema)) query: ReportQuery,
+  ) {
+    return this.programs.top(clubId, query.from, query.to);
+  }
+}

@@ -29,6 +29,7 @@ import { SecurityCard } from '@/components/security-card';
 import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
 import { PricingCard } from './pricing-card';
+import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
 import { WEEKDAY_BITS, WEEKEND_MASK } from '@clubpass/shared';
@@ -94,6 +95,12 @@ export default function SettingsPage() {
                 },
               ]
             : []),
+          {
+            id: 'blockedApps',
+            title: t('programs.blockedTitle'),
+            span: 6,
+            node: <BlockedAppsCard />,
+          },
           {
             id: 'pcs',
             title: t('settings.pcs'),

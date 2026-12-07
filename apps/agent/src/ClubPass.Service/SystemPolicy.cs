@@ -134,6 +134,74 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         if (killed.Count > 0) log.LogInformation("Sessiyadan keyin yopildi: {Names}", string.Join(", ", killed.Distinct()));
     }
 
+    /// <summary>Taqiqlangan dasturlarni yopadi (foydalanuvchi sessiyasida)</summary>
+    public void KillBlocked(int userSessionId, IReadOnlySet<string> blocked)
+    {
+        if (blocked.Count == 0 || userSessionId <= 0) return;
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                try
+                {
+                    if (!AppPolicy.IsBlocked(p.ProcessName, p.SessionId, userSessionId, blocked)) continue;
+                    p.Kill(entireProcessTree: true);
+                    log.LogWarning("Taqiqlangan dastur yopildi: {Name}", p.ProcessName);
+                }
+                catch (Exception)
+                {
+                    // allaqachon yopilgan yoki ruxsat yo'q
+                }
+            }
+        }
+    }
+
+    /// <summary>Admin buyrug'i: shu nomli jarayonlarni yopadi (faqat foydalanuvchi sessiyasida, ClubPass emas)</summary>
+    public void KillByName(int userSessionId, string normalizedName)
+    {
+        if (userSessionId <= 0 || normalizedName.StartsWith("clubpass", StringComparison.Ordinal)) return;
+        var target = new HashSet<string>(StringComparer.Ordinal) { normalizedName };
+        var killed = 0;
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                try
+                {
+                    if (!AppPolicy.IsBlocked(p.ProcessName, p.SessionId, userSessionId, target)) continue;
+                    p.Kill(entireProcessTree: true);
+                    killed++;
+                }
+                catch (Exception)
+                {
+                    // allaqachon yopilgan yoki ruxsat yo'q
+                }
+            }
+        }
+        log.LogWarning("Admin buyrug'i: {Name} yopildi ({Count})", normalizedName, killed);
+    }
+
+    /// <summary>Foydalanuvchi sessiyasidagi dasturlar (tizim/ClubPass jarayonlarisiz)</summary>
+    public static IReadOnlyList<string> UserApps(int userSessionId, IEnumerable<string>? allowList)
+    {
+        var list = new List<(string, int)>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                try
+                {
+                    list.Add((p.ProcessName, p.SessionId));
+                }
+                catch (Exception)
+                {
+                    // jarayon yopildi
+                }
+            }
+        }
+        return AppPolicy.UserApps(list, userSessionId, allowList);
+    }
+
     public void Reboot()
     {
         log.LogWarning("Admin buyrug'i: qayta yuklash");

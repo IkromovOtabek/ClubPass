@@ -1080,6 +1080,24 @@ export const uz = {
   'audit.action.shifts.withdraw': 'Kassadan pul olindi',
   'audit.action.shifts.deposit': "Kassaga pul qo'shildi",
   'audit.action.customers.adjust': "Mijoz balansi qo'lda tuzatildi",
+  'programs.blockedTitle': 'Taqiqlangan dasturlar',
+  'programs.blockedHint':
+    'Kompyuterlarda shu nomli dastur ishga tushsa, agent uni darhol yopadi (texnik rejimdan tashqari)',
+  'programs.menu': 'Dasturlar',
+  'programs.pcTitle': 'PC #{n}: ishlayotgan dasturlar',
+  'programs.refresh': 'Yangilash',
+  'programs.updatedAt': 'Agent hisoboti: {t} (har daqiqada yangilanadi)',
+  'programs.noData': 'Agentdan hali hisobot kelmagan (Windows agent har daqiqada yuboradi)',
+  'programs.none': "Mijoz dasturlari yo'q",
+  'programs.kill': 'Yopish',
+  'programs.killSent': "Yopish buyrug'i yuborildi",
+  'programs.offline': 'Kompyuter ulanmagan',
+  'programs.topTitle': "Eng ko'p o'ynalgan dasturlar",
+  'programs.topHint': 'Sessiya vaqtida ishlagan dasturlar (agent har daqiqalik hisoboti)',
+  'programs.pcs': '{n} ta PC',
+  'audit.action.programs.add': 'Dastur taqiqlandi',
+  'audit.action.programs.remove': 'Dastur taqiqdan chiqarildi',
+  'audit.action.programs.kill': 'Kompyuterda dastur yopildi',
 } as const;
 
 export type TextKey = keyof typeof uz;

@@ -13,6 +13,7 @@ import {
   agentReadySchema,
   pcLockSchema,
   lanScanRequestSchema,
+  pcKillProcessSchema,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -126,6 +127,12 @@ export class FakeAgent extends EventEmitter {
         const p = pcWakeSchema.parse(raw);
         this.record('pc.wake', 'WoL -> ' + p.mac);
         this.emit('pc.wake', p);
+      });
+
+      socket.on(ServerToAgentEvent.PcKillProcess, (raw: unknown) => {
+        const p = pcKillProcessSchema.parse(raw);
+        this.record('pc.killProcess', p.exe);
+        this.emit('pc.killProcess', p);
       });
 
       socket.on(ServerToAgentEvent.PcLanScan, (raw: unknown) => {
@@ -270,6 +277,13 @@ export class FakeAgent extends EventEmitter {
   /** LAN skaneri natijasi (agent.lanScanResult) */
   async lanScanResult(payload: LanScanResultPayload): Promise<{ ok: boolean }> {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.LanScanResult, payload)) as
+      { ok: boolean } | undefined;
+    return res ?? { ok: false };
+  }
+
+  /** Ishlayotgan dasturlar (agent.appUsage) */
+  async appUsage(apps: string[]): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.AppUsage, { apps })) as
       { ok: boolean } | undefined;
     return res ?? { ok: false };
   }

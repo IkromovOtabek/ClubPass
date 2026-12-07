@@ -31,6 +31,8 @@ export const ServerToAgentEvent = {
   PcLanScan: 'pc.lanScan',
   /** Xodim javobi (ChatMessageView) — ekranda ko'rsatiladi */
   ChatMessage: 'chat.message',
+  /** Foydalanuvchi sessiyasidagi jarayonni yopish (PcKillProcessPayload) */
+  PcKillProcess: 'pc.killProcess',
 } as const;
 
 export const AgentToServerEvent = {
@@ -53,6 +55,8 @@ export const AgentToServerEvent = {
   ChatSend: 'chat.send',
   /** Suhbat tarixi; ack: { ok, messages: ChatMessageView[] } */
   ChatHistory: 'chat.history',
+  /** Har daqiqada: foydalanuvchi sessiyasida ishlayotgan dasturlar (AgentAppUsagePayload) */
+  AppUsage: 'agent.appUsage',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -135,6 +139,8 @@ export const agentConfigSchema = z.object({
   adminPin: agentPinSchema.nullable(),
   /** Ekran foni (pcBackgroundSchema); null/yo'q — standart */
   background: z.string().nullable().optional(),
+  /** Taqiqlangan dasturlar (EXE nomi, `.exe`siz, kichik harf) — agent darhol yopadi */
+  blockedApps: z.array(z.string()).optional(),
 });
 export type AgentConfigPayload = z.infer<typeof agentConfigSchema>;
 
@@ -398,3 +404,33 @@ export interface ChatUpdatedPayload {
   /** "Admin chaqirish" — ovozli ogohlantirish */
   isCall: boolean;
 }
+
+// --- Dasturlar: taqiqlash, statistika, yopish ---
+
+/** EXE nomini solishtirish uchun: yo'lsiz, `.exe`siz, kichik harf */
+export function normalizeExeName(name: string): string {
+  const base = name.trim().split(/[\\/]/).pop() ?? '';
+  return base.replace(/\.exe$/i, '').toLowerCase();
+}
+
+const exeNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[\w .+\-()]+$/, "Dastur nomi noto'g'ri");
+
+/** Agent: foydalanuvchi sessiyasida ishlayotgan dasturlar (tizim jarayonlarisiz) */
+export const agentAppUsageSchema = z.object({
+  apps: z.array(exeNameSchema).max(50),
+});
+export type AgentAppUsagePayload = z.infer<typeof agentAppUsageSchema>;
+
+export const pcKillProcessSchema = z.object({ exe: exeNameSchema });
+export type PcKillProcessPayload = z.infer<typeof pcKillProcessSchema>;
+
+export const createBlockedAppSchema = z.object({
+  exe: exeNameSchema,
+  note: z.string().trim().max(120).optional(),
+});
+export type CreateBlockedAppInput = z.infer<typeof createBlockedAppSchema>;

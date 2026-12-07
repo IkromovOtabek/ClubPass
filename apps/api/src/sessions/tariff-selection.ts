@@ -33,7 +33,15 @@ export function minuteOfDay(date: Date, timeZone: string): number {
   return h * 60 + m;
 }
 
-const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+const WEEKDAY_INDEX: Record<string, number> = {
+  Mon: 0,
+  Tue: 1,
+  Wed: 2,
+  Thu: 3,
+  Fri: 4,
+  Sat: 5,
+  Sun: 6,
+};
 
 /** Klub vaqt zonasidagi hafta kuni: 0 = dushanba … 6 = yakshanba. */
 export function weekdayIndex(date: Date, timeZone: string): number {
@@ -47,8 +55,7 @@ export function weekdayIndex(date: Date, timeZone: string): number {
  */
 function onDay(t: TariffLike, minute: number, weekday: number): boolean {
   if (t.weekdays == null) return true;
-  const wraps =
-    t.activeFromMin != null && t.activeToMin != null && t.activeFromMin > t.activeToMin;
+  const wraps = t.activeFromMin != null && t.activeToMin != null && t.activeFromMin > t.activeToMin;
   const day = wraps && minute < t.activeToMin! ? (weekday + 6) % 7 : weekday;
   return (t.weekdays & (1 << day)) !== 0;
 }

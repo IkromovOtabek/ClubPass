@@ -258,7 +258,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
     it("PIN hash'i agentga ready va agent.config orqali boradi, javobda faqat hasAgentPin", async () => {
       const { agentKey, auth, club } = await setup();
       const agent = await connect(agentKey);
-      expect(agent.config).toEqual({ adminPin: null, background: null });
+      expect(agent.config).toEqual({ adminPin: null, background: null, blockedApps: [] });
 
       const config = waitFor<{ adminPin: { salt: string; iterations: number; hash: string } }>(
         agent,

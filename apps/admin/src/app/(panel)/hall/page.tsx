@@ -29,6 +29,7 @@ import type { AdminSession, Booking, Pc } from '@/lib/types';
 import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
+import { PcAppsDialog } from '@/components/programs';
 import { pcIssues } from '@clubpass/shared';
 import { GuideBanner } from '@/lib/guide';
 import { t } from '@/i18n';
@@ -302,6 +303,7 @@ function PcCard({
   const { isManager, club } = useClub();
   const [menu, setMenu] = useState(false);
   const [sessionDialog, setSessionDialog] = useState<SessionDialogMode | null>(null);
+  const [appsOpen, setAppsOpen] = useState(false);
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
@@ -374,6 +376,11 @@ function PcCard({
       label: t('hall.freeTime'),
       run: () => setSessionDialog('free'),
       show: isManager && !!session,
+    },
+    {
+      label: t('programs.menu'),
+      run: () => setAppsOpen(true),
+      show: isManager && pc.status !== 'OFFLINE',
     },
     {
       label: t('hall.penalty'),
@@ -605,6 +612,7 @@ function PcCard({
           )}
         </div>
       )}
+      {appsOpen && <PcAppsDialog pcId={pc.id} n={n} onClose={() => setAppsOpen(false)} />}
       {sessionDialog && session && (
         <SessionActionDialog
           mode={sessionDialog}

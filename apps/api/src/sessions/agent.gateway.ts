@@ -27,11 +27,13 @@ import {
   pcIssues,
   sessionEndRequestSchema,
   type AgentReadyPayload,
+  agentAppUsageSchema,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProgramsService } from '../programs/programs.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
 import { hashAgentKey } from '../realtime/agent-key';
@@ -74,6 +76,7 @@ export class AgentGateway
     private readonly accessCodes: AccessCodesService,
     private readonly news: NewsService,
     private readonly chat: ChatService,
+    private readonly programs: ProgramsService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -145,6 +148,7 @@ export class AgentGateway
         config: {
           adminPin: parseAgentPin(pc.club.agentPinHash),
           background: pc.club.pcBackground,
+          blockedApps: await this.programs.blockedNames(pc.clubId),
         },
       };
       socket.emit(ServerToAgentEvent.Ready, ready);
@@ -255,6 +259,20 @@ export class AgentGateway
     const { pcId, clubId } = socket.data;
     if (!parsed.success || !pcId || !clubId) return { ok: false };
     return { ok: await this.lan.ingest(pcId, clubId, parsed.data) };
+  }
+
+  /** Har daqiqalik dasturlar hisoboti (statistika va admin uchun jonli ro'yxat). */
+  @SubscribeMessage(AgentToServerEvent.AppUsage)
+  async appUsage(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentAppUsageSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    try {
+      await this.programs.report(socket.data.pcId, parsed.data.apps);
+      return { ok: true };
+    } catch (err) {
+      this.logger.warn('Dasturlar hisoboti saqlanmadi: ' + String(err));
+      return { ok: false };
+    }
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

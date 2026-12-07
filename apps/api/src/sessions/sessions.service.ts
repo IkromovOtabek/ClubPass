@@ -113,7 +113,11 @@ export class SessionsService {
     const pcId = await this.claimQr(token, userId);
     const ctx = await this.loadStartContext(pcId);
     const wallet = await this.wallets.getByUserId(userId);
-    const discountPct = await this.loyaltyDiscount(userId, ctx.pc.clubId, ctx.pc.club.discountTiers);
+    const discountPct = await this.loyaltyDiscount(
+      userId,
+      ctx.pc.clubId,
+      ctx.pc.club.discountTiers,
+    );
     const perMinute = discountedPrice(ctx.perMinute, discountPct);
     const minRequired = perMinute * MIN_START_MINUTES;
     const active = await this.prisma.session.findFirst({
@@ -218,7 +222,11 @@ export class SessionsService {
     const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
     // Doimiy mijoz chegirmasi: shu klubda o'ynagan soatlariga qarab (sessiya davomida o'zgarmaydi)
-    const discountPct = await this.loyaltyDiscount(userId, ctx.pc.clubId, ctx.pc.club.discountTiers);
+    const discountPct = await this.loyaltyDiscount(
+      userId,
+      ctx.pc.clubId,
+      ctx.pc.club.discountTiers,
+    );
     const perMinute = discountedPrice(ctx.perMinute, discountPct);
     // Bonus ham o'yin vaqtiga ketadi; o'z bronining depoziti startda qaytadi
     const available = wallet.balance + wallet.bonusBalance + (reservation?.deposit ?? 0n);
@@ -406,7 +414,11 @@ export class SessionsService {
   // ---------------------------------------------------------------- Xodim amallari
 
   /** Doimiy mijoz chegirmasi: shu klubdagi barcha sessiyalarda yechilgan daqiqalar bo'yicha. */
-  private async loyaltyDiscount(userId: string, clubId: string, tiersJson: unknown): Promise<number> {
+  private async loyaltyDiscount(
+    userId: string,
+    clubId: string,
+    tiersJson: unknown,
+  ): Promise<number> {
     const parsed = discountTiersSchema.safeParse(tiersJson ?? []);
     if (!parsed.success || parsed.data.length === 0) return 0;
     const agg = await this.prisma.session.aggregate({
@@ -499,10 +511,14 @@ export class SessionsService {
     const s = await this.prisma.$transaction(async (tx) => {
       const cur = await this.lockActive(tx, active.id);
       if (cur.payMode !== SessionPayMode.CASH) {
-        throw new ConflictException("Hamyon sessiyasiga vaqt qo'shilmaydi — mijoz balansini to'ldiring");
+        throw new ConflictException(
+          "Hamyon sessiyasiga vaqt qo'shilmaydi — mijoz balansini to'ldiring",
+        );
       }
       if (cur.prepaidMinutes === null) {
-        throw new ConflictException("Bu sessiya vaqtsiz («Chiqish»gacha) — vaqt qo'shish shart emas");
+        throw new ConflictException(
+          "Bu sessiya vaqtsiz («Chiqish»gacha) — vaqt qo'shish shart emas",
+        );
       }
       let minutes = input.minutes ?? 0;
       if (input.amount !== undefined) {

@@ -26,6 +26,9 @@ public static class ServerToAgent
 
     /// <summary>Xodim javobi { id, sender, body, isCall, createdAt } — ekranda ko'rsatiladi</summary>
     public const string ChatMessage = "chat.message";
+
+    /// <summary>Foydalanuvchi sessiyasidagi jarayonni yopish <see cref="PcKillProcessPayload"/></summary>
+    public const string PcKillProcess = "pc.killProcess";
 }
 
 public static class AgentToServer
@@ -51,6 +54,9 @@ public static class AgentToServer
 
     /// <summary>Suhbat tarixi → ack { ok, messages }</summary>
     public const string ChatHistory = "chat.history";
+
+    /// <summary>Har daqiqada: ishlayotgan dasturlar <see cref="AppUsagePayload"/> (statistika, admin ro'yxati)</summary>
+    public const string AppUsage = "agent.appUsage";
 }
 
 public static class AgentProtocol

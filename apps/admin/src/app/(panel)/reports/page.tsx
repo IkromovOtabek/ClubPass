@@ -17,6 +17,7 @@ import { formatMinutes, formatSum, isoDay } from '@/lib/money';
 import type { Report } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
+import { TopAppsCard } from '@/components/programs';
 import { t } from '@/i18n';
 import {
   Button,
@@ -82,12 +83,12 @@ export default function ReportsPage() {
       />
       {report.isPending && <Spinner />}
       {report.isError && <ErrorBox error={report.error} onRetry={() => void report.refetch()} />}
-      {report.data && <ReportView r={report.data} />}
+      {report.data && <ReportView r={report.data} from={from} to={to} />}
     </>
   );
 }
 
-function ReportView({ r }: { r: Report }) {
+function ReportView({ r, from, to }: { r: Report; from: string; to: string }) {
   const sessions = BigInt(r.totals.walletSessions) + BigInt(r.totals.cashSessions);
   const bar = BigInt(r.totals.walletOrders) + BigInt(r.totals.cashOrders);
   const maxDay = r.days.reduce((m, d) => (BigInt(d.revenue) > m ? BigInt(d.revenue) : m), 0n);
@@ -134,6 +135,12 @@ function ReportView({ r }: { r: Report }) {
               </div>
             </div>
           ),
+        },
+        {
+          id: 'apps',
+          title: t('programs.topTitle'),
+          span: 6,
+          node: <TopAppsCard from={from} to={to} />,
         },
         {
           id: 'daily',
