@@ -60,8 +60,14 @@ public sealed record CatalogMenuItem(string Id, string Name, string Price, strin
 
 public sealed record CatalogMenuCategory(string Id, string Name, IReadOnlyList<CatalogMenuItem> Items);
 
-/// <summary>Launcher o'yinlari va bar menyusi (`catalog.get` ack)</summary>
-public sealed record CatalogPayload(IReadOnlyList<CatalogGame> Games, IReadOnlyList<CatalogMenuCategory> Menu)
+/// <summary>Klub yangiligi (qulf ekranida karta); ImageUrl — faqat https</summary>
+public sealed record CatalogNews(string Id, string Title, string Body, string? ImageUrl);
+
+/// <summary>Launcher o'yinlari, bar menyusi va klub yangiliklari (`catalog.get` ack); News — 5 tagacha, null bo'lishi mumkin</summary>
+public sealed record CatalogPayload(
+    IReadOnlyList<CatalogGame> Games,
+    IReadOnlyList<CatalogMenuCategory> Menu,
+    IReadOnlyList<CatalogNews>? News = null)
 {
     public static readonly CatalogPayload Empty = new([], []);
 }
@@ -89,6 +95,30 @@ public sealed record OrderItemInput(string MenuItemId, int Qty);
 public sealed record OrderCreatePayload(string SessionId, string PayMethod, IReadOnlyList<OrderItemInput> Items, string? Note);
 
 public sealed record OrderAck(bool Ok, OrderView? Order, string? Error, int? Status);
+
+/// <summary>`session.codeLogin`: kassir bergan 6 xonali kod</summary>
+public sealed record CodeLoginPayload(string Code);
+
+/// <summary>`session.codeLogin` ack; Status — HTTP kodi (429 — juda ko'p urinish)</summary>
+public sealed record CodeLoginAck(bool Ok, string? Error, int? Status);
+
+/// <summary>Chat xabari yuboruvchisi (ChatSenderValues)</summary>
+public static class ChatSender
+{
+    public const string Customer = "CUSTOMER";
+    public const string Staff = "STAFF";
+}
+
+/// <summary>Suhbat xabari (chatMessageViewSchema)</summary>
+public sealed record ChatMessageView(string Id, string Sender, string Body, bool IsCall, DateTimeOffset CreatedAt);
+
+/// <summary>`chat.send`: matn yoki "administratorni chaqirish". Server null qabul qilmaydi — bo'sh matn yuborilmaydi.</summary>
+public sealed record ChatSendPayload(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Body,
+    bool IsCall);
+
+/// <summary>`chat.send` / `chat.history` ack</summary>
+public sealed record ChatAck(bool Ok, IReadOnlyList<ChatMessageView>? Messages, string? Error, int? Status);
 
 public sealed record SessionWarningPayload(string SessionId, int MinutesLeft, string Balance);
 

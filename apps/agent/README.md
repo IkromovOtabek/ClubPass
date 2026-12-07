@@ -60,7 +60,7 @@ dotnet build ClubPass.Agent.sln          # Windows loyihalari ham yig'iladi (ish
 
 # Yadroni haqiqiy server bilan sinash (pnpm dev ishlab turgan bo'lsin)
 dotnet run --project tools/ClubPass.DevAgent -- run --key dev-agent-pc-2
-#   stdin: end | pin <PIN> | exit | q
+#   stdin: end | pin <PIN> | exit | menu | order <N> <soni> [cash|wallet] | code <6 raqam> | chat [matn] | call | q
 
 installer/publish.sh arm64               # Windows ARM (UTM/Parallels) uchun → publish/win-arm64
 installer/publish.sh x64                 # oddiy kompyuterlar uchun

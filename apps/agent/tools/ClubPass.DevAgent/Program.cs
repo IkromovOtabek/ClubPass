@@ -73,8 +73,11 @@ var catalog = CatalogPayload.Empty;
 conn.CatalogReceived += c =>
 {
     catalog = c;
-    Console.WriteLine($">>> katalog: {c.Games.Count} o'yin ({string.Join(", ", c.Games.Select(g => g.Name))}), menyu {c.Menu.Sum(m => m.Items.Count)} mahsulot");
+    Console.WriteLine($">>> katalog: {c.Games.Count} o'yin ({string.Join(", ", c.Games.Select(g => g.Name))}), menyu {c.Menu.Sum(m => m.Items.Count)} mahsulot, yangilik {c.News?.Count ?? 0}");
+    foreach (var n in c.News ?? []) Console.WriteLine($"    • {n.Title}: {n.Body}");
 };
+core.ChatChanged += c => Console.WriteLine($">>> chat: {c.Messages.Count} xabar, o'qilmagan {c.Unread}" +
+    (c.Messages.Count > 0 ? $" — oxirgisi [{c.Messages[^1].Sender}] {c.Messages[^1].Body}" : ""));
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -91,6 +94,18 @@ _ = Task.Run(async () =>
         if (cmd == "end" && core.SessionToEnd() is { } sid) Console.WriteLine("endRequest: " + await conn.RequestEndAsync(sid));
         if (cmd.StartsWith("pin ", StringComparison.Ordinal)) Console.WriteLine("PIN: " + core.EnterTechMode(cmd[4..].Trim()));
         if (cmd == "exit") core.ExitTechMode();
+        if (cmd.StartsWith("code ", StringComparison.Ordinal))
+        {
+            var ack = await conn.CodeLoginAsync(CodeLogin.Normalize(cmd[5..]));
+            Console.WriteLine($"kod: {CodeLogin.Classify(ack)} {ack.Error}");
+        }
+        if (cmd is "chat" or "call" || cmd.StartsWith("chat ", StringComparison.Ordinal))
+        {
+            var ack = cmd == "chat" ? await conn.ChatHistoryAsync()
+                : cmd == "call" ? await conn.ChatSendAsync(null, true)
+                : await conn.ChatSendAsync(cmd[5..], false);
+            Console.WriteLine($"chat: ok={ack.Ok} {ack.Status} {ack.Error}");
+        }
         var items = catalog.Menu.SelectMany(m => m.Items).ToList();
         if (cmd == "menu")
         {

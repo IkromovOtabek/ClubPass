@@ -12,8 +12,11 @@ public static class ShellIpc
 {
     public const string PipeName = "ClubPass.Shell";
 
-    /// <summary>Bitta xabar uchun chegara (tasodifiy/yomon niyatli katta ma'lumotdan himoya)</summary>
-    public const int MaxLineLength = 16 * 1024;
+    /// <summary>
+    /// Bitta xabar uchun chegara (tasodifiy/yomon niyatli katta ma'lumotdan himoya). Katalog (menyu,
+    /// yangiliklar) va suhbat tarixi (50 × 1000 belgigacha) sig'ishi kerak.
+    /// </summary>
+    public const int MaxLineLength = 256 * 1024;
 }
 
 /// <summary>Service → Shell</summary>
@@ -33,6 +36,15 @@ public static class ServiceMessage
 
     /// <summary>data: <see cref="OrderResultData"/></summary>
     public const string OrderResult = "orderResult";
+
+    /// <summary>data: <see cref="ChatView"/> (suhbat va o'qilmaganlar)</summary>
+    public const string Chat = "chat";
+
+    /// <summary>data: <see cref="CodeLoginResultData"/></summary>
+    public const string CodeLoginResult = "codeLoginResult";
+
+    /// <summary>data: <see cref="ChatResultData"/> (xabar/chaqiruv yuborildimi)</summary>
+    public const string ChatResult = "chatResult";
 }
 
 /// <summary>Shell → Service</summary>
@@ -48,6 +60,17 @@ public static class ShellMessage
 
     /// <summary>data: <see cref="OrderRequestData"/></summary>
     public const string OrderCreate = "orderCreate";
+
+    /// <summary>data: <see cref="CodeLoginData"/> — qulf ekranida kassir bergan kod</summary>
+    public const string CodeLogin = "codeLogin";
+
+    /// <summary>Suhbat tabi ochildi: tarix yuklanadi, o'qilmaganlar nolga</summary>
+    public const string ChatOpen = "chatOpen";
+
+    public const string ChatClose = "chatClose";
+
+    /// <summary>data: <see cref="ChatSendData"/></summary>
+    public const string ChatSend = "chatSend";
 }
 
 public sealed record IpcEnvelope(string Type, JsonElement? Data);
@@ -62,6 +85,17 @@ public sealed record TechModeEnterData(string Pin);
 public sealed record OrderRequestData(string PayMethod, IReadOnlyList<Protocol.OrderItemInput> Items, string? Note);
 
 public sealed record OrderResultData(bool Ok, string? Error);
+
+public sealed record CodeLoginData(string Code);
+
+/// <summary>Error — <see cref="CodeLoginOutcome.Rejected"/>da server matni</summary>
+public sealed record CodeLoginResultData(CodeLoginOutcome Outcome, string? Error);
+
+/// <summary>Body — matn (chaqiruvda bo'sh bo'lishi mumkin)</summary>
+public sealed record ChatSendData(string? Body, bool IsCall);
+
+/// <summary>Error — server matni; Status 429 — juda ko'p xabar; Error va Status null — aloqa yo'q</summary>
+public sealed record ChatResultData(bool Ok, bool IsCall, string? Error, int? Status);
 
 /// <summary>Bitta ulanish (pipe yoki boshqa oqim) ustida xabar almashish.</summary>
 public sealed class IpcChannel : IAsyncDisposable

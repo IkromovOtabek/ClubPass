@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
         AllowsTransparency="True" Background="Transparent" SizeToContent="WidthAndHeight" ShowActivated="False">
-  <!-- O'ng tepadagi doimiy panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, chiqish. Yopilmaydi. -->
+  <!-- O'ng tepadagi doimiy panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, administrator bilan suhbat, chiqish. Yopilmaydi. -->
   <Border Margin="14" Background="{StaticResource Panel}" CornerRadius="20" Width="380"
           BorderBrush="#5922D3EE" BorderThickness="1.5">
     <Border.Effect>
@@ -80,15 +80,14 @@
           <Grid x:Name="TabsGrid" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition />
-              <ColumnDefinition Width="8" />
+              <ColumnDefinition Width="6" />
               <ColumnDefinition />
-              <ColumnDefinition Width="8" />
-              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="6" />
+              <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <Button x:Name="OrderTab" Style="{StaticResource ChipButton}" Padding="8,9" Click="OnOrderTab" />
-            <Button x:Name="OrdersTab" Grid.Column="2" Style="{StaticResource ChipButton}" Padding="8,9" Click="OnOrdersTab" />
-            <Button x:Name="ActionButton" Grid.Column="4" Style="{StaticResource ChipButton}" Padding="14,9"
-                    BorderBrush="{StaticResource Danger}" Foreground="{StaticResource Danger}" Click="OnAction" />
+            <Button x:Name="OrderTab" Style="{StaticResource ChipButton}" Padding="6,9" FontSize="13" Click="OnOrderTab" />
+            <Button x:Name="OrdersTab" Grid.Column="2" Style="{StaticResource ChipButton}" Padding="6,9" FontSize="13" Click="OnOrdersTab" />
+            <Button x:Name="ChatTab" Grid.Column="4" Style="{StaticResource ChipButton}" Padding="6,9" FontSize="13" Click="OnChatTab" />
           </Grid>
 
           <!-- Buyurtma -->
@@ -119,6 +118,38 @@
             <TextBlock x:Name="OrdersEmpty" FontSize="13" Foreground="{StaticResource Muted}" />
             <StackPanel x:Name="OrdersList" />
           </StackPanel>
+
+          <!-- Administrator bilan suhbat: chaqiruv, xabarlar, yozish -->
+          <StackPanel x:Name="ChatPanel" Visibility="Collapsed" Margin="0,12,0,0">
+            <Button x:Name="CallButton" Style="{StaticResource ChipButton}" Padding="8,9"
+                    BorderBrush="{StaticResource Danger}" Foreground="{StaticResource Danger}" Click="OnCall">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0,0,8,0"
+                           VerticalAlignment="Center" Foreground="{StaticResource Danger}" />
+                <TextBlock x:Name="CallText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Danger}" />
+              </StackPanel>
+            </Button>
+            <TextBlock x:Name="ChatEmpty" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                       TextAlignment="Center" Margin="8,14,8,6" />
+            <ScrollViewer x:Name="ChatScroll" MaxHeight="300" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+              <StackPanel x:Name="ChatList" />
+            </ScrollViewer>
+            <TextBlock x:Name="ChatMessage" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+            <DockPanel Margin="0,8,0,0">
+              <Button x:Name="ChatSendButton" DockPanel.Dock="Right" Style="{StaticResource ActionButton}"
+                      Background="{StaticResource Accent}" Foreground="Black" Padding="12,6" Margin="8,0,0,0"
+                      FontFamily="{StaticResource IconFont}" FontSize="15" Content="&#xE724;" Click="OnChatSend" />
+              <Grid>
+                <TextBox x:Name="ChatBox" MaxLength="1000" Padding="8,6" Background="{StaticResource Glass}"
+                         Foreground="{StaticResource Text}" BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Accent}"
+                         TextWrapping="Wrap" MaxHeight="90" VerticalScrollBarVisibility="Auto" KeyDown="OnChatKeyDown" />
+                <TextBlock x:Name="ChatHint" IsHitTestVisible="False" Margin="10,6" Foreground="{StaticResource Muted}" />
+              </Grid>
+            </DockPanel>
+          </StackPanel>
+
+          <Button x:Name="ActionButton" Style="{StaticResource ChipButton}" Padding="14,9" Margin="0,12,0,0"
+                  BorderBrush="{StaticResource Danger}" Foreground="{StaticResource Danger}" Click="OnAction" />
         </StackPanel>
       </StackPanel>
     </StackPanel>

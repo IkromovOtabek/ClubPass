@@ -17,6 +17,7 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
     private readonly ConcurrentDictionary<IpcChannel, byte> _clients = new();
     private ShellView _current = new();
     private CatalogPayload _catalog = CatalogPayload.Empty;
+    private ChatView _chat = ChatView.Empty;
 
     /// <summary>(kanal, xabar) — javob kerak bo'lsa shu kanalga yuboriladi</summary>
     public event Func<IpcChannel, IpcEnvelope, Task>? CommandReceived;
@@ -73,6 +74,12 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
         foreach (var client in _clients.Keys) _ = SafeSend(client, ServiceMessage.Catalog, catalog);
     }
 
+    public void PublishChat(ChatView chat)
+    {
+        _chat = chat;
+        foreach (var client in _clients.Keys) _ = SafeSend(client, ServiceMessage.Chat, chat);
+    }
+
     private async Task ServeAsync(IpcChannel channel, CancellationToken ct)
     {
         _clients[channel] = 0;
@@ -80,6 +87,7 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
         {
             await channel.SendAsync(ServiceMessage.View, _current, ct);
             await channel.SendAsync(ServiceMessage.Catalog, _catalog, ct);
+            await channel.SendAsync(ServiceMessage.Chat, _chat, ct);
             while (await channel.ReceiveAsync(ct) is { } msg)
             {
                 if (CommandReceived is { } handler) await handler(channel, msg);

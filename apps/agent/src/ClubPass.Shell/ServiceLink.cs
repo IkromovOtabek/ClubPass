@@ -23,6 +23,9 @@ internal sealed partial class ServiceLink : IAsyncDisposable
     public event Action<EndResultData>? EndResult;
     public event Action<Core.Protocol.CatalogPayload>? CatalogReceived;
     public event Action<OrderResultData>? OrderResult;
+    public event Action<ChatView>? ChatReceived;
+    public event Action<CodeLoginResultData>? CodeLoginResult;
+    public event Action<ChatResultData>? ChatResult;
 
     public void Start() => _ = RunAsync(_cts.Token);
 
@@ -60,6 +63,15 @@ internal sealed partial class ServiceLink : IAsyncDisposable
                             break;
                         case ServiceMessage.OrderResult when IpcChannel.Read<OrderResultData>(msg) is { } order:
                             OrderResult?.Invoke(order);
+                            break;
+                        case ServiceMessage.Chat when IpcChannel.Read<ChatView>(msg) is { } chat:
+                            ChatReceived?.Invoke(chat);
+                            break;
+                        case ServiceMessage.CodeLoginResult when IpcChannel.Read<CodeLoginResultData>(msg) is { } code:
+                            CodeLoginResult?.Invoke(code);
+                            break;
+                        case ServiceMessage.ChatResult when IpcChannel.Read<ChatResultData>(msg) is { } sent:
+                            ChatResult?.Invoke(sent);
                             break;
                     }
                 }

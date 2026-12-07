@@ -42,7 +42,7 @@
           <Border x:Name="QrFrame" Background="{StaticResource NeonFrame}" CornerRadius="30" Padding="5"
                   HorizontalAlignment="Center" Effect="{StaticResource CyanGlow}">
             <Border Background="White" CornerRadius="26" Padding="18">
-              <Grid Width="300" Height="300">
+              <Grid x:Name="QrBox" Width="300" Height="300">
                 <Image x:Name="QrImage" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                 <TextBlock x:Name="QrPlaceholder" Foreground="#555" FontSize="16" TextWrapping="Wrap"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
@@ -55,12 +55,58 @@
                   Padding="18,7" Margin="0,22,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
             <TextBlock x:Name="EndedText" FontSize="17" Foreground="{StaticResource Warn}" />
           </Border>
-          <Button x:Name="DownloadButton" Style="{StaticResource OutlineButton}" Margin="0,28,0,0" HorizontalAlignment="Center"
-                  Padding="20,12" FontSize="16" Click="OnToggleDownload">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
+            <Button x:Name="DownloadButton" Style="{StaticResource OutlineButton}"
+                    Padding="20,12" FontSize="16" Click="OnToggleDownload">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="DownloadIcon" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
+                           VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <TextBlock x:Name="DownloadText" VerticalAlignment="Center"
+                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </StackPanel>
+            </Button>
+            <!-- Telegram'siz mijoz: kassir bergan bir martalik kod -->
+            <Button x:Name="CodeButton" Style="{StaticResource OutlineButton}" Margin="14,0,0,0"
+                    Padding="20,12" FontSize="16" Click="OnShowCode">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE8D7;" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
+                           VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <TextBlock x:Name="CodeButtonText" VerticalAlignment="Center"
+                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Kod bilan kirish: 6 xonali raqam → session.codeLogin; muvaffaqiyatda server sessiyani ochadi -->
+        <StackPanel x:Name="CodePanel" HorizontalAlignment="Center" Visibility="Collapsed" Width="560">
+          <TextBlock Text="&#xE8D7;" FontFamily="{StaticResource IconFont}" FontSize="64" HorizontalAlignment="Center"
+                     Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}" />
+          <TextBlock x:Name="CodeTitle" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,20,0,0"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="CodeHint" FontSize="18" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
+                     Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" />
+          <Border Background="{StaticResource NeonFrame}" CornerRadius="24" Padding="2" Margin="0,32,0,0" Width="380"
+                  HorizontalAlignment="Center" Effect="{StaticResource CyanGlow}">
+            <Border Background="#F2070910" CornerRadius="22" Padding="10,6">
+              <TextBox x:Name="CodeBox" FontFamily="Consolas, Cascadia Mono" FontSize="58" FontWeight="Bold"
+                       TextAlignment="Center" Background="Transparent" Foreground="{StaticResource Text}"
+                       BorderThickness="0" CaretBrush="{StaticResource Accent}" InputMethod.IsInputMethodEnabled="False"
+                       TextChanged="OnCodeChanged" KeyDown="OnCodeKeyDown" />
+            </Border>
+          </Border>
+          <TextBlock x:Name="CodeMessage" FontSize="18" HorizontalAlignment="Center" Margin="0,16,0,0"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <Button x:Name="CodeSubmit" Style="{StaticResource ActionButton}" Background="{StaticResource Accent}"
+                  Foreground="Black" FontSize="20" FontWeight="Bold" Padding="48,12" Margin="0,18,0,0"
+                  HorizontalAlignment="Center" Click="OnCodeSubmit" />
+          <Button x:Name="CodeBack" Style="{StaticResource OutlineButton}" BorderBrush="{StaticResource Line}"
+                  Foreground="{StaticResource Muted}" Padding="20,10" FontSize="15" Margin="0,22,0,0"
+                  HorizontalAlignment="Center" Click="OnCodeBack">
             <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="DownloadIcon" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
+              <TextBlock Text="&#xE72B;" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,0,10,0"
                          VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-              <TextBlock x:Name="DownloadText" VerticalAlignment="Center"
+              <TextBlock x:Name="CodeBackText" VerticalAlignment="Center"
                          Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
             </StackPanel>
           </Button>
@@ -103,8 +149,15 @@
         </StackPanel>
       </StackPanel>
 
-      <TextBlock x:Name="StatusText" Grid.Row="3" FontSize="15" Foreground="{StaticResource Muted}"
-                 HorizontalAlignment="Center" Margin="0,0,0,32" />
+      <StackPanel Grid.Row="3">
+        <!-- Klub yangiliklari (catalog.get → news): 3 tagacha karta -->
+        <StackPanel x:Name="NewsPanel" Margin="56,0,56,20" Visibility="Collapsed" HorizontalAlignment="Center">
+          <TextBlock x:Name="NewsTitle" FontSize="14" FontWeight="SemiBold" Foreground="#CCD946EF" Margin="4,0,0,10" />
+          <UniformGrid x:Name="NewsGrid" Rows="1" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" FontSize="15" Foreground="{StaticResource Muted}"
+                   HorizontalAlignment="Center" Margin="0,0,0,32" />
+      </StackPanel>
     </Grid>
   </Canvas>
 </Window>

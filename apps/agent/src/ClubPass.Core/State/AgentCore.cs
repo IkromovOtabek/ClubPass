@@ -45,6 +45,11 @@ public sealed class AgentCore
 
     private bool _adminUnlocked;
 
+    private ChatView _chat = ChatView.Empty;
+
+    /// <summary>Suhbat tabi ochiq — kelgan javob o'qilgan hisoblanadi</summary>
+    private bool _chatOpen;
+
     public AgentCore(string agentKey, IMonotonicClock monotonic)
     {
         _signature = new PaidUntilSignature(agentKey);
@@ -57,6 +62,17 @@ public sealed class AgentCore
 
     /// <summary>Server shu tarmoqdagi boshqa PC'ni uyg'otishni so'radi (MAC)</summary>
     public event Action<string>? WakeRequested;
+
+    /// <summary>Suhbat o'zgardi (xabar keldi, tarix yuklandi, sessiya almashdi)</summary>
+    public event Action<ChatView>? ChatChanged;
+
+    public ChatView Chat
+    {
+        get
+        {
+            lock (_gate) return _chat;
+        }
+    }
 
     public ShellView View
     {
@@ -115,6 +131,8 @@ public sealed class AgentCore
         _adminUnlocked = false;
         var cash = p.PayMode == PayMode.Cash;
         var sameSession = _view.SessionId == p.SessionId;
+        // Yangi mijoz oldingisining suhbatini ko'rmasin (tab ochilganda tarix serverdan olinadi)
+        if (!sameSession) ResetChat();
         _view = _view with
         {
             SessionId = p.SessionId,
@@ -173,6 +191,46 @@ public sealed class AgentCore
             .ToList();
         _view = _view with { Orders = list };
     });
+
+    // ------------------------------------------------------------ Suhbat
+
+    /// <summary>`chat.history` yoki `chat.send` javobi: to'liq tarix (o'qilgan)</summary>
+    public void OnChatHistory(IReadOnlyList<ChatMessageView> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        Mutate(() => _chat = new ChatView { Messages = Trim(messages.OrderBy(m => m.CreatedAt)), Unread = 0 });
+    }
+
+    /// <summary>`chat.message`: xodim javobi. Tab yopiq bo'lsa o'qilmaganlar ortadi.</summary>
+    public void OnChatMessage(ChatMessageView message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        Mutate(() =>
+        {
+            if (_chat.Messages.Any(m => m.Id == message.Id)) return;
+            var unread = _chatOpen || message.Sender != ChatSender.Staff ? _chat.Unread : _chat.Unread + 1;
+            _chat = new ChatView { Messages = Trim(_chat.Messages.Append(message)), Unread = unread };
+        });
+    }
+
+    /// <summary>Suhbat tabi ochildi/yopildi; ochilganda o'qilmaganlar nolga tushadi</summary>
+    public void SetChatOpen(bool open) => Mutate(() =>
+    {
+        _chatOpen = open;
+        if (open && _chat.Unread != 0) _chat = _chat with { Unread = 0 };
+    });
+
+    private static List<ChatMessageView> Trim(IEnumerable<ChatMessageView> messages)
+    {
+        var list = messages.ToList();
+        return list.Count > ChatView.MaxMessages ? list.GetRange(list.Count - ChatView.MaxMessages, ChatView.MaxMessages) : list;
+    }
+
+    private void ResetChat()
+    {
+        _chatOpen = false;
+        _chat = ChatView.Empty;
+    }
 
     /// <summary>Heartbeat javobidagi server vaqti</summary>
     public void OnServerTime(DateTimeOffset serverTime) => Mutate(() => _clock.Sync(serverTime));
@@ -247,6 +305,7 @@ public sealed class AgentCore
     private void CloseSessionLocally(string? reason)
     {
         var wasOpen = _view.Mode is ShellMode.InSession or ShellMode.AdminUnlocked;
+        if (_view.SessionId is not null) ResetChat();
         _paidUntil = null;
         _startedAt = null;
         _view = _view with
@@ -326,16 +385,20 @@ public sealed class AgentCore
     private void Mutate(Action change)
     {
         ShellView before, after;
+        ChatView chatBefore, chatAfter;
         AgentEffect? effect;
         lock (_gate)
         {
             before = _view;
+            chatBefore = _chat;
             change();
             after = _view;
+            chatAfter = _chat;
             effect = _pendingEffect;
             _pendingEffect = null;
         }
         if (!Equals(before, after)) ViewChanged?.Invoke(after);
+        if (!ReferenceEquals(chatBefore, chatAfter) && !Equals(chatBefore, chatAfter)) ChatChanged?.Invoke(chatAfter);
         if (effect is { } e) Effect?.Invoke(e);
     }
 }

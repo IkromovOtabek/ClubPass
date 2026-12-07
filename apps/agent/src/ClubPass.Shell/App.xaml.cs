@@ -43,17 +43,25 @@ public partial class App : Application
 
         _lock = new LockWindow();
         _lock.TechModeRequested += ShowPin;
+        _lock.CodeLoginRequested += code => _ = _link?.SendAsync(ShellMessage.CodeLogin, new CodeLoginData(code));
         _session = new SessionWindow();
         _session.EndRequested += () => _ = _link?.SendAsync(ShellMessage.EndSession);
         _session.TechExitRequested += () => _ = _link?.SendAsync(ShellMessage.TechModeExit);
         _session.OrderRequested += order => _ = _link?.SendAsync(ShellMessage.OrderCreate, order);
+        _session.ChatOpenChanged += open => _ = _link?.SendAsync(open ? ShellMessage.ChatOpen : ShellMessage.ChatClose);
+        _session.ChatSendRequested += msg => _ = _link?.SendAsync(ShellMessage.ChatSend, msg);
         _launcher = new LauncherWindow();
 
         _hook = new KeyboardHook(() => _blockKeys);
 
         _link = new ServiceLink();
         _link.ViewReceived += v => Dispatcher.BeginInvoke(() => Render(v, _serviceConnected));
-        _link.ConnectionChanged += c => Dispatcher.BeginInvoke(() => Render(_view, c));
+        _link.ConnectionChanged += c => Dispatcher.BeginInvoke(() =>
+        {
+            Render(_view, c);
+            // Shell qayta ochilgan bo'lsa xizmat eski "tab ochiq" holatini saqlab qolmasin
+            if (c) _ = _link?.SendAsync(_session.IsChatOpen ? ShellMessage.ChatOpen : ShellMessage.ChatClose);
+        });
         _link.PinResult += r => Dispatcher.BeginInvoke(() => _pin?.ShowResult(r));
         _link.EndResult += r => Dispatcher.BeginInvoke(() =>
         {
@@ -63,8 +71,12 @@ public partial class App : Application
         {
             _launcher.SetCatalog(c);
             _session.SetCatalog(c);
+            _lock.SetCatalog(c);
         });
         _link.OrderResult += r => Dispatcher.BeginInvoke(() => _session.ShowOrderResult(r));
+        _link.ChatReceived += c => Dispatcher.BeginInvoke(() => _session.SetChat(c));
+        _link.ChatResult += r => Dispatcher.BeginInvoke(() => _session.ShowChatResult(r));
+        _link.CodeLoginResult += r => Dispatcher.BeginInvoke(() => _lock.ShowCodeResult(r));
         _link.Start();
 
         Render(_view, connected: false);

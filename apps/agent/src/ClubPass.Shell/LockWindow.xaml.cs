@@ -4,15 +4,19 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ClubPass.Core.Ipc;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
 
 namespace ClubPass.Shell;
 
 /// <summary>
-/// To'liq ekranli qulf (Neon): QR (yoki ilovani yuklab olish QR'i), PC ma'lumoti, til/soat/internet,
-/// aloqa holati. Yopib bo'lmaydi.
+/// To'liq ekranli qulf (Neon): QR (yoki ilovani yuklab olish QR'i), kassir kodi bilan kirish,
+/// klub yangiliklari, PC ma'lumoti, til/soat/internet, aloqa holati. Yopib bo'lmaydi.
 /// </summary>
 public partial class LockWindow : Window
 {
@@ -23,6 +27,15 @@ public partial class LockWindow : Window
     private bool _download;
     private ShellView _view = new();
     private bool _serviceConnected;
+
+    /// <summary>"Kod bilan kirish" ekrani ochiq</summary>
+    private bool _codeMode;
+
+    /// <summary>Kod serverga yuborildi, javob kutilmoqda</summary>
+    private bool _codeBusy;
+
+    private bool _normalizing;
+    private IReadOnlyList<CatalogNews> _news = [];
 
     public LockWindow()
     {
@@ -43,6 +56,37 @@ public partial class LockWindow : Window
     }
 
     public event Action? TechModeRequested;
+
+    /// <summary>6 xonali kod kiritildi (tekshirilgan)</summary>
+    public event Action<string>? CodeLoginRequested;
+
+    /// <summary>Katalogdagi yangiliklar (3 tagacha karta)</summary>
+    public void SetCatalog(CatalogPayload catalog)
+    {
+        _news = catalog.News?.Take(3).ToList() ?? [];
+        BuildNews();
+        Render(_view, _serviceConnected);
+    }
+
+    /// <summary>Xizmat javobi: muvaffaqiyatda sessiya ochilishi kutiladi, aks holda xato ko'rsatiladi</summary>
+    public void ShowCodeResult(CodeLoginResultData r)
+    {
+        _codeBusy = false;
+        if (r.Outcome == CodeLoginOutcome.Ok)
+        {
+            // Server `session.start` yuboradi — qulf o'zi yopiladi
+            SetCodeMessage(Texts.Get("lock.codeChecking"), "Muted");
+            CodeSubmit.IsEnabled = false;
+            return;
+        }
+        var text = r.Outcome == CodeLoginOutcome.Rejected && !string.IsNullOrWhiteSpace(r.Error)
+            ? r.Error!
+            : Texts.Get("code." + r.Outcome);
+        SetCodeMessage(text, "Danger");
+        CodeBox.Text = "";
+        UpdateCodeSubmit();
+        CodeBox.Focus();
+    }
 
     public void Render(ShellView v, bool serviceConnected)
     {
@@ -79,7 +123,22 @@ public partial class LockWindow : Window
         var enrolling = v.Mode == ShellMode.Enrolling;
         MaintenancePanel.Visibility = maintenance ? Visibility.Visible : Visibility.Collapsed;
         EnrollPanel.Visibility = enrolling ? Visibility.Visible : Visibility.Collapsed;
-        QrPanel.Visibility = maintenance || enrolling ? Visibility.Collapsed : Visibility.Visible;
+        // Kod faqat oddiy qulfda (QR holati) qabul qilinadi
+        var codeAllowed = serviceConnected && v.Connected && v.Mode == ShellMode.Locked;
+        if (!codeAllowed && _codeMode) CloseCode();
+        QrPanel.Visibility = maintenance || enrolling || _codeMode ? Visibility.Collapsed : Visibility.Visible;
+        CodePanel.Visibility = _codeMode ? Visibility.Visible : Visibility.Collapsed;
+        CodeButton.Visibility = codeAllowed && !_download ? Visibility.Visible : Visibility.Collapsed;
+        CodeButtonText.Text = Texts.Get("lock.codeLogin");
+        CodeTitle.Text = Texts.Get("lock.codeTitle");
+        CodeHint.Text = Texts.Get("lock.codeHint");
+        CodeSubmit.Content = Texts.Get("lock.codeSubmit");
+        CodeBackText.Text = Texts.Get("lock.codeBack");
+        NewsTitle.Text = Texts.Get("lock.news");
+        var showNews = _news.Count > 0 && !maintenance && !enrolling;
+        NewsPanel.Visibility = showNews ? Visibility.Visible : Visibility.Collapsed;
+        // Yangiliklar bo'lsa QR biroz kichrayadi — 1080p ekranga sig'sin
+        QrBox.Width = QrBox.Height = showNews ? 260 : 300;
         if (enrolling) RenderEnrollment(v.Enrollment ?? new EnrollView());
 
         // Ilovani yuklab olish QR'i server manzili bo'lsa ishlaydi (/app/download — telefon turiga qarab do'kon)
@@ -157,6 +216,150 @@ public partial class LockWindow : Window
         var net = string.Join("  ·  ", new[] { e.MacAddress is { } mac ? "MAC " + mac : null, e.LocalIp is { } ip ? "IP " + ip : null }
             .Where(x => x is not null));
         EnrollNet.Text = net;
+    }
+
+    // ---------- Kod bilan kirish ----------
+
+    private void OnShowCode(object sender, RoutedEventArgs e)
+    {
+        _codeMode = true;
+        _codeBusy = false;
+        CodeBox.Text = "";
+        SetCodeMessage("", "Muted");
+        Render(_view, _serviceConnected);
+        UpdateCodeSubmit();
+        Dispatcher.BeginInvoke(() => CodeBox.Focus());
+    }
+
+    private void OnCodeBack(object sender, RoutedEventArgs e)
+    {
+        CloseCode();
+        Render(_view, _serviceConnected);
+    }
+
+    private void CloseCode()
+    {
+        _codeMode = false;
+        _codeBusy = false;
+        CodeBox.Text = "";
+        SetCodeMessage("", "Muted");
+    }
+
+    /// <summary>Faqat raqamlar, ko'pi bilan 6 ta (bo'shliq bilan joylashtirilgan kod ham to'g'rilanadi)</summary>
+    private void OnCodeChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_normalizing) return;
+        var normalized = CodeLogin.Normalize(CodeBox.Text);
+        if (normalized != CodeBox.Text)
+        {
+            _normalizing = true;
+            CodeBox.Text = normalized;
+            CodeBox.CaretIndex = normalized.Length;
+            _normalizing = false;
+        }
+        if (!_codeBusy && normalized.Length > 0) SetCodeMessage("", "Muted");
+        UpdateCodeSubmit();
+    }
+
+    private void OnCodeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            SubmitCode();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            OnCodeBack(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void OnCodeSubmit(object sender, RoutedEventArgs e) => SubmitCode();
+
+    private void SubmitCode()
+    {
+        var code = CodeBox.Text;
+        if (_codeBusy || !CodeLogin.IsValid(code)) return;
+        _codeBusy = true;
+        SetCodeMessage(Texts.Get("lock.codeChecking"), "Muted");
+        UpdateCodeSubmit();
+        CodeLoginRequested?.Invoke(code);
+    }
+
+    private void UpdateCodeSubmit() => CodeSubmit.IsEnabled = !_codeBusy && CodeLogin.IsValid(CodeBox.Text);
+
+    private void SetCodeMessage(string text, string brush)
+    {
+        CodeMessage.Text = text;
+        CodeMessage.Foreground = (Brush)FindResource(brush);
+        CodeMessage.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- Yangiliklar ----------
+
+    private void BuildNews()
+    {
+        NewsGrid.Children.Clear();
+        NewsGrid.Columns = Math.Max(1, _news.Count);
+        foreach (var n in _news) NewsGrid.Children.Add(NewsCard(n));
+    }
+
+    private Border NewsCard(CatalogNews n)
+    {
+        var stack = new StackPanel();
+        if (Uri.TryCreate(n.ImageUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+        {
+            try
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.UriSource = uri;
+                bitmap.DecodePixelWidth = 720;
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                stack.Children.Add(new Border
+                {
+                    Height = 96,
+                    CornerRadius = new CornerRadius(15, 15, 0, 0),
+                    Background = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill },
+                });
+            }
+            catch (Exception)
+            {
+                // rasm yuklanmasa — kartada faqat matn
+            }
+        }
+        var text = new StackPanel { Margin = new Thickness(16, 12, 16, 14) };
+        text.Children.Add(new TextBlock
+        {
+            Text = n.Title,
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = n.Body,
+            FontSize = 14,
+            Foreground = (Brush)FindResource("Muted"),
+            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxHeight = 40, // 2 qator
+            Margin = new Thickness(0, 4, 0, 0),
+        });
+        stack.Children.Add(text);
+        return new Border
+        {
+            Width = 360,
+            Margin = new Thickness(8, 0, 8, 0),
+            CornerRadius = new CornerRadius(16),
+            BorderThickness = new Thickness(1),
+            BorderBrush = (Brush)FindResource("Line"),
+            Background = new SolidColorBrush(Color.FromArgb(0xB3, 0x0B, 0x0E, 0x18)),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = stack,
+        };
     }
 
     private void OnToggleDownload(object sender, RoutedEventArgs e)

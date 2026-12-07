@@ -13,7 +13,8 @@ namespace ClubPass.Shell;
 /// <summary>
 /// O'ng tepadagi doimiy panel (Neon; ochiq rejimda yopilmaydi): sozlamalar qatori (ovoz, mikrofon,
 /// sichqoncha, yorqinlik, klaviatura tili), joy/klub/zona, o'tgan va qolgan vaqt, summa
-/// (hamyon / naqd: to'langan · ishlatildi · qolgan), bar buyurtmasi, mening buyurtmalarim, "Chiqish".
+/// (hamyon / naqd: to'langan · ishlatildi · qolgan), bar buyurtmasi, mening buyurtmalarim,
+/// administrator bilan suhbat (chaqiruv, o'qilmaganlar belgisi), "Chiqish".
 /// </summary>
 public partial class SessionWindow : Window
 {
@@ -22,6 +23,7 @@ public partial class SessionWindow : Window
         None,
         Order,
         Orders,
+        Chat,
     }
 
     private enum SettingsSection
@@ -45,28 +47,44 @@ public partial class SessionWindow : Window
     private Tab _tab;
     private SettingsSection _section;
     private double _brightness = 100;
+    private ChatView _chat = ChatView.Empty;
+    private bool _chatSending;
 
     public SessionWindow()
     {
         InitializeComponent();
         SizeChanged += (_, _) => PlaceInCorner();
         NoteBox.TextChanged += (_, _) => NoteHint.Visibility = NoteBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChatBox.TextChanged += (_, _) =>
+        {
+            ChatHint.Visibility = ChatBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateChatControls();
+        };
         Texts.Changed += () =>
         {
             ApplyTexts();
             if (_catalog is not null) SetCatalog(_catalog);
             _renderedOrders = null;
             Render(_view);
+            RenderChat();
             BuildSettings();
         };
         ApplyTexts();
         BuildSettings();
         UpdateCart();
+        RenderChat();
     }
 
     public event Action? EndRequested;
     public event Action? TechExitRequested;
     public event Action<OrderRequestData>? OrderRequested;
+
+    /// <summary>Suhbat tabi ochildi (true) yoki yopildi (false) — xizmat tarixni yuklaydi / o'qilganlarni hisoblaydi</summary>
+    public event Action<bool>? ChatOpenChanged;
+
+    public event Action<ChatSendData>? ChatSendRequested;
+
+    public bool IsChatOpen => _tab == Tab.Chat;
 
     private void ApplyTexts()
     {
@@ -81,6 +99,10 @@ public partial class SessionWindow : Window
         SubmitButton.Content = Texts.Get("order.submit");
         NoteHint.Text = Texts.Get("order.note");
         OrdersEmpty.Text = Texts.Get("order.none");
+        CallText.Text = Texts.Get("chat.call");
+        ChatHint.Text = Texts.Get("chat.placeholder");
+        ChatEmpty.Text = Texts.Get("chat.empty");
+        ChatSendButton.ToolTip = Texts.Get("chat.send");
         CollapseButton.Content = _collapsed ? "" : "";
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
     }
@@ -93,7 +115,9 @@ public partial class SessionWindow : Window
             _cart.Clear();
             SetCart();
             UpdateCart();
-            _tab = Tab.None;
+            SetTab(Tab.None);
+            ChatBox.Text = "";
+            SetChatMessage("", "Muted");
         }
         _view = v;
         var inSession = v.Mode == ShellMode.InSession;
@@ -147,7 +171,7 @@ public partial class SessionWindow : Window
         // Buyurtma faqat mijoz sessiyasida
         OrderTab.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
         OrdersTab.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
-        if (!inSession) _tab = Tab.None;
+        if (!inSession) SetTab(Tab.None);
         if (_payMode != v.PayMode)
         {
             _payMode = v.PayMode;
@@ -158,7 +182,7 @@ public partial class SessionWindow : Window
 
         ActionButton.Visibility = v.Mode is ShellMode.InSession or ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
         ActionButton.Content = v.Mode == ShellMode.TechMode ? Texts.Get("session.techExit") : Texts.Get("panel.exit");
-        TabsGrid.Visibility = inSession || v.Mode == ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
+        TabsGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
         UpdateTabs();
@@ -537,8 +561,20 @@ public partial class SessionWindow : Window
     {
         OrderPanel.Visibility = _tab == Tab.Order ? Visibility.Visible : Visibility.Collapsed;
         OrdersPanel.Visibility = _tab == Tab.Orders ? Visibility.Visible : Visibility.Collapsed;
+        ChatPanel.Visibility = _tab == Tab.Chat ? Visibility.Visible : Visibility.Collapsed;
         StyleTab(OrderTab, _tab == Tab.Order);
         StyleTab(OrdersTab, _tab == Tab.Orders);
+        StyleTab(ChatTab, _tab == Tab.Chat);
+        RenderChatTab();
+    }
+
+    /// <summary>Tab almashadi; suhbat tabiga kirish/chiqish xizmatga bildiriladi</summary>
+    private void SetTab(Tab tab)
+    {
+        if (tab == _tab) return;
+        var wasChat = _tab == Tab.Chat;
+        _tab = tab;
+        if (wasChat != (tab == Tab.Chat)) ChatOpenChanged?.Invoke(tab == Tab.Chat);
     }
 
     private void StyleTab(Button b, bool active)
@@ -605,7 +641,7 @@ public partial class SessionWindow : Window
 
     private void OnOrderTab(object sender, RoutedEventArgs e)
     {
-        _tab = _tab == Tab.Order ? Tab.None : Tab.Order;
+        SetTab(_tab == Tab.Order ? Tab.None : Tab.Order);
         OrderMessage.Text = "";
         UpdateTabs();
         if (_tab == Tab.Order) Activate(); // izoh yozish uchun fokus
@@ -613,8 +649,167 @@ public partial class SessionWindow : Window
 
     private void OnOrdersTab(object sender, RoutedEventArgs e)
     {
-        _tab = _tab == Tab.Orders ? Tab.None : Tab.Orders;
+        SetTab(_tab == Tab.Orders ? Tab.None : Tab.Orders);
         UpdateTabs();
+    }
+
+    // ---------- Administrator bilan suhbat ----------
+
+    private void OnChatTab(object sender, RoutedEventArgs e)
+    {
+        SetTab(_tab == Tab.Chat ? Tab.None : Tab.Chat);
+        SetChatMessage("", "Muted");
+        UpdateTabs();
+        if (_tab == Tab.Chat)
+        {
+            Activate(); // yozish uchun fokus
+            ChatBox.Focus();
+            ChatScroll.ScrollToEnd();
+        }
+    }
+
+    /// <summary>Xizmatdan: suhbat yoki o'qilmaganlar o'zgardi</summary>
+    public void SetChat(ChatView chat)
+    {
+        // Tab yopiq paytda yangi javob keldi — qisqa ovoz
+        if (chat.Unread > _chat.Unread && _tab != Tab.Chat && IsVisible) System.Media.SystemSounds.Asterisk.Play();
+        _chat = chat;
+        RenderChat();
+    }
+
+    public void ShowChatResult(ChatResultData r)
+    {
+        _chatSending = false;
+        if (r.Ok)
+        {
+            if (!r.IsCall) ChatBox.Text = "";
+            SetChatMessage(r.IsCall ? Texts.Get("chat.callSent") : "", "Success");
+        }
+        else
+        {
+            var text = r.Status == 429 ? Texts.Get("chat.tooMany")
+                : r.Error is null && r.Status is null ? Texts.Get("chat.offline")
+                : r.Error ?? Texts.Get("chat.failed");
+            SetChatMessage(text, "Danger");
+        }
+        UpdateChatControls();
+    }
+
+    private void RenderChat()
+    {
+        ChatList.Children.Clear();
+        ChatEmpty.Visibility = _chat.Messages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var m in _chat.Messages) ChatList.Children.Add(Bubble(m));
+        RenderChatTab();
+        UpdateChatControls();
+        if (_tab == Tab.Chat) Dispatcher.BeginInvoke(ChatScroll.ScrollToEnd);
+    }
+
+    /// <summary>Tab yozuvi va o'qilmaganlar belgisi</summary>
+    private void RenderChatTab()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        row.Children.Add(new TextBlock { Text = Texts.Get("panel.chat"), Foreground = ChatTab.Foreground, VerticalAlignment = VerticalAlignment.Center });
+        if (_chat.Unread > 0 && _tab != Tab.Chat)
+        {
+            row.Children.Add(new Border
+            {
+                Background = (Brush)FindResource("Danger"),
+                CornerRadius = new CornerRadius(9),
+                MinWidth = 18,
+                Height = 18,
+                Padding = new Thickness(5, 0, 5, 0),
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = _chat.Unread > 9 ? "9+" : _chat.Unread.ToString(CultureInfo.InvariantCulture),
+                    FontSize = 11,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            });
+        }
+        ChatTab.Content = row;
+    }
+
+    /// <summary>Xodim — chapda (neon), mijoz — o'ngda; chaqiruv belgisi bilan</summary>
+    private Border Bubble(ChatMessageView m)
+    {
+        var staff = m.Sender == ChatSender.Staff;
+        var body = new StackPanel();
+        var text = m.IsCall && string.IsNullOrWhiteSpace(m.Body) ? Texts.Get("chat.callSent") : m.Body;
+        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+        if (m.IsCall)
+        {
+            line.Inlines.Add(new System.Windows.Documents.Run("\uEA8F  ")
+            {
+                FontFamily = (FontFamily)FindResource("IconFont"),
+                Foreground = (Brush)FindResource("Danger"),
+            });
+        }
+        line.Inlines.Add(new System.Windows.Documents.Run(text));
+        body.Children.Add(line);
+        body.Children.Add(new TextBlock
+        {
+            Text = m.CreatedAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture),
+            FontSize = 10,
+            Foreground = (Brush)FindResource("Muted"),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 2, 0, 0),
+        });
+        return new Border
+        {
+            Child = body,
+            MaxWidth = 280,
+            HorizontalAlignment = staff ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+            Background = staff ? new SolidColorBrush(Color.FromArgb(0x26, 0x22, 0xD3, 0xEE)) : (Brush)FindResource("Glass"),
+            BorderBrush = staff ? new SolidColorBrush(Color.FromArgb(0x4D, 0x22, 0xD3, 0xEE)) : Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            CornerRadius = staff ? new CornerRadius(4, 14, 14, 14) : new CornerRadius(14, 4, 14, 14),
+            Padding = new Thickness(10, 6, 10, 6),
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+    }
+
+    private void OnChatKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        // Enter — yuborish, Shift+Enter — yangi qator
+        if (e.Key == System.Windows.Input.Key.Enter && System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Shift)
+        {
+            SendChat(ChatBox.Text, false);
+            e.Handled = true;
+        }
+    }
+
+    private void OnChatSend(object sender, RoutedEventArgs e) => SendChat(ChatBox.Text, false);
+
+    private void OnCall(object sender, RoutedEventArgs e) => SendChat(null, true);
+
+    private void SendChat(string? body, bool isCall)
+    {
+        var text = string.IsNullOrWhiteSpace(body) ? null : body.Trim();
+        if (_chatSending || (text is null && !isCall)) return;
+        _chatSending = true;
+        SetChatMessage(Texts.Get("chat.sending"), "Muted");
+        UpdateChatControls();
+        ChatSendRequested?.Invoke(new ChatSendData(text, isCall));
+    }
+
+    private void UpdateChatControls()
+    {
+        ChatSendButton.IsEnabled = !_chatSending && !string.IsNullOrWhiteSpace(ChatBox.Text);
+        CallButton.IsEnabled = !_chatSending;
+        CallButton.Opacity = CallButton.IsEnabled ? 1 : 0.5;
+    }
+
+    private void SetChatMessage(string text, string brush)
+    {
+        ChatMessage.Text = text;
+        ChatMessage.Foreground = (Brush)FindResource(brush);
+        ChatMessage.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnSubmit(object sender, RoutedEventArgs e)

@@ -83,6 +83,7 @@ internal sealed class AgentWorker(
             },
             ct);
         connection.CatalogReceived += pipe.PublishCatalog;
+        core.ChatChanged += pipe.PublishChat;
         pipe.CommandReceived += (channel, msg) => HandleShellCommandAsync(core, connection, channel, msg, ct);
         pipe.Publish(core.View);
 
@@ -248,6 +249,65 @@ internal sealed class AgentWorker(
                 }
                 await channel.SendAsync(ServiceMessage.OrderResult, orderResult, ct);
                 break;
+            case ShellMessage.CodeLogin:
+                await channel.SendAsync(
+                    ServiceMessage.CodeLoginResult, await CodeLoginAsync(core, connection, IpcChannel.Read<CodeLoginData>(msg)?.Code, ct), ct);
+                break;
+            case ShellMessage.ChatOpen:
+                core.SetChatOpen(true);
+                try
+                {
+                    await connection.ChatHistoryAsync(ct);
+                }
+                catch (Exception e)
+                {
+                    log.LogWarning("Suhbat tarixi olinmadi: {Message}", e.Message);
+                }
+                break;
+            case ShellMessage.ChatClose:
+                core.SetChatOpen(false);
+                break;
+            case ShellMessage.ChatSend:
+                var chat = IpcChannel.Read<ChatSendData>(msg);
+                ChatResultData chatResult;
+                if (chat is null || core.View.Mode != ShellMode.InSession)
+                {
+                    chatResult = new ChatResultData(false, chat?.IsCall ?? false, "Faol sessiya yo'q", null);
+                }
+                else
+                {
+                    try
+                    {
+                        var ack = await connection.ChatSendAsync(chat.Body, chat.IsCall, ct);
+                        chatResult = new ChatResultData(ack.Ok, chat.IsCall, ack.Error, ack.Status);
+                    }
+                    catch (Exception e)
+                    {
+                        log.LogWarning("Chat xabari yuborilmadi: {Message}", e.Message);
+                        chatResult = new ChatResultData(false, chat.IsCall, null, null);
+                    }
+                }
+                await channel.SendAsync(ServiceMessage.ChatResult, chatResult, ct);
+                break;
+        }
+    }
+
+    /// <summary>Kod faqat qulf ekranida (QR ko'rsatiladigan holatda) qabul qilinadi</summary>
+    private async Task<CodeLoginResultData> CodeLoginAsync(AgentCore core, AgentConnection connection, string? code, CancellationToken ct)
+    {
+        if (!CodeLogin.IsValid(code)) return new CodeLoginResultData(CodeLoginOutcome.InvalidFormat, null);
+        if (core.View.Mode != ShellMode.Locked) return new CodeLoginResultData(CodeLoginOutcome.Rejected, null);
+        try
+        {
+            var ack = await connection.CodeLoginAsync(code!, ct);
+            var outcome = CodeLogin.Classify(ack);
+            log.LogInformation("Kod bilan kirish: {Outcome}", outcome);
+            return new CodeLoginResultData(outcome, outcome == CodeLoginOutcome.Rejected ? ack.Error : null);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning("Kod bilan kirib bo'lmadi: {Message}", e.Message);
+            return new CodeLoginResultData(CodeLoginOutcome.Offline, null);
         }
     }
 

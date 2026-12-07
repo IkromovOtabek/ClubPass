@@ -143,6 +143,49 @@ public sealed class AgentConnection
         return result;
     }
 
+    /// <summary>
+    /// Qulf ekranida kassir bergan kod. Muvaffaqiyatda server odatdagi `session.start` yuboradi;
+    /// aloqa yo'q bo'lsa <c>CodeLoginAck(false, null, null)</c> (<see cref="CodeLoginOutcome.Offline"/>).
+    /// </summary>
+    public async Task<CodeLoginAck> CodeLoginAsync(string code, CancellationToken ct = default)
+    {
+        if (!CodeLogin.IsValid(code)) return new CodeLoginAck(false, null, 400);
+        var client = _client;
+        if (client is not { Connected: true }) return new CodeLoginAck(false, null, null);
+        var ack = new TaskCompletionSource<CodeLoginAck>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.EmitAsync(
+            AgentToServer.CodeLogin,
+            res => ack.TrySetResult(res.GetValue<CodeLoginAck>(0) ?? new CodeLoginAck(false, null, null)),
+            new CodeLoginPayload(code)).ConfigureAwait(false);
+        return await ack.Task.WaitAsync(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Suhbat tarixi (tab ochilganda); muvaffaqiyatda holatga yoziladi</summary>
+    public Task<ChatAck> ChatHistoryAsync(CancellationToken ct = default) =>
+        ChatEmitAsync(AgentToServer.ChatHistory, new { }, ct);
+
+    /// <summary>Administratorga xabar yoki chaqiruv; javobda yangilangan tarix</summary>
+    public Task<ChatAck> ChatSendAsync(string? body, bool isCall, CancellationToken ct = default)
+    {
+        var text = string.IsNullOrWhiteSpace(body) ? null : body.Trim();
+        if (text is null && !isCall) return Task.FromResult(new ChatAck(false, null, null, 400));
+        return ChatEmitAsync(AgentToServer.ChatSend, new ChatSendPayload(text, isCall), ct);
+    }
+
+    private async Task<ChatAck> ChatEmitAsync(string ev, object payload, CancellationToken ct)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return new ChatAck(false, null, null, null);
+        var ack = new TaskCompletionSource<ChatAck>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.EmitAsync(
+            ev,
+            res => ack.TrySetResult(res.GetValue<ChatAck>(0) ?? new ChatAck(false, null, null, null)),
+            payload).ConfigureAwait(false);
+        var result = await ack.Task.WaitAsync(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+        if (result is { Ok: true, Messages: { } messages }) _core.OnChatHistory(messages);
+        return result;
+    }
+
     private async Task FetchCatalogAsync(SocketIOClient.SocketIO client)
     {
         try
@@ -243,6 +286,7 @@ public sealed class AgentConnection
         client.On(ServerToAgent.PcReboot, _ => _core.OnPcReboot());
         client.On(ServerToAgent.PcShutdown, _ => _core.OnPcShutdown());
         Handle<PcWakePayload>(client, ServerToAgent.PcWake, _core.OnPcWake);
+        Handle<ChatMessageView>(client, ServerToAgent.ChatMessage, _core.OnChatMessage);
         return client;
     }
 
