@@ -53,4 +53,23 @@ public class AppPolicyTests
         core.OnPcKillProcess(new PcKillProcessPayload("CS2.EXE"));
         Assert.Equal("cs2", killed);
     }
+
+    [Fact]
+    public void ekran_rasmi_sorovi_va_javob_formati()
+    {
+        var core = new AgentCore(FakeServer.AgentKey, new FakeMonotonic());
+        string? requested = null;
+        core.ScreenshotRequested += id => requested = id;
+        core.OnPcScreenshot(new PcScreenshotPayload("8b2f1c1e-1111-4222-8333-444455556666"));
+        Assert.Equal("8b2f1c1e-1111-4222-8333-444455556666", requested);
+
+        // Server sxemasi (agentScreenshotSchema) camelCase kutadi; null maydonlar nullish
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            new AgentScreenshotPayload("r1", Error: "Shell ulanmagan"), ProtocolJson.Options);
+        Assert.Contains("\"requestId\":\"r1\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"error\":\"Shell ulanmagan\"", json, StringComparison.Ordinal);
+
+        // Rasm IPC qatoriga (JSON o'rami bilan) sig'adi
+        Assert.True(ClubPass.Core.Ipc.ShellIpc.MaxScreenshotBase64 + 1024 < ClubPass.Core.Ipc.ShellIpc.MaxLineLength);
+    }
 }

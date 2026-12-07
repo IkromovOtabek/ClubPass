@@ -28,12 +28,14 @@ import {
   sessionEndRequestSchema,
   type AgentReadyPayload,
   agentAppUsageSchema,
+  agentScreenshotSchema,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from '../programs/programs.service';
+import { ScreenshotService } from '../programs/screenshot.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
 import { hashAgentKey } from '../realtime/agent-key';
@@ -77,6 +79,7 @@ export class AgentGateway
     private readonly news: NewsService,
     private readonly chat: ChatService,
     private readonly programs: ProgramsService,
+    private readonly screenshots: ScreenshotService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -273,6 +276,14 @@ export class AgentGateway
       this.logger.warn('Dasturlar hisoboti saqlanmadi: ' + String(err));
       return { ok: false };
     }
+  }
+
+  /** Ekran rasmi (`pc.screenshot` javobi). */
+  @SubscribeMessage(AgentToServerEvent.Screenshot)
+  screenshot(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentScreenshotSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    return { ok: this.screenshots.resolve(socket.data.pcId, parsed.data) };
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

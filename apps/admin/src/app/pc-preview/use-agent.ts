@@ -13,6 +13,7 @@ import {
   chatMessageViewSchema,
   type ChatMessageView,
   pcLockSchema,
+  pcScreenshotSchema,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -185,6 +186,14 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
       patch({ qr: qrTokenSchema.parse(raw) }),
     );
     socket.on(ServerToAgentEvent.CatalogUpdated, () => void loadCatalog());
+    // Brauzer agenti ekranni ushlay olmaydi — admin kutib qolmasin, sabab bilan javob
+    socket.on(ServerToAgentEvent.PcScreenshot, (raw: unknown) => {
+      const p = pcScreenshotSchema.parse(raw);
+      socket.emit(AgentToServerEvent.Screenshot, {
+        requestId: p.requestId,
+        error: 'Brauzerdagi sinov agentida ekran rasmi yo‘q (faqat Windows agent)',
+      });
+    });
     socket.on(ServerToAgentEvent.PcUnlock, () => patch({ freeUnlock: true, maintenance: false }));
     socket.on(ServerToAgentEvent.PcLock, (raw: unknown) => {
       const p = pcLockSchema.parse(raw);

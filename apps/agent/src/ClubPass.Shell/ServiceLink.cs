@@ -26,6 +26,7 @@ internal sealed partial class ServiceLink : IAsyncDisposable
     public event Action<ChatView>? ChatReceived;
     public event Action<CodeLoginResultData>? CodeLoginResult;
     public event Action<ChatResultData>? ChatResult;
+    public event Action<ScreenshotRequestData>? ScreenshotRequested;
 
     public void Start() => _ = RunAsync(_cts.Token);
 
@@ -72,6 +73,9 @@ internal sealed partial class ServiceLink : IAsyncDisposable
                             break;
                         case ServiceMessage.ChatResult when IpcChannel.Read<ChatResultData>(msg) is { } sent:
                             ChatResult?.Invoke(sent);
+                            break;
+                        case ServiceMessage.Screenshot when IpcChannel.Read<ScreenshotRequestData>(msg) is { } shot:
+                            ScreenshotRequested?.Invoke(shot);
                             break;
                     }
                 }

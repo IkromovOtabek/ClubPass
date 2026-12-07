@@ -204,6 +204,21 @@ public sealed class AgentConnection
         }
     }
 
+    /// <summary>`agent.screenshot`: ekran rasmi yoki sabab (aloqa bo'lmasa — o'tkazib yuboriladi)</summary>
+    public async Task SendScreenshotAsync(AgentScreenshotPayload payload)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return;
+        try
+        {
+            await client.EmitAsync(AgentToServer.Screenshot, payload).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Ekran rasmi yuborilmadi: {Message}", e.Message);
+        }
+    }
+
     /// <summary>`agent.appUsage`: ishlayotgan dasturlar (aloqa bo'lmasa — o'tkazib yuboriladi)</summary>
     public async Task SendAppUsageAsync(IReadOnlyList<string> apps)
     {
@@ -303,6 +318,7 @@ public sealed class AgentConnection
         Handle<PcWakePayload>(client, ServerToAgent.PcWake, _core.OnPcWake);
         Handle<ChatMessageView>(client, ServerToAgent.ChatMessage, _core.OnChatMessage);
         Handle<PcKillProcessPayload>(client, ServerToAgent.PcKillProcess, _core.OnPcKillProcess);
+        Handle<PcScreenshotPayload>(client, ServerToAgent.PcScreenshot, _core.OnPcScreenshot);
         return client;
     }
 

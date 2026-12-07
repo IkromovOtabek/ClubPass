@@ -3,6 +3,7 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { LanService } from '../enrollment/lan.service';
 import { ProgramsController } from '../programs/programs.controller';
 import { ProgramsService } from '../programs/programs.service';
+import { ScreenshotService } from '../programs/screenshot.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
 import { AccessCodesController } from './access-codes.controller';
@@ -28,6 +29,7 @@ import { SessionsService } from './sessions.service';
     AdminGateway,
     LanService,
     ProgramsService,
+    ScreenshotService,
   ],
   exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
 })

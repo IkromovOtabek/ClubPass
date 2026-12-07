@@ -74,6 +74,15 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
         foreach (var client in _clients.Keys) _ = SafeSend(client, ServiceMessage.Catalog, catalog);
     }
 
+    /// <summary>Ekran rasmini ulangan Shell'dan so'raydi; Shell yo'q bo'lsa false</summary>
+    public bool RequestScreenshot(string requestId)
+    {
+        var client = _clients.Keys.FirstOrDefault();
+        if (client is null) return false;
+        _ = SafeSend(client, ServiceMessage.Screenshot, new ScreenshotRequestData(requestId));
+        return true;
+    }
+
     public void PublishChat(ChatView chat)
     {
         _chat = chat;

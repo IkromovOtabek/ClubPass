@@ -73,6 +73,9 @@ public sealed class AgentCore
     /// <summary>Admin jarayonni yopishni so'radi (normallashgan nom)</summary>
     public event Action<string>? KillProcessRequested;
 
+    /// <summary>Admin ekran rasmini so'radi (requestId)</summary>
+    public event Action<string>? ScreenshotRequested;
+
     public IReadOnlySet<string> BlockedApps
     {
         get
@@ -285,6 +288,12 @@ public sealed class AgentCore
         ArgumentNullException.ThrowIfNull(p);
         var name = AppPolicy.Normalize(p.Exe);
         if (name.Length > 0) KillProcessRequested?.Invoke(name);
+    }
+
+    public void OnPcScreenshot(PcScreenshotPayload p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        if (!string.IsNullOrWhiteSpace(p.RequestId)) ScreenshotRequested?.Invoke(p.RequestId);
     }
 
     /// <summary>null — server bu maydonni yubormadi (boshqa sozlama o'zgardi): ro'yxat o'zgarmaydi</summary>

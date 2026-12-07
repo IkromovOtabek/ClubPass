@@ -77,6 +77,12 @@ public partial class App : Application
         _link.ChatReceived += c => Dispatcher.BeginInvoke(() => _session.SetChat(c));
         _link.ChatResult += r => Dispatcher.BeginInvoke(() => _session.ShowChatResult(r));
         _link.CodeLoginResult += r => Dispatcher.BeginInvoke(() => _lock.ShowCodeResult(r));
+        // Ekran rasmi: UI oqimida olinadi (GDI + WPF kodlash), javob xizmat orqali serverga
+        _link.ScreenshotRequested += r => Dispatcher.BeginInvoke(() =>
+        {
+            var result = ScreenCapture.Capture(r.RequestId);
+            _ = _link.SendAsync(ShellMessage.ScreenshotResult, result);
+        });
         _link.Start();
 
         Render(_view, connected: false);

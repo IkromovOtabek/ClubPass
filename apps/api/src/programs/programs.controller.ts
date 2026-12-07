@@ -24,6 +24,7 @@ import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from './programs.service';
+import { ScreenshotService } from './screenshot.service';
 
 /** Dasturlar: taqiqlanganlar, kompyuterda ishlayotganlar (jonli), yopish va statistika. */
 @ApiTags('programs')
@@ -32,6 +33,7 @@ export class ProgramsController {
   constructor(
     private readonly programs: ProgramsService,
     private readonly prisma: PrismaService,
+    private readonly screenshots: ScreenshotService,
   ) {}
 
   private async pc(clubId: string, pcId: string) {
@@ -91,6 +93,18 @@ export class ProgramsController {
   ) {
     await this.pc(clubId, pcId);
     return this.programs.killProcess(pcId, body.exe);
+  }
+
+  /** Kompyuter ekrani rasmi (saqlanmaydi; so'rov audit'ga yoziladi). */
+  @Post('pcs/:pcId/screenshot')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  async screenshot(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.pc(clubId, pcId);
+    return this.screenshots.take(pcId);
   }
 
   /** Eng ko'p o'ynalgan dasturlar (sessiya vaqtida, daqiqa). */

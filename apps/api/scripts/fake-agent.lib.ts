@@ -14,6 +14,7 @@ import {
   pcLockSchema,
   lanScanRequestSchema,
   pcKillProcessSchema,
+  pcScreenshotSchema,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -22,6 +23,7 @@ import {
   sessionWarningSchema,
   type AgentConfigPayload,
   type AgentHealthPayload,
+  type AgentScreenshotPayload,
   type DeviceInfo,
   type LanScanResultPayload,
   type CatalogPayload,
@@ -133,6 +135,12 @@ export class FakeAgent extends EventEmitter {
         const p = pcKillProcessSchema.parse(raw);
         this.record('pc.killProcess', p.exe);
         this.emit('pc.killProcess', p);
+      });
+
+      socket.on(ServerToAgentEvent.PcScreenshot, (raw: unknown) => {
+        const p = pcScreenshotSchema.parse(raw);
+        this.record('pc.screenshot', p.requestId);
+        this.emit('pc.screenshot', p);
       });
 
       socket.on(ServerToAgentEvent.PcLanScan, (raw: unknown) => {
@@ -284,6 +292,13 @@ export class FakeAgent extends EventEmitter {
   /** Ishlayotgan dasturlar (agent.appUsage) */
   async appUsage(apps: string[]): Promise<{ ok: boolean }> {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.AppUsage, { apps })) as
+      { ok: boolean } | undefined;
+    return res ?? { ok: false };
+  }
+
+  /** Ekran rasmi javobi (agent.screenshot) */
+  async screenshot(payload: AgentScreenshotPayload): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(AgentToServerEvent.Screenshot, payload)) as
       { ok: boolean } | undefined;
     return res ?? { ok: false };
   }

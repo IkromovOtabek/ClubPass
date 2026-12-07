@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { AppWindow, Ban, RefreshCw, Trash2, X } from 'lucide-react';
-import { api } from '@/lib/api';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { AppWindow, Ban, Camera, RefreshCw, Trash2, X } from 'lucide-react';
+import { api, errorText } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatMinutes } from '@/lib/money';
 import { useClubMutation } from '@/lib/queries';
@@ -205,5 +205,67 @@ export function TopAppsCard({ from, to }: { from: string; to: string }) {
         </ul>
       </div>
     </Card>
+  );
+}
+
+/** Zal: kompyuter ekrani rasmi (egasi/administrator). Rasm saqlanmaydi, so'rov audit'ga yoziladi. */
+export function ScreenshotDialog({
+  pcId,
+  n,
+  onClose,
+}: {
+  pcId: string;
+  n: number;
+  onClose: () => void;
+}) {
+  const { base } = useClub();
+  const shot = useMutation({
+    mutationFn: () =>
+      api<{ image: string; width: number | null; height: number | null; takenAt: string }>(
+        base + '/pcs/' + pcId + '/screenshot',
+        { method: 'POST' },
+      ),
+  });
+  // Oyna ochilganda bir marta so'raladi (mutate barqaror funksiya)
+  const { mutate } = shot;
+  useEffect(() => mutate(), [mutate]);
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('screenshot.title', { n })}
+      className="max-w-4xl"
+      footer={
+        <>
+          <Button variant="outline" loading={shot.isPending} onClick={() => shot.mutate()}>
+            <Camera className="h-4 w-4" />
+            {t('screenshot.again')}
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-muted-foreground mb-2 text-xs">{t('screenshot.privacy')}</p>
+      {shot.isPending && <Spinner />}
+      {shot.isError && <p className="text-danger text-sm">{errorText(shot.error)}</p>}
+      {shot.data && !shot.isPending && (
+        <figure>
+          {/* data: URL — optimizatsiya kerak emas */}
+          <img
+            src={shot.data.image}
+            alt={t('screenshot.title', { n })}
+            className="w-full rounded-md border"
+          />
+          <figcaption className="text-muted-foreground mt-1 text-xs">
+            {formatDateTime(shot.data.takenAt)}
+            {shot.data.width && shot.data.height
+              ? ' · ' + shot.data.width + '×' + shot.data.height
+              : ''}
+          </figcaption>
+        </figure>
+      )}
+    </Dialog>
   );
 }

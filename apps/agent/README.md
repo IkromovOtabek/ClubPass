@@ -43,6 +43,10 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
   (EN/RU/UZ). Registry'ga yozilmaydi; sessiya tugaganda dastlabki qiymatlar qaytariladi.
 - **Ogohlantirish:** qolgan vaqt 30/20/10 daqiqadan o'tganda signal + ovoz (SAPI: ru — rus ovozi, uz — turkcha
   ovoz bo'lsa, bo'lmasa faqat signal) va ekran tepasida 8 soniyalik neon xabar (`TimeAlerts.cs`).
+- **Dasturlar nazorati:** admin taqiqlagan dasturlar (`agent.config.blockedApps`) har 5 s da yopiladi (texnik rejimdan tashqari);
+  har daqiqada ishlayotgan dasturlar ro'yxati serverga (`agent.appUsage`); admin buyrug'i bilan jarayonni yopish (`pc.killProcess`).
+- **Ekran rasmi:** admin so'raganda (`pc.screenshot`) xizmat Shell'dan IPC orqali so'raydi, Shell asosiy monitorni JPEG qilib
+  qaytaradi (`ScreenCapture.cs`); rasm diskka yozilmaydi.
 - Sessiya tugagach foydalanuvchi sessiyasidagi jarayonlar yopiladi (Windows qobig'i va `KeepProcesses` ro'yxatidan tashqari).
 
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish

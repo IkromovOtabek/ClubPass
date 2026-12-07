@@ -138,6 +138,16 @@ public sealed record PcKillProcessPayload(string Exe);
 /// <summary>Foydalanuvchi sessiyasidagi dasturlar (tizim jarayonlarisiz), normallashgan nomlar</summary>
 public sealed record AppUsagePayload(IReadOnlyList<string> Apps);
 
+public sealed record PcScreenshotPayload(string RequestId);
+
+/// <summary>Image — JPEG base64 (prefikssiz); olinmasa Error</summary>
+public sealed record AgentScreenshotPayload(
+    string RequestId,
+    string? Image = null,
+    int? Width = null,
+    int? Height = null,
+    string? Error = null);
+
 /// <summary>
 /// `agent.health` (har daqiqada). Server sxemasida maydonlar ixtiyoriy, null qabul qilinmaydi —
 /// noma'lum qiymat yuborilmaydi.

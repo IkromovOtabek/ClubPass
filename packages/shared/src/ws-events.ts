@@ -33,6 +33,8 @@ export const ServerToAgentEvent = {
   ChatMessage: 'chat.message',
   /** Foydalanuvchi sessiyasidagi jarayonni yopish (PcKillProcessPayload) */
   PcKillProcess: 'pc.killProcess',
+  /** Ekran rasmi so'rovi (PcScreenshotPayload) — javob `agent.screenshot` */
+  PcScreenshot: 'pc.screenshot',
 } as const;
 
 export const AgentToServerEvent = {
@@ -57,6 +59,8 @@ export const AgentToServerEvent = {
   ChatHistory: 'chat.history',
   /** Har daqiqada: foydalanuvchi sessiyasida ishlayotgan dasturlar (AgentAppUsagePayload) */
   AppUsage: 'agent.appUsage',
+  /** Ekran rasmi (AgentScreenshotPayload) — `pc.screenshot` javobi */
+  Screenshot: 'agent.screenshot',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -434,3 +438,26 @@ export const createBlockedAppSchema = z.object({
   note: z.string().trim().max(120).optional(),
 });
 export type CreateBlockedAppInput = z.infer<typeof createBlockedAppSchema>;
+
+// --- Ekran rasmi (admin so'rovi bilan, saqlanmaydi) ---
+
+/** Base64 JPEG chegarasi (~1 MB Socket.IO buferi ichida) */
+export const SCREENSHOT_MAX_BASE64 = 900_000;
+
+export const pcScreenshotSchema = z.object({ requestId: z.uuid() });
+export type PcScreenshotPayload = z.infer<typeof pcScreenshotSchema>;
+
+export const agentScreenshotSchema = z.object({
+  requestId: z.uuid(),
+  /** JPEG, base64 (prefikssiz); xato bo'lsa yo'q */
+  image: z
+    .string()
+    .max(SCREENSHOT_MAX_BASE64)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+    .nullish(),
+  width: z.number().int().min(1).max(10_000).nullish(),
+  height: z.number().int().min(1).max(10_000).nullish(),
+  /** Olinmadi: sabab (masalan, ekran qulf/Shell ulanmagan). .NET agenti null maydonlarni ham yuboradi */
+  error: z.string().max(200).nullish(),
+});
+export type AgentScreenshotPayload = z.infer<typeof agentScreenshotSchema>;

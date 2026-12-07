@@ -82,6 +82,12 @@ internal sealed class AgentWorker(
                 }
             },
             ct);
+        core.ScreenshotRequested += id =>
+        {
+            log.LogWarning("Admin ekran rasmini so'radi ({RequestId})", id);
+            if (!pipe.RequestScreenshot(id))
+                _ = connection.SendScreenshotAsync(new AgentScreenshotPayload(id, Error: "Ekran oynasi (Shell) ulanmagan"));
+        };
         core.KillProcessRequested += exe => _ = Task.Run(() => policy.KillByName(watchdog.ActiveSessionId, exe), ct);
         connection.CatalogReceived += pipe.PublishCatalog;
         core.ChatChanged += pipe.PublishChat;
@@ -300,6 +306,13 @@ internal sealed class AgentWorker(
                 break;
             case ShellMessage.ChatClose:
                 core.SetChatOpen(false);
+                break;
+            case ShellMessage.ScreenshotResult:
+                if (IpcChannel.Read<ScreenshotResultData>(msg) is { } shot)
+                {
+                    await connection.SendScreenshotAsync(
+                        new AgentScreenshotPayload(shot.RequestId, shot.Image, shot.Width, shot.Height, shot.Error));
+                }
                 break;
             case ShellMessage.ChatSend:
                 var chat = IpcChannel.Read<ChatSendData>(msg);

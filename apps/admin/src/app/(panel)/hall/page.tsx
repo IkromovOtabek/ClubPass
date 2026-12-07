@@ -31,7 +31,7 @@ import type { AdminSession, Booking, Pc } from '@/lib/types';
 import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
-import { PcAppsDialog } from '@/components/programs';
+import { PcAppsDialog, ScreenshotDialog } from '@/components/programs';
 import { useToast } from '@/components/toast';
 import { HallMap } from './hall-map';
 import { pcIssues } from '@clubpass/shared';
@@ -492,6 +492,7 @@ function PcCard({
   const [menu, setMenu] = useState(false);
   const [sessionDialog, setSessionDialog] = useState<SessionDialogMode | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
+  const [shotOpen, setShotOpen] = useState(false);
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
@@ -564,6 +565,11 @@ function PcCard({
       label: t('hall.freeTime'),
       run: () => setSessionDialog('free'),
       show: isManager && !!session,
+    },
+    {
+      label: t('screenshot.menu'),
+      run: () => setShotOpen(true),
+      show: isManager && pc.status !== 'OFFLINE',
     },
     {
       label: t('programs.menu'),
@@ -800,6 +806,7 @@ function PcCard({
           )}
         </div>
       )}
+      {shotOpen && <ScreenshotDialog pcId={pc.id} n={n} onClose={() => setShotOpen(false)} />}
       {appsOpen && <PcAppsDialog pcId={pc.id} n={n} onClose={() => setAppsOpen(false)} />}
       {sessionDialog && session && (
         <SessionActionDialog

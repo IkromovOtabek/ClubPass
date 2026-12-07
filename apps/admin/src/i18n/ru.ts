@@ -1128,4 +1128,9 @@ export const ru: Dictionary = {
   'import.done': 'Импорт завершён',
   'import.result': 'Новых: {created}, существующих: {existing}, начислено: {credited} ({sum})',
   'audit.action.customers.import': 'Импорт клиентов',
+  'screenshot.menu': 'Снимок экрана',
+  'screenshot.title': 'ПК #{n}: снимок экрана',
+  'screenshot.again': 'Снять ещё раз',
+  'screenshot.privacy': 'Снимок не сохраняется; каждый запрос записывается в журнал аудита',
+  'audit.action.programs.screenshot': 'Снят экран компьютера',
 };

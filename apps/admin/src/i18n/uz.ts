@@ -1132,6 +1132,11 @@ export const uz = {
   'import.done': 'Import tugadi',
   'import.result': 'Yangi: {created}, mavjud: {existing}, balans berildi: {credited} ta ({sum})',
   'audit.action.customers.import': 'Mijozlar import qilindi',
+  'screenshot.menu': 'Ekran rasmi',
+  'screenshot.title': 'PC #{n}: ekran rasmi',
+  'screenshot.again': 'Qayta olish',
+  'screenshot.privacy': "Rasm saqlanmaydi; har bir so'rov audit jurnaliga yoziladi",
+  'audit.action.programs.screenshot': 'Kompyuter ekrani rasmi olindi',
 } as const;
 
 export type TextKey = keyof typeof uz;

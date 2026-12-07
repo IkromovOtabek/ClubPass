@@ -17,6 +17,9 @@ public static class ShellIpc
     /// yangiliklar) va suhbat tarixi (50 × 1000 belgigacha) sig'ishi kerak.
     /// </summary>
     public const int MaxLineLength = 256 * 1024;
+
+    /// <summary>Ekran rasmi base64 chegarasi (IPC qatori va JSON o'rami uchun joy qoladi)</summary>
+    public const int MaxScreenshotBase64 = 240 * 1024;
 }
 
 /// <summary>Service → Shell</summary>
@@ -45,6 +48,9 @@ public static class ServiceMessage
 
     /// <summary>data: <see cref="ChatResultData"/> (xabar/chaqiruv yuborildimi)</summary>
     public const string ChatResult = "chatResult";
+
+    /// <summary>Ekran rasmini olish (<see cref="ScreenshotRequestData"/>) — javob <see cref="ShellMessage.ScreenshotResult"/></summary>
+    public const string Screenshot = "screenshot";
 }
 
 /// <summary>Shell → Service</summary>
@@ -71,6 +77,9 @@ public static class ShellMessage
 
     /// <summary>data: <see cref="ChatSendData"/></summary>
     public const string ChatSend = "chatSend";
+
+    /// <summary><see cref="ScreenshotResultData"/></summary>
+    public const string ScreenshotResult = "screenshotResult";
 }
 
 public sealed record IpcEnvelope(string Type, JsonElement? Data);
@@ -96,6 +105,11 @@ public sealed record ChatSendData(string? Body, bool IsCall);
 
 /// <summary>Error — server matni; Status 429 — juda ko'p xabar; Error va Status null — aloqa yo'q</summary>
 public sealed record ChatResultData(bool Ok, bool IsCall, string? Error, int? Status);
+
+public sealed record ScreenshotRequestData(string RequestId);
+
+/// <summary>Image — JPEG base64; IPC qatori 256 KB dan oshmasligi uchun ≤ <see cref="ShellIpc.MaxScreenshotBase64"/></summary>
+public sealed record ScreenshotResultData(string RequestId, string? Image, int? Width, int? Height, string? Error);
 
 /// <summary>Bitta ulanish (pipe yoki boshqa oqim) ustida xabar almashish.</summary>
 public sealed class IpcChannel : IAsyncDisposable

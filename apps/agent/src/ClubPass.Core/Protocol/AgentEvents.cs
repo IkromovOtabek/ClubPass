@@ -29,6 +29,9 @@ public static class ServerToAgent
 
     /// <summary>Foydalanuvchi sessiyasidagi jarayonni yopish <see cref="PcKillProcessPayload"/></summary>
     public const string PcKillProcess = "pc.killProcess";
+
+    /// <summary>Ekran rasmi so'rovi <see cref="PcScreenshotPayload"/> — javob `agent.screenshot`</summary>
+    public const string PcScreenshot = "pc.screenshot";
 }
 
 public static class AgentToServer
@@ -57,6 +60,9 @@ public static class AgentToServer
 
     /// <summary>Har daqiqada: ishlayotgan dasturlar <see cref="AppUsagePayload"/> (statistika, admin ro'yxati)</summary>
     public const string AppUsage = "agent.appUsage";
+
+    /// <summary>Ekran rasmi <see cref="AgentScreenshotPayload"/> — `pc.screenshot` javobi</summary>
+    public const string Screenshot = "agent.screenshot";
 }
 
 public static class AgentProtocol

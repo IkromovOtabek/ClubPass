@@ -1,7 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { SessionStatus } from '@prisma/client';
-import type { AgentConfigPayload, PcKillProcessPayload } from '@clubpass/shared';
+import type {
+  AgentConfigPayload,
+  PcKillProcessPayload,
+  PcScreenshotPayload,
+} from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
@@ -10,6 +14,7 @@ import { FakeAgent } from '../scripts/fake-agent.lib';
 import { AppModule } from '../src/app.module';
 import { REDIS } from '../src/infra/infra.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { ScreenshotService } from '../src/programs/screenshot.service';
 import { hashAgentKey } from '../src/realtime/agent-key';
 import { setupApp } from '../src/setup-app';
 import { createClubWithStaff } from './factories';
@@ -158,5 +163,51 @@ describe('Dasturlar: taqiqlash, jonli ro‘yxat, yopish, statistika (e2e)', () =
       .expect(200);
     expect(sent.body).toEqual({ sent: true });
     expect(await kill).toEqual({ exe: 'cs2' });
+
+    // Ekran rasmi: agent javob beradi → admin data URL oladi
+    agent.once('pc.screenshot', (p: PcScreenshotPayload) => {
+      void agent.screenshot({
+        requestId: p.requestId,
+        image: 'AAAA',
+        width: 1280,
+        height: 720,
+        error: null,
+      }); // .NET null'larni ham yuboradi
+    });
+    const shot = await http
+      .post(base + '/pcs/' + pc.id + '/screenshot')
+      .set(auth)
+      .expect(200);
+    expect(shot.body).toMatchObject({
+      image: 'data:image/jpeg;base64,AAAA',
+      width: 1280,
+      height: 720,
+    });
+    // Agent xato qaytarsa — 502 sabab bilan
+    agent.once('pc.screenshot', (p: PcScreenshotPayload) => {
+      void agent.screenshot({ requestId: p.requestId, error: 'Shell ulanmagan' });
+    });
+    const failed = await http
+      .post(base + '/pcs/' + pc.id + '/screenshot')
+      .set(auth)
+      .expect(502);
+    expect(failed.body.message).toBe('Shell ulanmagan');
+    // Begona requestId qabul qilinmaydi; javob kelmasa — 504
+    expect(await agent.screenshot({ requestId: randomUUID(), image: 'AAAA' })).toEqual({
+      ok: false,
+    });
+    await expect(app.get(ScreenshotService).take(pc.id, 100)).rejects.toThrow(
+      'Kompyuter javob bermadi',
+    );
+    // Ulanmagan PC — 409
+    agent.disconnect();
+    await new Promise((r) => setTimeout(r, 200));
+    await http
+      .post(base + '/pcs/' + pc.id + '/screenshot')
+      .set(auth)
+      .expect(409);
+    expect(
+      await prisma.auditLog.count({ where: { clubId: club.id, action: 'programs.screenshot' } }),
+    ).toBe(1);
   });
 });
