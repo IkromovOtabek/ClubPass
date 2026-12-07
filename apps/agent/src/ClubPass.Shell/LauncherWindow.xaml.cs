@@ -179,11 +179,10 @@ public partial class LauncherWindow : Window
                 // ikonka yuklanmasa — belgi qoladi
             }
         }
-        content.Children.Add(new TextBlock
+        content.Children.Add(new Ico
         {
-            Text = "",
-            FontFamily = (FontFamily)FindResource("IconFont"),
-            FontSize = 72,
+            Glyph = "",
+            Size = 72,
             Foreground = new SolidColorBrush(Color.FromArgb(0x55, color.R, color.G, color.B)),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,

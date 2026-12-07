@@ -110,7 +110,7 @@ public partial class LockWindow : Window
         ConnBadge.BorderBrush = connBrush;
         ConnIcon.Foreground = connBrush;
         ConnText.Foreground = connBrush;
-        ConnIcon.Text = online ? "" : "";
+        ConnIcon.Glyph = online ? "" : "";
         ConnText.Text = !serviceConnected
             ? Texts.Get("lock.noService")
             : v.Mode == ShellMode.Connecting
@@ -162,7 +162,7 @@ public partial class LockWindow : Window
         QrFrame.Effect = (System.Windows.Media.Effects.Effect)FindResource(_download ? "PinkGlow" : "CyanGlow");
         ScanText.Text = Texts.Get(_download ? "lock.downloadScan" : "lock.scan");
         ScanHint.Text = Texts.Get(_download ? "lock.downloadHint" : "lock.scanHint");
-        DownloadIcon.Text = _download ? "" : "";
+        DownloadIcon.Glyph = _download ? "" : "";
         DownloadText.Text = Texts.Get(_download ? "lock.backToQr" : "lock.download");
         var buttonBrush = (Brush)FindResource(_download ? "Accent" : "Pink");
         DownloadButton.BorderBrush = buttonBrush;
@@ -188,7 +188,7 @@ public partial class LockWindow : Window
             EnrollmentStatus.Approved => ("\uE73E", "Success", Texts.Get("enroll.approved.title"), Texts.Get("lock.connecting")),
             _ => ("\uE895", "Accent", Texts.Get("enroll.unclaimed.title"), Texts.Get("enroll.waiting")),
         };
-        EnrollIcon.Text = icon;
+        EnrollIcon.Glyph = icon;
         EnrollIcon.Foreground = (Brush)FindResource(iconBrush);
         EnrollTitle.Text = title;
         EnrollTitle.Foreground = (Brush)FindResource(e.Status == EnrollmentStatus.Rejected ? "Danger" : "Text");

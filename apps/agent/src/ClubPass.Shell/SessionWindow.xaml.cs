@@ -103,7 +103,7 @@ public partial class SessionWindow : Window
         ChatHint.Text = Texts.Get("chat.placeholder");
         ChatEmpty.Text = Texts.Get("chat.empty");
         ChatSendButton.ToolTip = Texts.Get("chat.send");
-        CollapseButton.Content = _collapsed ? "" : "";
+        CollapseButton.Content = Ico.Bound(_collapsed ? "" : "", 13, CollapseButton);
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
     }
 
@@ -330,6 +330,7 @@ public partial class SessionWindow : Window
                 }));
                 SettingsContent.Children.Add(SliderRow("set.volume", 0, 100, (QuickSettings.Volume ?? 0.5f) * 100, "{0:0}%",
                     v => QuickSettings.Volume = (float)(v / 100)));
+                AddOutputs();
                 break;
             case SettingsSection.Mic:
                 SettingsContent.Children.Add(Toggle("set.micMute", QuickSettings.MicMuted == true, on => QuickSettings.MicMuted = on));
@@ -375,9 +376,6 @@ public partial class SessionWindow : Window
         var active = _section == section;
         var b = new Button
         {
-            Content = glyph,
-            FontFamily = (FontFamily)FindResource("IconFont"),
-            FontSize = 16,
             Style = (Style)FindResource("ChipButton"),
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 6, 0),
@@ -386,6 +384,7 @@ public partial class SessionWindow : Window
             BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
             Foreground = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Text"),
         };
+        b.Content = Ico.Bound(glyph, 16, b);
         b.Click += (_, _) =>
         {
             _section = _section == section ? SettingsSection.None : section;
@@ -402,6 +401,30 @@ public partial class SessionWindow : Window
         Foreground = (Brush)FindResource("Muted"),
         Margin = new Thickness(0, 4, 0, 6),
     };
+
+    /// <summary>Ovoz chiqishi: naushnik / kolonka (bir nechta qurilma bo'lsa — almashtirish)</summary>
+    private void AddOutputs()
+    {
+        var outputs = QuickSettings.Outputs();
+        if (outputs.Count == 0) return;
+        var current = QuickSettings.CurrentOutputId();
+        var row = new WrapPanel();
+        foreach (var o in outputs)
+        {
+            var kind = Texts.Get(o.IsHeadphones ? "set.headphones" : "set.speakers");
+            var name = o.Name.Length > 26 ? o.Name[..25] + "…" : o.Name;
+            var b = Chip(kind + " · " + name, o.Id == current);
+            b.ToolTip = o.Name;
+            b.Click += (_, _) =>
+            {
+                QuickSettings.SetOutput(o.Id);
+                BuildSettings();
+            };
+            row.Children.Add(b);
+        }
+        SettingsContent.Children.Add(Label("set.output"));
+        SettingsContent.Children.Add(row);
+    }
 
     private StackPanel SliderRow(string key, double min, double max, double value, string format, Action<double> apply)
     {
@@ -744,11 +767,13 @@ public partial class SessionWindow : Window
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         if (m.IsCall)
         {
-            line.Inlines.Add(new System.Windows.Documents.Run("\uEA8F  ")
+            line.Inlines.Add(new System.Windows.Documents.InlineUIContainer(new Ico
             {
-                FontFamily = (FontFamily)FindResource("IconFont"),
+                Glyph = "\uEA8F",
+                Size = 13,
                 Foreground = (Brush)FindResource("Danger"),
-            });
+                Margin = new Thickness(0, 0, 6, -2),
+            }) { BaselineAlignment = BaselineAlignment.Center });
         }
         line.Inlines.Add(new System.Windows.Documents.Run(text));
         body.Children.Add(line);

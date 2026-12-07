@@ -33,6 +33,7 @@ internal static partial class QuickSettings
     private static float? _origVolume;
     private static bool? _origMute;
     private static bool? _origMicMute;
+    private static string? _origOutputId;
 
     // ---------- Ovoz ----------
 
@@ -203,6 +204,134 @@ internal static partial class QuickSettings
         };
     }
 
+    // ---------- Ovoz chiqishi (naushnik / kolonka) ----------
+
+    /// <summary>Faol ovoz chiqish qurilmalari (naushnik, kolonka, monitor…)</summary>
+    public static IReadOnlyList<AudioOutput> Outputs()
+    {
+        var list = new List<AudioOutput>();
+        object? enumerator = null;
+        IMMDeviceCollection? devices = null;
+        try
+        {
+            enumerator = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))!);
+            ((IMMDeviceEnumerator)enumerator!).EnumAudioEndpoints(DataFlowRender, 1 /* DEVICE_STATE_ACTIVE */, out devices);
+            devices.GetCount(out var count);
+            for (uint i = 0; i < count; i++)
+            {
+                IMMDevice? device = null;
+                try
+                {
+                    devices.Item(i, out device);
+                    device.GetId(out var id);
+                    var (name, formFactor) = ReadNameAndFormFactor(device);
+                    list.Add(new AudioOutput(id, name ?? id, formFactor is 3 or 5));
+                }
+                catch (Exception)
+                {
+                    // bitta qurilma o'qilmasa — qolganlari ko'rsatiladi
+                }
+                finally
+                {
+                    if (device is not null) Marshal.ReleaseComObject(device);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Core Audio ishlamasa — ro'yxat bo'sh, qator ko'rsatilmaydi
+        }
+        finally
+        {
+            if (devices is not null) Marshal.ReleaseComObject(devices);
+            if (enumerator is not null) Marshal.ReleaseComObject(enumerator);
+        }
+        return list;
+    }
+
+    /// <summary>Hozirgi standart ovoz chiqishi (id)</summary>
+    public static string? CurrentOutputId()
+    {
+        object? enumerator = null;
+        IMMDevice? device = null;
+        try
+        {
+            enumerator = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))!);
+            ((IMMDeviceEnumerator)enumerator!).GetDefaultAudioEndpoint(DataFlowRender, 1 /* eMultimedia */, out device);
+            device.GetId(out var id);
+            return id;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        finally
+        {
+            if (device is not null) Marshal.ReleaseComObject(device);
+            if (enumerator is not null) Marshal.ReleaseComObject(enumerator);
+        }
+    }
+
+    /// <summary>Standart ovoz chiqishini almashtirish (barcha rollar: konsol, multimedia, aloqa)</summary>
+    public static bool SetOutput(string id)
+    {
+        _origOutputId ??= CurrentOutputId();
+        return SetDefaultOutput(id);
+    }
+
+    private static bool SetDefaultOutput(string id)
+    {
+        object? policy = null;
+        try
+        {
+            policy = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9"))!);
+            var config = (IPolicyConfig)policy!;
+            var ok = true;
+            for (var role = 0; role < 3; role++) ok &= config.SetDefaultEndpoint(id, role) >= 0;
+            return ok;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            if (policy is not null) Marshal.ReleaseComObject(policy);
+        }
+    }
+
+    private static (string? Name, uint? FormFactor) ReadNameAndFormFactor(IMMDevice device)
+    {
+        IPropertyStore? store = null;
+        try
+        {
+            device.OpenPropertyStore(0 /* STGM_READ */, out store);
+            var nameKey = new PropertyKey(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
+            var formKey = new PropertyKey(new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"), 0);
+            string? name = null;
+            uint? form = null;
+            if (store.GetValue(ref nameKey, out var nameVar) >= 0)
+            {
+                if (nameVar.Type == 31 /* VT_LPWSTR */) name = Marshal.PtrToStringUni(nameVar.Pointer);
+                PropVariantClear(ref nameVar);
+            }
+            if (store.GetValue(ref formKey, out var formVar) >= 0)
+            {
+                if (formVar.Type == 19 /* VT_UI4 */) form = unchecked((uint)formVar.Pointer.ToInt64());
+                PropVariantClear(ref formVar);
+            }
+            return (name, form);
+        }
+        catch (Exception)
+        {
+            return (null, null);
+        }
+        finally
+        {
+            if (store is not null) Marshal.ReleaseComObject(store);
+        }
+    }
+
     // ---------- Qaytarish ----------
 
     /// <summary>Sessiya tugadi — barcha o'zgarishlarni dastlabki holatga qaytarish</summary>
@@ -230,6 +359,10 @@ internal static partial class QuickSettings
             if (_origMute is { } m) Muted = m;
             if (_origMicMute is { } mm) MicMuted = mm;
         });
+        Try(() =>
+        {
+            if (_origOutputId is { } o && o != CurrentOutputId()) SetDefaultOutput(o);
+        });
         _origMouseSpeed = null;
         _origDoubleClick = null;
         _origSwap = null;
@@ -237,6 +370,7 @@ internal static partial class QuickSettings
         _origVolume = null;
         _origMute = null;
         _origMicMute = null;
+        _origOutputId = null;
     }
 
     private static void Try(Action a)
@@ -288,7 +422,7 @@ internal static partial class QuickSettings
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMMDeviceEnumerator
     {
-        void EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        void EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
 
         void GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
     }
@@ -299,7 +433,90 @@ internal static partial class QuickSettings
     internal interface IMMDevice
     {
         void Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+
+        void OpenPropertyStore(int access, out IPropertyStore store);
+
+        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+
+        void GetState(out int state);
     }
+
+    [ComImport]
+    [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMMDeviceCollection
+    {
+        void GetCount(out uint count);
+
+        void Item(uint index, out IMMDevice device);
+    }
+
+    [ComImport]
+    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IPropertyStore
+    {
+        void GetCount(out uint count);
+
+        void GetAt(uint index, out PropertyKey key);
+
+        [PreserveSig]
+        int GetValue(ref PropertyKey key, out PropVariant value);
+    }
+
+    /// <summary>
+    /// Hujjatlanmagan, lekin Windows 7–11'da barqaror interfeys (SoundSwitch, EarTrumpet ishlatadi):
+    /// standart ovoz qurilmasini almashtiradi. Faqat SetDefaultEndpoint chaqiriladi, qolganlari vtable tartibi uchun.
+    /// </summary>
+    [ComImport]
+    [Guid("F8679F50-850A-41CF-9C72-430F290290C8")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IPolicyConfig
+    {
+        [PreserveSig] int GetMixFormat(IntPtr a, IntPtr b);
+
+        [PreserveSig] int GetDeviceFormat(IntPtr a, int b, IntPtr c);
+
+        [PreserveSig] int ResetDeviceFormat(IntPtr a);
+
+        [PreserveSig] int SetDeviceFormat(IntPtr a, IntPtr b, IntPtr c);
+
+        [PreserveSig] int GetProcessingPeriod(IntPtr a, int b, IntPtr c, IntPtr d);
+
+        [PreserveSig] int SetProcessingPeriod(IntPtr a, IntPtr b);
+
+        [PreserveSig] int GetShareMode(IntPtr a, IntPtr b);
+
+        [PreserveSig] int SetShareMode(IntPtr a, IntPtr b);
+
+        [PreserveSig] int GetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
+
+        [PreserveSig] int SetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
+
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int role);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PropertyKey(Guid formatId, int propertyId)
+    {
+        public Guid FormatId = formatId;
+        public int PropertyId = propertyId;
+    }
+
+    /// <summary>PROPVARIANT (faqat VT_LPWSTR va VT_UI4 o'qiladi)</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PropVariant
+    {
+        public ushort Type;
+        public ushort Reserved1;
+        public ushort Reserved2;
+        public ushort Reserved3;
+        public IntPtr Pointer;
+        public IntPtr Pointer2;
+    }
+
+    [LibraryImport("ole32.dll")]
+    private static partial int PropVariantClear(ref PropVariant value);
 
     [ComImport]
     [Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
@@ -381,3 +598,6 @@ internal static partial class QuickSettings
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 }
+
+/// <summary>Ovoz chiqish qurilmasi; IsHeadphones — naushnik/garnitura (form factor 3/5)</summary>
+internal sealed record AudioOutput(string Id, string Name, bool IsHeadphones);

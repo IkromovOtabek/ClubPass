@@ -1,6 +1,7 @@
 <Window x:Class="ClubPass.Shell.LockWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ClubPass.Shell"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True"
         ShowInTaskbar="False" Background="{StaticResource Bg}" WindowStartupLocation="Manual">
   <!-- Butun virtual ekranni qoplaydi; mazmun asosiy monitor markazida (Neon dizayn) -->
@@ -22,7 +23,7 @@
           </Border>
           <Border x:Name="ConnBadge" BorderThickness="1" CornerRadius="16" Padding="14,5">
             <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="ConnIcon" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <local:Ico x:Name="ConnIcon" Size="15" Margin="0,0,8,0" />
               <TextBlock x:Name="ConnText" FontSize="15" />
             </StackPanel>
           </Border>
@@ -59,8 +60,7 @@
             <Button x:Name="DownloadButton" Style="{StaticResource OutlineButton}"
                     Padding="20,12" FontSize="16" Click="OnToggleDownload">
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="DownloadIcon" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
-                           VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <local:Ico x:Name="DownloadIcon" Size="18" Margin="0,0,10,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 <TextBlock x:Name="DownloadText" VerticalAlignment="Center"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
               </StackPanel>
@@ -69,8 +69,7 @@
             <Button x:Name="CodeButton" Style="{StaticResource OutlineButton}" Margin="14,0,0,0"
                     Padding="20,12" FontSize="16" Click="OnShowCode">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE8D7;" FontFamily="{StaticResource IconFont}" FontSize="18" Margin="0,0,10,0"
-                           VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <local:Ico Glyph="&#xE8D7;" Size="18" Margin="0,0,10,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 <TextBlock x:Name="CodeButtonText" VerticalAlignment="Center"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
               </StackPanel>
@@ -80,7 +79,7 @@
 
         <!-- Kod bilan kirish: 6 xonali raqam → session.codeLogin; muvaffaqiyatda server sessiyani ochadi -->
         <StackPanel x:Name="CodePanel" HorizontalAlignment="Center" Visibility="Collapsed" Width="560">
-          <TextBlock Text="&#xE8D7;" FontFamily="{StaticResource IconFont}" FontSize="64" HorizontalAlignment="Center"
+          <local:Ico Glyph="&#xE8D7;" Size="64" HorizontalAlignment="Center"
                      Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}" />
           <TextBlock x:Name="CodeTitle" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,20,0,0"
                      TextAlignment="Center" TextWrapping="Wrap" />
@@ -104,8 +103,7 @@
                   Foreground="{StaticResource Muted}" Padding="20,10" FontSize="15" Margin="0,22,0,0"
                   HorizontalAlignment="Center" Click="OnCodeBack">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE72B;" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,0,10,0"
-                         VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              <local:Ico Glyph="&#xE72B;" Size="15" Margin="0,0,10,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
               <TextBlock x:Name="CodeBackText" VerticalAlignment="Center"
                          Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
             </StackPanel>
@@ -114,7 +112,7 @@
 
         <!-- Texnik xizmat -->
         <StackPanel x:Name="MaintenancePanel" HorizontalAlignment="Center" Visibility="Collapsed">
-          <TextBlock Text="&#xE90F;" FontFamily="{StaticResource IconFont}" FontSize="84" HorizontalAlignment="Center"
+          <local:Ico Glyph="&#xE90F;" Size="84" HorizontalAlignment="Center"
                      Foreground="{StaticResource Warn}" Effect="{StaticResource AmberGlow}" />
           <TextBlock x:Name="MaintenanceTitle" FontSize="52" FontWeight="Black" HorizontalAlignment="Center"
                      Foreground="{StaticResource Warn}" Margin="0,18,0,0" />
@@ -123,7 +121,7 @@
 
         <!-- Kompyuter hali klubga ulanmagan: ulanish kodi (QR'da faqat kod) yoki admin tasdig'ini kutish -->
         <StackPanel x:Name="EnrollPanel" HorizontalAlignment="Center" Visibility="Collapsed" MaxWidth="1100">
-          <TextBlock x:Name="EnrollIcon" FontFamily="{StaticResource IconFont}" FontSize="72" HorizontalAlignment="Center"
+          <local:Ico x:Name="EnrollIcon" Size="72" HorizontalAlignment="Center"
                      Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}" />
           <TextBlock x:Name="EnrollTitle" FontSize="48" FontWeight="Black" HorizontalAlignment="Center" Margin="0,16,0,0"
                      TextAlignment="Center" TextWrapping="Wrap" />

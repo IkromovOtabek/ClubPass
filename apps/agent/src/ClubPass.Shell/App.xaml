@@ -19,7 +19,6 @@
     <SolidColorBrush x:Key="Danger" Color="#F43F5E" />
     <SolidColorBrush x:Key="Success" Color="#34D399" />
     <FontFamily x:Key="UiFont">Segoe UI Variable Display, Segoe UI</FontFamily>
-    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <!-- Neon yorug'lik (matn va ramkalar uchun) -->
     <DropShadowEffect x:Key="CyanGlow" Color="#22D3EE" BlurRadius="24" ShadowDepth="0" Opacity="0.85" />

@@ -122,6 +122,9 @@ internal static class Texts
         ["set.brightness"] = "Ekran yorqinligi",
         ["set.layout"] = "Klaviatura tili",
         ["set.mute"] = "Ovozsiz",
+        ["set.output"] = "Ovoz chiqishi",
+        ["set.headphones"] = "Naushnik",
+        ["set.speakers"] = "Kolonka",
         ["set.micMute"] = "Mikrofonni o'chirish",
 
         ["pin.title"] = "Texnik rejim",
@@ -270,6 +273,9 @@ internal static class Texts
         ["set.brightness"] = "Яркость экрана",
         ["set.layout"] = "Язык клавиатуры",
         ["set.mute"] = "Без звука",
+        ["set.output"] = "Вывод звука",
+        ["set.headphones"] = "Наушники",
+        ["set.speakers"] = "Колонки",
         ["set.micMute"] = "Выключить микрофон",
 
         ["pin.title"] = "Тех. режим",

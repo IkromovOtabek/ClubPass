@@ -19,7 +19,7 @@ internal sealed class HudBar : WrapPanel
     private readonly Button _ru;
     private readonly TextBlock _time = new() { FontSize = 15, FontWeight = FontWeights.Bold };
     private readonly TextBlock _date = new() { FontSize = 15, Margin = new Thickness(10, 0, 0, 0) };
-    private readonly TextBlock _netIcon = new() { FontSize = 15, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Ico _netIcon = new() { Size = 15, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _speed = new() { FontSize = 15, FontWeight = FontWeights.Bold };
     private readonly TextBlock _ping = new() { FontSize = 15, Margin = new Thickness(10, 0, 0, 0) };
 
@@ -41,7 +41,6 @@ internal sealed class HudBar : WrapPanel
         clock.Children.Add(_date);
         Children.Add(Chip(clock));
 
-        _netIcon.FontFamily = (FontFamily)Application.Current.FindResource("IconFont");
         _ping.Foreground = (Brush)Application.Current.FindResource("Muted");
         var net = new StackPanel { Orientation = Orientation.Horizontal };
         net.Children.Add(_netIcon);
@@ -64,7 +63,7 @@ internal sealed class HudBar : WrapPanel
         _date.Text = Texts.LongDate(now);
 
         var online = Net.Online;
-        _netIcon.Text = online ? "" : "";
+        _netIcon.Glyph = online ? "" : "";
         _netIcon.Foreground = (Brush)Application.Current.FindResource(
             !online ? "Danger" : Net.PingMs is < 60 ? "Success" : "Warn");
         _speed.Text = !online
@@ -95,11 +94,10 @@ internal sealed class HudBar : WrapPanel
         return b;
     }
 
-    private static TextBlock Icon(string glyph, string brush) => new()
+    private static Ico Icon(string glyph, string brush) => new()
     {
-        Text = glyph,
-        FontFamily = (FontFamily)Application.Current.FindResource("IconFont"),
-        FontSize = 15,
+        Glyph = glyph,
+        Size = 15,
         Foreground = (Brush)Application.Current.FindResource(brush),
         Margin = new Thickness(0, 0, 8, 0),
         VerticalAlignment = VerticalAlignment.Center,

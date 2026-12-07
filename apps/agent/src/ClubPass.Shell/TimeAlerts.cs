@@ -184,11 +184,10 @@ internal sealed class TimeAlerts
             _title.Foreground = warn;
             _text.Foreground = (Brush)Application.Current.FindResource("Text");
             var stack = new StackPanel();
-            stack.Children.Add(new TextBlock
+            stack.Children.Add(new Ico
             {
-                Text = "",
-                FontFamily = (FontFamily)Application.Current.FindResource("IconFont"),
-                FontSize = 40,
+                Glyph = "",
+                Size = 40,
                 Foreground = warn,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 8),
