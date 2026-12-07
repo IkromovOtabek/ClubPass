@@ -198,12 +198,23 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
         expectedCash: String(5_000_000n + PER_MIN * 4n),
       });
 
+      // Farq bor — izohsiz yopilmaydi
+      const noNote = await http
+        .post(base + '/shifts/' + shift.body.id + '/close')
+        .set(auth)
+        .send({ countedCash: String(5_000_000n + PER_MIN * 4n - 100n) })
+        .expect(400);
+      expect(noNote.body).toMatchObject({ code: 'SHIFT_DIFF_NOTE_REQUIRED' });
       const closed = await http
         .post(base + '/shifts/' + shift.body.id + '/close')
         .set(auth)
         .send({ countedCash: String(5_000_000n + PER_MIN * 4n - 100n), note: 'tanga yetmadi' })
         .expect(200);
       expect(closed.body).toMatchObject({ difference: '-100', countedCash: '5000300' });
+      const diffAudit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'shifts.cashDifference', targetId: shift.body.id },
+      });
+      expect(diffAudit).toMatchObject({ suspicious: true, reason: 'tanga yetmadi' });
       expect(
         (
           await http
@@ -379,7 +390,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
       await http
         .post(base + '/orders/' + id + '/action')
         .set(auth)
-        .send({ action: 'cancel' })
+        .send({ action: 'cancel', reason: 'Mijoz rad etdi' })
         .expect(409);
     });
 
@@ -458,7 +469,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
       await http
         .post(base + '/orders/' + id + '/action')
         .set(auth)
-        .send({ action: 'cancel' })
+        .send({ action: 'cancel', reason: 'Mijoz rad etdi' })
         .expect(409);
 
       const closed = await http

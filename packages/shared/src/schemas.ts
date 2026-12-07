@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { actionReason } from './security';
 import { nonNegativeTiyinSchema } from './loyalty';
 import { positiveTiyinSchema } from './money';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
@@ -29,6 +30,8 @@ export const updateClubSchema = z
     cashbackBps: z.number().int().min(0).max(5000),
     /** Tug'ilgan kun bonusi, tiyin satri (0 — o'chiq) */
     birthdayBonus: nonNegativeTiyinSchema,
+    /** Egasi va administratorlar uchun 2FA majburiy */
+    require2fa: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
@@ -165,7 +168,16 @@ export type SubmitContactInput = z.infer<typeof submitContactSchema>;
 // --- Agent (Windows) ---
 /** Admin paneldagi PC amallari: qulflash, (sessiyasiz) ochish, qayta yuklash, o'chirish, yoqish (WoL) */
 export const PcCommandValues = ['lock', 'unlock', 'reboot', 'shutdown', 'wake'] as const;
-export const pcCommandSchema = z.object({ action: z.enum(PcCommandValues) });
+export const pcCommandSchema = z
+  .object({
+    action: z.enum(PcCommandValues),
+    /** `unlock` (sessiyasiz ochish — bepul vaqt) uchun majburiy, audit'ga yoziladi */
+    reason: actionReason.optional(),
+  })
+  .refine((v) => v.action !== 'unlock' || !!v.reason, {
+    message: 'Sessiyasiz ochish sababini yozing',
+    path: ['reason'],
+  });
 export type PcCommandInput = z.infer<typeof pcCommandSchema>;
 
 /** Ro'yxatdan o'tish kodi alifbosi: o'xshash belgilar (0/O, 1/I/L) yo'q */
@@ -305,9 +317,14 @@ export const stockMoveSchema = z
       .max(100_000)
       .refine((v) => v !== 0, "0 bo'lmasin"),
     reason: z.enum(StockMoveReasonValues),
+    /** Tuzatish (ADJUST) uchun majburiy izoh */
     note: z.string().trim().max(200).optional(),
   })
-  .refine((v) => v.reason !== 'RECEIPT' || v.delta > 0, 'Kirim musbat bo‘lishi kerak');
+  .refine((v) => v.reason !== 'RECEIPT' || v.delta > 0, 'Kirim musbat bo‘lishi kerak')
+  .refine((v) => v.reason !== 'ADJUST' || (v.note?.length ?? 0) >= 3, {
+    message: 'Tuzatish sababini yozing',
+    path: ['note'],
+  });
 export type StockMoveInput = z.infer<typeof stockMoveSchema>;
 export const stockMovementsQuerySchema = z.object({
   itemId: z.uuid().optional(),
@@ -326,11 +343,16 @@ export const ordersQuerySchema = z.object({
 export type OrdersQuery = z.infer<typeof ordersQuerySchema>;
 
 export const OrderActionValues = ['accept', 'deliver', 'pay', 'cancel'] as const;
-export const orderActionSchema = z.object({
-  action: z.enum(OrderActionValues),
-  /** cancel uchun */
-  reason: z.string().trim().max(200).optional(),
-});
+export const orderActionSchema = z
+  .object({
+    action: z.enum(OrderActionValues),
+    /** cancel uchun majburiy */
+    reason: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => v.action !== 'cancel' || (v.reason?.length ?? 0) >= 3, {
+    message: 'Bekor qilish sababini yozing',
+    path: ['reason'],
+  });
 export type OrderActionInput = z.infer<typeof orderActionSchema>;
 
 // --- Kassir: mijoz qidirish va naqd to'ldirish ---

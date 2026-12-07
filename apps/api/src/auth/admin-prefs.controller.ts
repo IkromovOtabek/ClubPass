@@ -16,14 +16,22 @@ import type { AdminPrincipal } from './auth.types';
 export class AdminPrefsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Joriy xodim: ism, login va super admin belgisi (panel menyusi uchun). */
+  /** Joriy xodim: ism, login, super admin belgisi va xavfsizlik holati (2FA, PIN). */
   @Get()
   @AdminAuth()
-  me(@CurrentAdmin() admin: AdminPrincipal) {
-    return this.prisma.user.findUniqueOrThrow({
+  async me(@CurrentAdmin() admin: AdminPrincipal) {
+    const { totpEnabledAt, pinHash, ...u } = await this.prisma.user.findUniqueOrThrow({
       where: { id: admin.userId },
-      select: { id: true, login: true, firstName: true, isSuperAdmin: true },
+      select: {
+        id: true,
+        login: true,
+        firstName: true,
+        isSuperAdmin: true,
+        totpEnabledAt: true,
+        pinHash: true,
+      },
     });
+    return { ...u, twoFactorEnabled: totpEnabledAt !== null, hasPin: pinHash !== null };
   }
 
   @Get('ui-layout')

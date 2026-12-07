@@ -60,11 +60,14 @@ describe('Audit jurnali (e2e)', () => {
       .get('/clubs/' + club.id + '/audit')
       .set(owner)
       .expect(200);
+    // Kirishlar ham shu klub jurnaliga tushadi (egasi, keyin kassir)
     expect(list.body.map((e: { action: string }) => e.action)).toEqual([
       'shifts.open',
+      'auth.login',
       'staff.create',
+      'auth.login',
     ]);
-    const [shiftEntry, staffEntry] = list.body;
+    const [shiftEntry, , staffEntry] = list.body;
     expect(shiftEntry).toMatchObject({ suspicious: false, actor: { login: cashierLogin } });
     expect(staffEntry).toMatchObject({
       suspicious: true,
@@ -84,12 +87,15 @@ describe('Audit jurnali (e2e)', () => {
       .get('/clubs/' + club.id + '/audit?actorId=' + ownerUser.id)
       .set(owner)
       .expect(200);
-    expect(byActor.body).toHaveLength(1);
+    expect(byActor.body.map((e: { action: string }) => e.action)).toEqual([
+      'staff.create',
+      'auth.login',
+    ]);
     const page2 = await http
       .get('/clubs/' + club.id + '/audit?limit=1&cursor=' + shiftEntry.seq)
       .set(owner)
       .expect(200);
-    expect(page2.body.map((e: { action: string }) => e.action)).toEqual(['staff.create']);
+    expect(page2.body.map((e: { action: string }) => e.action)).toEqual(['auth.login']);
 
     // Kassir jurnalni ko'rmaydi; zanjirni faqat egasi tekshiradi
     await http
@@ -100,7 +106,7 @@ describe('Audit jurnali (e2e)', () => {
       .get('/clubs/' + club.id + '/audit/verify')
       .set(owner)
       .expect(200);
-    expect(verify.body).toEqual({ ok: true, checked: 2, brokenAt: null });
+    expect(verify.body).toEqual({ ok: true, checked: 4, brokenAt: null });
   });
 
   it("parallel yozuvlarda zanjir uzilmaydi; o'zgartirish va o'chirish DB'da taqiqlangan", async () => {

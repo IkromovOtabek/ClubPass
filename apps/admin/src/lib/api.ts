@@ -4,10 +4,21 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Server xato kodi (masalan `ACCOUNT_LOCKED`, `TWO_FACTOR_REQUIRED`) */
+    readonly code?: string,
   ) {
     super(message);
   }
 }
+
+/** Bu yo'llarda 401 — noto'g'ri parol/PIN/kod, sessiya tugashi emas (logout qilinmaydi) */
+const CREDENTIAL_PATHS = [
+  '/auth/admin/login',
+  '/auth/admin/2fa',
+  '/admin/me/unlock',
+  '/admin/me/pin',
+  '/admin/me/2fa/',
+];
 
 // Token sessionStorage'da: har tab o'z sessiyasiga ega (yangi tab — qaytadan login),
 // sahifa yangilanganda esa saqlanib qoladi.
@@ -57,7 +68,7 @@ export async function api<T>(
           ? opts.body
           : JSON.stringify(opts.body),
   });
-  if (res.status === 401 && path !== '/auth/admin/login') {
+  if (res.status === 401 && !CREDENTIAL_PATHS.some((p) => path.startsWith(p))) {
     setToken(null);
     window.location.href = '/login';
   }
@@ -65,12 +76,13 @@ export async function api<T>(
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = (data as { message?: unknown } | null)?.message;
+    const code = (data as { code?: unknown } | null)?.code;
     const text = Array.isArray(msg)
       ? msg.join('; ')
       : typeof msg === 'string'
         ? msg
         : res.statusText;
-    throw new ApiError(res.status, text || 'Xatolik');
+    throw new ApiError(res.status, text || 'Xatolik', typeof code === 'string' ? code : undefined);
   }
   return data as T;
 }

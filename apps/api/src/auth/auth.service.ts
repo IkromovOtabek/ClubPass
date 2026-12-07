@@ -7,12 +7,21 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ClubStatus, Prisma, StaffRole } from '@prisma/client';
-import type { RegisterClubInput } from '@clubpass/shared';
+import type { AdminLoginResult, RegisterClubInput } from '@clubpass/shared';
+import { AuditService } from '../audit/audit.service';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AdminJwtPayload } from './auth.types';
+import { LoginLockService } from './login-lock.service';
 import { hashPassword, verifyPassword } from './password';
+import { decryptSecret, verifyTotp } from './totp';
+
+/** 2FA bosqichi tokeni (parol to'g'ri, kod kutilmoqda) */
+interface TwoFactorJwtPayload {
+  sub: string;
+  typ: 'admin-2fa';
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -26,23 +35,100 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly clock: ClockService,
+    private readonly lock: LoginLockService,
+    private readonly audit: AuditService,
   ) {}
 
-  async adminLogin(login: string, password: string): Promise<{ accessToken: string }> {
+  /**
+   * Parol bilan kirish. Hisob bo'yicha 5 xatodan keyin 15 daqiqa blok. 2FA yoqilgan bo'lsa
+   * token o'rniga qisqa muddatli `challenge` qaytadi — kirish `twoFactor()` bilan tugaydi.
+   */
+  async adminLogin(login: string, password: string, ip: string | null): Promise<AdminLoginResult> {
+    const scope = 'login:' + login.toLowerCase();
+    await this.lock.assertNotLocked(scope);
     const user = await this.prisma.user.findUnique({
       where: { login },
       select: {
         id: true,
         passwordHash: true,
         isSuperAdmin: true,
+        totpEnabledAt: true,
         _count: { select: { staff: true } },
       },
     });
     const ok = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
     // Kamida bitta klubda xodim yoki platforma super admini bo'lganlar admin panelga kiradi
     if (!user || !user.passwordHash || !ok || (user._count.staff === 0 && !user.isSuperAdmin)) {
+      const locked = await this.lock.fail(scope);
+      if (user) {
+        await this.audit.recordForUser(user.id, {
+          actorId: user.id,
+          action: locked ? 'auth.locked' : 'auth.loginFailed',
+          ip,
+          suspicious: locked,
+        });
+      }
       throw new UnauthorizedException("Login yoki parol noto'g'ri");
     }
+    if (user.totpEnabledAt) {
+      const payload: TwoFactorJwtPayload = { sub: user.id, typ: 'admin-2fa' };
+      return {
+        twoFactorRequired: true,
+        challenge: await this.jwt.signAsync(payload, { expiresIn: '5m' }),
+      };
+    }
+    await this.lock.reset(scope);
+    await this.audit.recordForUser(user.id, { actorId: user.id, action: 'auth.login', ip });
+    return { accessToken: await this.sign(user.id) };
+  }
+
+  /** 2FA kodi: xatolar parol xatolari bilan bitta hisoblagichda. */
+  async twoFactor(challenge: string, code: string, ip: string | null): Promise<{ accessToken: string }> {
+    let payload: TwoFactorJwtPayload;
+    try {
+      payload = await this.jwt.verifyAsync<TwoFactorJwtPayload>(challenge);
+    } catch {
+      throw new UnauthorizedException("Kirish muddati o'tdi, qaytadan kiring");
+    }
+    if (payload.typ !== 'admin-2fa' || !payload.sub) {
+      throw new UnauthorizedException("Kirish muddati o'tdi, qaytadan kiring");
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, login: true, totpSecret: true, totpEnabledAt: true, totpLastStep: true },
+    });
+    if (!user?.login || !user.totpSecret || !user.totpEnabledAt) {
+      throw new UnauthorizedException("Kirish muddati o'tdi, qaytadan kiring");
+    }
+    const scope = 'login:' + user.login.toLowerCase();
+    await this.lock.assertNotLocked(scope);
+    const step = verifyTotp(
+      decryptSecret(user.totpSecret, this.config.get('JWT_SECRET', { infer: true })),
+      code,
+      this.clock.now(),
+      user.totpLastStep,
+    );
+    if (step === null) {
+      const locked = await this.lock.fail(scope);
+      await this.audit.recordForUser(user.id, {
+        actorId: user.id,
+        action: locked ? 'auth.locked' : 'auth.twoFactorFailed',
+        ip,
+        suspicious: locked,
+      });
+      throw new UnauthorizedException("Kod noto'g'ri");
+    }
+    // Shu qadam ishlatildi — kodni qayta ishlatib bo'lmaydi (shartli yangilash — poyga yo'q)
+    const used = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }],
+      },
+      data: { totpLastStep: step },
+    });
+    if (used.count === 0) throw new UnauthorizedException("Kod noto'g'ri");
+    await this.lock.reset(scope);
+    await this.audit.recordForUser(user.id, { actorId: user.id, action: 'auth.login', ip });
     return { accessToken: await this.sign(user.id) };
   }
 

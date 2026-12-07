@@ -43,7 +43,9 @@ import type { StaffRole } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t, type TextKey } from '@/i18n';
 import { ErrorBox, Select, Spinner } from '@/components/ui';
+import { IdleLock } from '@/components/idle-lock';
 import { LanguageSwitch } from '@/components/locale';
+import { SecurityCard } from '@/components/security-card';
 import { Logo } from '@/components/logo';
 
 const NAV: { href: string; label: TextKey; icon: typeof LayoutGrid; roles?: StaffRole[] }[] = [
@@ -125,8 +127,14 @@ function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const usable = isClubUsable(club);
   const blocked = !usable && !ALWAYS_OPEN.some((p) => pathname.startsWith(p));
+  const needs2fa = club.twoFactorSetupRequired && !ALWAYS_OPEN.some((p) => pathname.startsWith(p));
 
   const logout = () => {
+    try {
+      sessionStorage.removeItem('clubpass.admin.locked');
+    } catch {
+      // brauzer xotirasi yopiq
+    }
     setToken(null);
     qc.clear();
     router.replace('/login');
@@ -249,9 +257,34 @@ function Shell({ children }: { children: ReactNode }) {
         </header>
         {club.accessState === 'TRIAL' && <TrialBanner trialEndsAt={club.trialEndsAt} />}
         <main className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
-          {blocked ? <BlockedScreen state={club.accessState} /> : children}
+          {blocked ? (
+            <BlockedScreen state={club.accessState} />
+          ) : needs2fa ? (
+            <TwoFactorRequiredScreen />
+          ) : (
+            children
+          )}
         </main>
       </div>
+      <IdleLock onLogout={logout} />
+    </div>
+  );
+}
+
+/** Klubda 2FA majburiy, joriy xodimda yoqilmagan — faqat sozlash kartasi ko'rinadi */
+function TwoFactorRequiredScreen() {
+  return (
+    <div className="mx-auto mt-10 max-w-lg">
+      <div className="mb-5 text-center">
+        <div className="bg-primary/12 text-primary mx-auto grid h-14 w-14 place-items-center rounded-2xl">
+          <Lock className="h-6 w-6" />
+        </div>
+        <h1 className="mt-5 text-xl font-extrabold">{t('security.requiredTitle')}</h1>
+        <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+          {t('security.requiredText')}
+        </p>
+      </div>
+      <SecurityCard compact />
     </div>
   );
 }

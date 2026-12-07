@@ -10,4 +10,5 @@ export * from './money';
 export * from './news';
 export * from './platform';
 export * from './schemas';
+export * from './security';
 export * from './ws-events';

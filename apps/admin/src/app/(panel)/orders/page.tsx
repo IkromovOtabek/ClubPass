@@ -183,7 +183,7 @@ function CancelDialog({ order, onClose }: { order: OrderView; onClose: () => voi
   const cancel = useClubMutation<void>(
     () => ({
       path: `/orders/${order.id}/action`,
-      body: { action: 'cancel', ...(reason.trim() && { reason: reason.trim() }) },
+      body: { action: 'cancel', reason: reason.trim() },
     }),
     { invalidate: ['orders', 'shift'], onSuccess: onClose },
   );
@@ -197,15 +197,25 @@ function CancelDialog({ order, onClose }: { order: OrderView; onClose: () => voi
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          <Button variant="danger" loading={cancel.isPending} onClick={() => cancel.mutate()}>
+          <Button
+            variant="danger"
+            loading={cancel.isPending}
+            disabled={reason.trim().length < 3}
+            onClick={() => cancel.mutate()}
+          >
             {t('orders.cancel')}
           </Button>
         </>
       }
     >
       <p className="mb-3 text-sm">{t('orders.cancelConfirm')}</p>
-      <Field label={t('orders.cancelReason')}>
-        <Input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+      <Field label={t('orders.cancelReason')} hint={t('common.reasonHint')}>
+        <Input
+          autoFocus
+          value={reason}
+          maxLength={200}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </Field>
     </Dialog>
   );

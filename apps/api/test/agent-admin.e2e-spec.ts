@@ -142,7 +142,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
       const res = await http
         .post(base + '/command')
         .set(auth)
-        .send({ action: 'unlock' })
+        .send({ action: 'unlock', reason: 'Texnik tekshiruv' })
         .expect(200);
       await unlocked;
       expect(res.body.status).toBe('MAINTENANCE');
@@ -186,7 +186,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
       await http
         .post(base + '/command')
         .set(auth)
-        .send({ action: 'unlock' })
+        .send({ action: 'unlock', reason: 'Texnik tekshiruv' })
         .expect(409);
       await http
         .post(base + '/command')

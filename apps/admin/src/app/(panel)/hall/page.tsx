@@ -62,7 +62,13 @@ function useNow(): number {
   return now;
 }
 
-type Confirm = { text: string; danger?: boolean; run: () => void } | null;
+/** `reason` — xavfli amal: sabab yozilmaguncha tasdiqlab bo'lmaydi (audit'ga tushadi) */
+type Confirm = {
+  text: string;
+  danger?: boolean;
+  reason?: boolean;
+  run: (reason?: string) => void;
+} | null;
 
 const STAT_ORDER: Pc['status'][] = ['IN_USE', 'IDLE', 'MAINTENANCE', 'OFFLINE'];
 
@@ -110,7 +116,12 @@ export default function HallPage() {
   const now = useNow();
   const [cashFor, setCashFor] = useState<Pc | null>(null);
   const [ended, setEnded] = useState<{ n: number; s: AdminSession } | null>(null);
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [confirm, setConfirmState] = useState<Confirm>(null);
+  const [reason, setReason] = useState('');
+  const setConfirm = (c: Confirm) => {
+    setReason('');
+    setConfirmState(c);
+  };
 
   const byPc = useMemo(
     () => new Map((sessions.data ?? []).map((s) => [s.pc.id, s])),
@@ -235,8 +246,9 @@ export default function HallPage() {
             </Button>
             <Button
               variant={confirm?.danger ? 'danger' : 'default'}
+              disabled={!!confirm?.reason && reason.trim().length < 3}
               onClick={() => {
-                confirm?.run();
+                confirm?.run(confirm.reason ? reason.trim() : undefined);
                 setConfirm(null);
               }}
             >
@@ -246,6 +258,16 @@ export default function HallPage() {
         }
       >
         <p className="text-sm">{confirm?.text}</p>
+        {confirm?.reason && (
+          <Field className="mt-3" label={t('common.reason')} hint={t('common.reasonHint')}>
+            <Input
+              autoFocus
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        )}
       </Dialog>
     </>
   );
@@ -282,11 +304,12 @@ function PcCard({
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
-  const command = useClubMutation<'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake'>(
-    (action) => ({ path: `/pcs/${pc.id}/command`, body: { action } }),
+  type Command = 'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake';
+  const command = useClubMutation<Command | { action: Command; reason: string }>(
+    (v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }),
     {
       invalidate: ['pcs', 'activeSessions', 'sessions'],
-      success: (_r, action) => (action === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
+      success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
     },
   );
   const offlineWithMac = pc.status === 'OFFLINE' && !!pc.macAddress;
@@ -339,7 +362,11 @@ function PcCard({
     {
       label: t('hall.unlock'),
       run: () =>
-        onConfirm({ text: t('hall.unlockConfirm', { n }), run: () => command.mutate('unlock') }),
+        onConfirm({
+          text: t('hall.unlockConfirm', { n }),
+          reason: true,
+          run: (reason) => command.mutate({ action: 'unlock', reason: reason ?? '' }),
+        }),
       show: isManager && pc.status === 'IDLE',
     },
     {

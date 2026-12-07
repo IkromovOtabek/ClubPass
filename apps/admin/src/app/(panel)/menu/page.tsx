@@ -205,7 +205,12 @@ function StockDialog({ item, onClose }: { item: MenuItem; onClose: () => void })
   const [qty, setQty] = useState('');
   const [note, setNote] = useState('');
   const n = Number(qty);
-  const valid = /^-?\d{1,6}$/.test(qty) && n !== 0 && (reason === 'ADJUST' || n > 0);
+  const valid =
+    /^-?\d{1,6}$/.test(qty) &&
+    n !== 0 &&
+    (reason === 'ADJUST' || n > 0) &&
+    // Tuzatish — sabab majburiy (audit'ga tushadi)
+    (reason !== 'ADJUST' || note.trim().length >= 3);
   const moves = useQuery({
     queryKey: clubKey(club.id, 'stockMoves', item.id),
     queryFn: () =>
@@ -273,7 +278,10 @@ function StockDialog({ item, onClose }: { item: MenuItem; onClose: () => void })
             }
           />
         </Field>
-        <Field label={t('menu.stockNote')}>
+        <Field
+          label={reason === 'ADJUST' ? t('common.reason') : t('menu.stockNote')}
+          hint={reason === 'ADJUST' ? t('common.reasonHint') : undefined}
+        >
           <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </Field>
         {isManager && (moves.data?.length ?? 0) > 0 && (

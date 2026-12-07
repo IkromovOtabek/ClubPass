@@ -48,6 +48,16 @@ export class AuditService {
     await this.prisma.$transaction((t) => this.insert(t, entry));
   }
 
+  /**
+   * Xodimning shaxsiy hodisasi (kirish, 2FA, PIN) — u ishlaydigan har bir klub jurnaliga
+   * (egasi ko'rishi uchun); hech qaysi klubda bo'lmasa — platforma zanjiriga.
+   */
+  async recordForUser(userId: string, entry: Omit<AuditRecord, 'clubId'>): Promise<void> {
+    const staff = await this.prisma.staff.findMany({ where: { userId }, select: { clubId: true } });
+    const clubIds = staff.length ? staff.map((s) => s.clubId) : [null];
+    for (const clubId of clubIds) await this.record({ ...entry, clubId });
+  }
+
   private async insert(tx: Tx, e: AuditRecord): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chainLockKey(e.clubId)}))`;
     const last = await tx.auditLog.findFirst({

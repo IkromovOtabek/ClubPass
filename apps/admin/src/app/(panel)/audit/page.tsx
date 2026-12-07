@@ -26,7 +26,16 @@ import {
 const PAGE = 50;
 
 /** Amal filtri: nom prefiksi bo'yicha guruhlar */
-const GROUPS = ['staff.', 'pcs.', 'shifts.', 'customers.', 'orders.', 'menu.', 'clubs.'] as const;
+const GROUPS = [
+  'auth.',
+  'staff.',
+  'pcs.',
+  'shifts.',
+  'customers.',
+  'orders.',
+  'menu.',
+  'clubs.',
+] as const;
 
 interface StaffMember {
   id: string;

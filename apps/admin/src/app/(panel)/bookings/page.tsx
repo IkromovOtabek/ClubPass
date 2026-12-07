@@ -40,14 +40,22 @@ export default function BookingsPage() {
   const { club } = useClub();
   const [date, setDate] = useState(() => clubDay(club.timezone));
   const [adding, setAdding] = useState(false);
-  const [cancel, setCancel] = useState<Booking | null>(null);
+  const [cancel, setCancelState] = useState<Booking | null>(null);
+  const [reason, setReason] = useState('');
+  const setCancel = (b: Booking | null) => {
+    setReason('');
+    setCancelState(b);
+  };
   const bookings = useBookings(date);
 
-  const remove = useClubMutation<Booking>((b) => ({ path: `/bookings/${b.id}/cancel`, body: {} }), {
-    invalidate: ['bookings'],
-    success: t('bookings.cancelled'),
-    onSuccess: () => setCancel(null),
-  });
+  const remove = useClubMutation<Booking>(
+    (b) => ({ path: `/bookings/${b.id}/cancel`, body: { reason: reason.trim() } }),
+    {
+      invalidate: ['bookings'],
+      success: t('bookings.cancelled'),
+      onSuccess: () => setCancel(null),
+    },
+  );
 
   const today = clubDay(club.timezone);
   return (
@@ -176,6 +184,7 @@ export default function BookingsPage() {
             <Button
               variant="danger"
               loading={remove.isPending}
+              disabled={reason.trim().length < 3}
               onClick={() => cancel && remove.mutate(cancel)}
             >
               {t('bookings.cancel')}
@@ -190,6 +199,14 @@ export default function BookingsPage() {
               time: clubHm(cancel.startsAt, club.timezone),
             })}
         </p>
+        <Field className="mt-3" label={t('common.reason')} hint={t('common.reasonHint')}>
+          <Input
+            autoFocus
+            maxLength={200}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
       </Dialog>
 
       {adding && (

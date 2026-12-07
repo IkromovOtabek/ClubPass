@@ -33,6 +33,10 @@ export interface Club {
   status: ClubStatus;
   trialEndsAt: string | null;
   accessState: ClubAccessState;
+  /** Egasi va administratorlar uchun 2FA majburiy */
+  require2fa: boolean;
+  /** Shu klubda 2FA majburiy, lekin joriy xodimda yoqilmagan — panel sozlash ekranini ko'rsatadi */
+  twoFactorSetupRequired: boolean;
 }
 
 export type ClubStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED';
@@ -43,6 +47,8 @@ export interface Me {
   login: string | null;
   firstName: string | null;
   isSuperAdmin: boolean;
+  twoFactorEnabled: boolean;
+  hasPin: boolean;
 }
 
 export interface ClubStatsView {

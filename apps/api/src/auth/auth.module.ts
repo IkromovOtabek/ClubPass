@@ -6,7 +6,9 @@ import type { Env } from '../config/env';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AdminPrefsController } from './admin-prefs.controller';
+import { AdminSecurityController } from './admin-security.controller';
 import { AuthService } from './auth.service';
+import { LoginLockService } from './login-lock.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { ClubRolesGuard } from './guards/club-roles.guard';
 import { SuperAdminGuard } from './guards/super-admin.guard';
@@ -26,8 +28,8 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
       }),
     }),
   ],
-  controllers: [AuthController, AdminPrefsController],
-  providers: [AuthService, AdminJwtGuard, ClubRolesGuard, SuperAdminGuard, TelegramAuthGuard],
+  controllers: [AuthController, AdminPrefsController, AdminSecurityController],
+  providers: [AuthService, LoginLockService, AdminJwtGuard, ClubRolesGuard, SuperAdminGuard, TelegramAuthGuard],
   exports: [
     JwtModule,
     AdminJwtGuard,

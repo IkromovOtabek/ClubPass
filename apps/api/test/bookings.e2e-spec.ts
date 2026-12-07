@@ -343,7 +343,7 @@ describe('Bron qilish (e2e)', () => {
     await http
       .post(other.base + '/bookings/' + created.body.id + '/cancel')
       .set(other.auth)
-      .send({})
+      .send({ reason: 'Begona' })
       .expect(404);
     await http
       .get(base + '/bookings')

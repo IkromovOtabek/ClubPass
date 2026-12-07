@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { actionReason } from './security';
 import { uzPhoneSchema } from './platform';
 
 // --- Bron qilish ---
@@ -57,7 +58,8 @@ export const adminBookingsQuerySchema = z.object({
 });
 export type AdminBookingsQuery = z.infer<typeof adminBookingsQuerySchema>;
 
+/** Xodim bronni bekor qiladi (depozit qaytadi) — sabab majburiy */
 export const cancelBookingSchema = z.object({
-  reason: z.string().trim().max(200).optional(),
+  reason: actionReason,
 });
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;

@@ -151,7 +151,7 @@ describe('Bar ombori va combo (e2e)', () => {
     await http
       .post(base + '/orders/' + last.order!.id + '/action')
       .set(cashierAuth)
-      .send({ action: 'cancel' })
+      .send({ action: 'cancel', reason: 'Mijoz rad etdi' })
       .expect(200);
     expect(await stockOf(cola.body.id)).toBe(1);
     expect((await agent.catalog())?.menu[0]?.items.map((i) => i.name)).toEqual(['Choy', 'Cola']);
@@ -166,7 +166,7 @@ describe('Bar ombori va combo (e2e)', () => {
     await http
       .post(base + '/menu/items/' + cola.body.id + '/stock')
       .set(cashierAuth)
-      .send({ delta: -1, reason: 'ADJUST' })
+      .send({ delta: -1, reason: 'ADJUST', note: 'Buzilgan' })
       .expect(403);
     await http
       .post(base + '/menu/items/' + cola.body.id + '/stock')
@@ -176,7 +176,7 @@ describe('Bar ombori va combo (e2e)', () => {
     await http
       .post(base + '/menu/items/' + cola.body.id + '/stock')
       .set(auth)
-      .send({ delta: -100, reason: 'ADJUST' })
+      .send({ delta: -100, reason: 'ADJUST', note: 'Sanoq' })
       .expect(409);
     await http
       .post(base + '/menu/items/' + cola.body.id + '/stock')

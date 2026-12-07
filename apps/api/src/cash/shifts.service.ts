@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   OrderPayMethod,
   OrderStatus,
@@ -9,6 +14,7 @@ import {
   SessionStatus,
   type CashShift,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -40,6 +46,7 @@ export class ShiftsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly audit: AuditService,
   ) {}
 
   current(clubId: string) {
@@ -171,6 +178,15 @@ export class ShiftsService {
         "To'lanmagan naqd buyurtmalar bor (" + s.unpaidCashOrders + ") — to'lang yoki bekor qiling",
       );
     }
+    // Kassada farq bo'lsa — izoh majburiy (kamomad/ortiqcha sababi audit'ga tushadi)
+    const diff = countedCash - s.expectedCash;
+    if (diff !== 0n && (note?.trim().length ?? 0) < 3) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'SHIFT_DIFF_NOTE_REQUIRED',
+        message: "Kassada farq bor — izohda sababini yozing",
+      });
+    }
     const closed = await this.prisma.cashShift.updateMany({
       where: { id: shiftId, closedAt: null },
       data: {
@@ -182,6 +198,18 @@ export class ShiftsService {
       },
     });
     if (closed.count !== 1) throw new ConflictException('Smena allaqachon yopilgan');
+    if (diff !== 0n) {
+      await this.audit.record({
+        clubId,
+        actorId: staffUserId,
+        action: 'shifts.cashDifference',
+        targetType: 'shift',
+        targetId: shiftId,
+        data: { expectedCash: s.expectedCash, countedCash, diff },
+        reason: note ?? null,
+        suspicious: true,
+      });
+    }
     return this.summary(await this.prisma.cashShift.findUniqueOrThrow({ where: { id: shiftId } }));
   }
 

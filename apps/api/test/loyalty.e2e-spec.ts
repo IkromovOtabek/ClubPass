@@ -216,7 +216,7 @@ describe('Sodiqlik: bonus, keshbek, promo-kod, tug‘ilgan kun (e2e)', () => {
     await http
       .post(base + '/orders/' + first.order!.id + '/action')
       .set(auth)
-      .send({ action: 'cancel' })
+      .send({ action: 'cancel', reason: 'Mijoz rad etdi' })
       .expect(200);
     w = await walletOf(c.walletId);
     expect(w).toMatchObject({ balance: 10_000n, bonusBalance: 300n });

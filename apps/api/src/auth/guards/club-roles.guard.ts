@@ -38,10 +38,22 @@ export class ClubRolesGuard implements CanActivate {
     }
     const staff = await this.prisma.staff.findUnique({
       where: { clubId_userId: { clubId, userId: req.admin.userId } },
-      select: { role: true, club: { select: { status: true, trialEndsAt: true } } },
+      select: {
+        role: true,
+        club: { select: { status: true, trialEndsAt: true, require2fa: true } },
+        user: { select: { totpEnabledAt: true } },
+      },
     });
     if (!staff || !roles.includes(staff.role)) {
       throw new ForbiddenException("Bu klub uchun ruxsat yo'q");
+    }
+    // Klubda 2FA majburiy: egasi/administrator 2FA'ni yoqmaguncha klub ma'lumotiga kira olmaydi
+    if (staff.club.require2fa && staff.role !== 'CASHIER' && !staff.user.totpEnabledAt) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'TWO_FACTOR_REQUIRED',
+        message: '2FA yoqilishi shart',
+      });
     }
     const state = clubAccessState(staff.club, this.clock.now());
     if (!isClubUsable(state)) {

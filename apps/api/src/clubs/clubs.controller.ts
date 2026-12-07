@@ -43,6 +43,7 @@ const clubSelect = {
   birthdayBonus: true,
   status: true,
   trialEndsAt: true,
+  require2fa: true,
   createdAt: true,
 } as const;
 
@@ -78,10 +79,20 @@ export class ClubsController {
   async mine(@CurrentAdmin() admin: AdminPrincipal) {
     const staff = await this.prisma.staff.findMany({
       where: { userId: admin.userId },
-      select: { role: true, club: { select: clubSelect } },
+      select: {
+        role: true,
+        club: { select: clubSelect },
+        user: { select: { totpEnabledAt: true } },
+      },
       orderBy: { createdAt: 'asc' },
     });
-    return staff.map((s) => ({ ...this.toClubDto(s.club), role: s.role }));
+    return staff.map((s) => ({
+      ...this.toClubDto(s.club),
+      role: s.role,
+      // Panel shu klubda 2FA sozlash ekranini ko'rsatadi
+      twoFactorSetupRequired:
+        s.club.require2fa && s.role !== 'CASHIER' && s.user.totpEnabledAt === null,
+    }));
   }
 
   /**
@@ -192,8 +203,19 @@ export class ClubsController {
   @ApiZodBody(updateClubSchema)
   async update(
     @Param('clubId', ParseUUIDPipe) clubId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
     @Body(new ZodValidationPipe(updateClubSchema)) body: UpdateClubInput,
   ) {
+    // Egasi o'zini qulflab qo'ymasligi uchun: 2FA'ni majburiy qilishdan oldin o'zida yoqilgan bo'lsin
+    if (body.require2fa) {
+      const me = await this.prisma.user.findUniqueOrThrow({
+        where: { id: admin.userId },
+        select: { totpEnabledAt: true },
+      });
+      if (!me.totpEnabledAt) {
+        throw new BadRequestException("Avval o'zingiz uchun 2FA'ni yoqing");
+      }
+    }
     const { agentPin, ...rest } = body;
     const data = {
       ...rest,

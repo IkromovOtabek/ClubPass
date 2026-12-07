@@ -25,6 +25,7 @@ import { PC_BACKGROUND_PRESETS, isPreset, pcBackgroundStyle } from '@/lib/pc-bac
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { StaffCard } from './staff-card';
+import { SecurityCard } from '@/components/security-card';
 import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
@@ -58,6 +59,7 @@ export default function SettingsPage() {
         page="settings"
         blocks={[
           { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
+          { id: 'security', title: t('security.title'), span: 6, node: <SecurityCard /> },
           { id: 'background', title: t('settings.background'), span: 6, node: <BackgroundCard /> },
           {
             id: 'zones',

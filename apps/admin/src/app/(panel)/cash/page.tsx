@@ -181,6 +181,8 @@ function CloseShiftDialog({ shift, onClose }: { shift: Shift; onClose: () => voi
     },
   );
   const diff = tiyin ? BigInt(tiyin) - BigInt(shift.expectedCash) : null;
+  // Kassada farq bo'lsa — izoh majburiy (server ham tekshiradi)
+  const noteRequired = diff !== null && diff !== 0n;
   return (
     <Dialog
       open
@@ -191,7 +193,11 @@ function CloseShiftDialog({ shift, onClose }: { shift: Shift; onClose: () => voi
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!tiyin} loading={close.isPending} onClick={() => close.mutate()}>
+          <Button
+            disabled={!tiyin || (noteRequired && note.trim().length < 3)}
+            loading={close.isPending}
+            onClick={() => close.mutate()}
+          >
             {t('cash.closeShift')}
           </Button>
         </>
@@ -214,7 +220,10 @@ function CloseShiftDialog({ shift, onClose }: { shift: Shift; onClose: () => voi
             onChange={(e) => setCounted(e.target.value)}
           />
         </Field>
-        <Field label={t('cash.note')}>
+        <Field
+          label={noteRequired ? t('cash.diffReason') : t('cash.note')}
+          hint={noteRequired ? t('common.reasonHint') : undefined}
+        >
           <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
