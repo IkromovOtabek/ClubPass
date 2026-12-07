@@ -24,6 +24,7 @@ import {
 } from '@/components/ui';
 import { BlockGrid } from '@/components/block-grid';
 import { AccessCodesCard, CodeDialog } from './access-codes';
+import { AdjustDialog, MovementDialog, ZReportDialog } from './cash-ops';
 
 export default function CashPage() {
   const { isManager } = useClub();
@@ -105,8 +106,10 @@ function ShiftLines({ shift }: { shift: Shift }) {
     [t('cash.line.sessions', { n: shift.cashSessionCount }), shift.cashSessions],
     [t('cash.line.orders', { n: shift.cashOrderCount }), shift.cashOrders],
     [t('cash.line.topups'), shift.cashTopups],
-    [t('cash.line.expected'), shift.expectedCash, true],
   ];
+  if (shift.deposits !== '0') lines.push([t('cash.line.deposits'), shift.deposits]);
+  if (shift.withdrawals !== '0') lines.push([t('cash.line.withdrawals'), '-' + shift.withdrawals]);
+  lines.push([t('cash.line.expected'), shift.expectedCash, true]);
   if (shift.countedCash !== null) lines.push([t('cash.line.counted'), shift.countedCash, true]);
   return (
     <dl className="flex flex-col gap-1.5 text-sm">
@@ -141,7 +144,10 @@ function ShiftLines({ shift }: { shift: Shift }) {
 }
 
 function CurrentShift({ shift }: { shift: Shift }) {
+  const { isManager } = useClub();
   const [closing, setClosing] = useState(false);
+  const [movement, setMovement] = useState<'deposit' | 'withdraw' | null>(null);
+  const [report, setReport] = useState(false);
   const blocked = shift.activeCashSessions > 0 || shift.unpaidCashOrders > 0;
   return (
     <div className="flex flex-col gap-4">
@@ -157,10 +163,25 @@ function CurrentShift({ shift }: { shift: Shift }) {
           {t('cash.blockers', { s: shift.activeCashSessions, o: shift.unpaidCashOrders })}
         </p>
       )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => setMovement('deposit')}>
+          {t('cash.deposit')}
+        </Button>
+        {isManager && (
+          <Button size="sm" variant="outline" onClick={() => setMovement('withdraw')}>
+            {t('cash.withdraw')}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => setReport(true)}>
+          {t('cash.zReport')}
+        </Button>
+      </div>
       <Button variant="outline" disabled={blocked} onClick={() => setClosing(true)}>
         {t('cash.closeShift')}
       </Button>
       {closing && <CloseShiftDialog shift={shift} onClose={() => setClosing(false)} />}
+      {movement && <MovementDialog type={movement} onClose={() => setMovement(null)} />}
+      {report && <ZReportDialog shiftId={shift.id} onClose={() => setReport(false)} />}
     </div>
   );
 }
@@ -232,13 +253,14 @@ function CloseShiftDialog({ shift, onClose }: { shift: Shift; onClose: () => voi
 }
 
 function TopupCard({ hasShift }: { hasShift: boolean }) {
-  const { club, base } = useClub();
+  const { club, base, isManager } = useClub();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Customer | null>(null);
   const [amount, setAmount] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [code, setCode] = useState<AccessCodeCreated | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
   // Telefoni yoki Telegram'i ishlamayotgan mijoz — kompyuterga hamyonidan kod bilan kiradi
   const walletCode = useClubMutation<void, AccessCodeCreated>(
     () => ({ path: '/access-codes', body: { userId: selected!.id } }),
@@ -369,10 +391,22 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
             >
               {t('codes.forCustomer')}
             </Button>
+            {isManager && (
+              <Button variant="ghost" size="sm" onClick={() => setAdjusting(true)}>
+                {t('adjust.title')}
+              </Button>
+            )}
           </div>
         )}
       </div>
       {code && <CodeDialog code={code} onClose={() => setCode(null)} />}
+      {adjusting && selected && (
+        <AdjustDialog
+          customer={selected}
+          onDone={setSelected}
+          onClose={() => setAdjusting(false)}
+        />
+      )}
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
@@ -400,6 +434,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
 
 function ShiftHistory() {
   const { club, base } = useClub();
+  const [report, setReport] = useState<string | null>(null);
   const shifts = useQuery({
     queryKey: clubKey(club.id, 'shift', 'history'),
     queryFn: () => api<Shift[]>(base + '/shifts', { query: { limit: 30 } }),
@@ -419,6 +454,7 @@ function ShiftHistory() {
                 <th className="py-2 text-right font-medium">{t('cash.col.expected')}</th>
                 <th className="py-2 text-right font-medium">{t('cash.col.counted')}</th>
                 <th className="py-2 text-right font-medium">{t('cash.col.diff')}</th>
+                <th className="py-2" />
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
@@ -440,12 +476,18 @@ function ShiftHistory() {
                   >
                     {s.difference ? formatSum(s.difference) : '—'}
                   </td>
+                  <td className="py-2 pl-2 text-right">
+                    <Button size="sm" variant="ghost" onClick={() => setReport(s.id)}>
+                      Z
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+      {report && <ZReportDialog shiftId={report} onClose={() => setReport(null)} />}
     </Card>
   );
 }

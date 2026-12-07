@@ -87,3 +87,24 @@ h3 {
     grid-column: span var(--span) / span var(--span);
   }
 }
+
+/* Z-hisobot va boshqa hisobotlarni chop etish: faqat .print-area qog'ozga chiqadi */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0;
+    padding: 12mm;
+    background: white;
+    color: black;
+  }
+  dialog::backdrop {
+    display: none;
+  }
+}

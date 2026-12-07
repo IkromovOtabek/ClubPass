@@ -160,6 +160,7 @@ model User {
   promoRedemptions PromoRedemption[]
   chatThreads      ChatThread[]
   auditEntries     AuditLog[]
+  cashMovements    CashMovement[]
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
@@ -294,6 +295,7 @@ model Club {
   news           ClubNews[]
   chatThreads    ChatThread[]
   auditLog       AuditLog[]
+  cashMovements  CashMovement[]
 }
 
 model Zone {
@@ -591,12 +593,13 @@ model CashShift {
   countedCash  BigInt?
   note         String?
 
-  club     Club      @relation(fields: [clubId], references: [id])
-  openedBy User      @relation("ShiftOpenedBy", fields: [openedById], references: [id])
-  closedBy User?     @relation("ShiftClosedBy", fields: [closedById], references: [id])
-  sessions Session[]
-  orders   Order[]
-  payments Payment[]
+  club      Club           @relation(fields: [clubId], references: [id])
+  openedBy  User           @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedBy  User?          @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  sessions  Session[]
+  orders    Order[]
+  payments  Payment[]
+  movements CashMovement[]
 
   @@index([clubId, openedAt])
 }
@@ -932,4 +935,30 @@ model AuditLog {
   @@index([clubId, seq])
   @@index([clubId, actorId, seq])
   @@index([clubId, suspicious, seq])
+}
+
+enum CashMovementType {
+  /// Kassadan pul olish (inkassatsiya, xarajat) — faqat egasi/administrator
+  WITHDRAW
+  /// Kassaga pul qo'shish (mayda pul, razmen)
+  DEPOSIT
+}
+
+/// Smena davomida kassaga qo'shilgan yoki olingan naqd (kutilgan naqdga kiradi). Faqat qo'shiladi.
+model CashMovement {
+  id        String           @id @default(uuid()) @db.Uuid
+  clubId    String           @db.Uuid
+  shiftId   String           @db.Uuid
+  type      CashMovementType
+  /// tiyin, > 0 (CHECK migratsiyada)
+  amount    BigInt
+  reason    String
+  staffId   String           @db.Uuid
+  createdAt DateTime         @default(now())
+
+  club  Club      @relation(fields: [clubId], references: [id])
+  shift CashShift @relation(fields: [shiftId], references: [id])
+  staff User      @relation(fields: [staffId], references: [id])
+
+  @@index([shiftId, createdAt])
 }

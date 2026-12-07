@@ -125,6 +125,36 @@ export class CustomersService {
     return this.result(paymentId, userId);
   }
 
+  /**
+   * Hamyonni qo'lda tuzatish (egasi/administrator): + qaytarish/kompensatsiya, − ushlab qolish.
+   * MANUAL ledger yozuvi klub nomidan (`clubId`), `adjust:<requestId>` — takroriy so'rov ikki
+   * marta yozmaydi. Manfiy tuzatishda balans yetmasa 402. Kassaga ta'sir qilmaydi.
+   */
+  async adjust(clubId: string, userId: string, amount: bigint, requestId: string) {
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (!wallet) throw new NotFoundException('Mijoz topilmadi');
+    const op = {
+      walletId: wallet.id,
+      amount: amount < 0n ? -amount : amount,
+      type: LedgerType.MANUAL,
+      refId: requestId,
+      clubId,
+      idempotencyKey: 'adjust:' + requestId,
+    };
+    try {
+      if (amount > 0n) await this.wallets.credit(op);
+      else await this.wallets.debit(op);
+    } catch (err) {
+      // Parallel takroriy so'rov: birinchisi yozib bo'ldi
+      if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: customerSelect,
+    });
+    return { amount, customer: toCustomerDto(user) };
+  }
+
   private async result(paymentId: string, userId: string) {
     const [payment, user] = await Promise.all([
       this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } }),

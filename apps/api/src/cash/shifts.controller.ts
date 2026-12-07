@@ -10,10 +10,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { CashMovementType } from '@prisma/client';
 import {
+  cashMovementSchema,
   closeShiftSchema,
   openShiftSchema,
   sessionHistoryQuerySchema,
+  type CashMovementInput,
   type CloseShiftInput,
   type OpenShiftInput,
   type SessionHistoryQuery,
@@ -47,6 +50,52 @@ export class ShiftsController {
   async current(@Param('clubId', ParseUUIDPipe) clubId: string) {
     const shift = await this.shifts.current(clubId);
     return shift ? shiftDto(await this.shifts.summary(shift)) : null;
+  }
+
+  /** Kassadan pul olish (inkassatsiya, xarajat) — faqat egasi/administrator. */
+  @Post('current/withdraw')
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(cashMovementSchema)
+  withdraw(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(cashMovementSchema)) body: CashMovementInput,
+  ) {
+    return this.shifts.move(
+      clubId,
+      admin.userId,
+      CashMovementType.WITHDRAW,
+      body.amount,
+      body.reason,
+    );
+  }
+
+  /** Kassaga pul qo'shish (mayda pul, razmen). */
+  @Post('current/deposit')
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(cashMovementSchema)
+  deposit(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(cashMovementSchema)) body: CashMovementInput,
+  ) {
+    return this.shifts.move(
+      clubId,
+      admin.userId,
+      CashMovementType.DEPOSIT,
+      body.amount,
+      body.reason,
+    );
+  }
+
+  /** Z-hisobot (chop etish uchun). Kassir smenani yopayotganda ham ko'radi. */
+  @Get(':shiftId/report')
+  @AdminAuth(...ANY_STAFF)
+  async report(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('shiftId', ParseUUIDPipe) shiftId: string,
+  ) {
+    return this.shifts.report(await this.shifts.get(clubId, shiftId));
   }
 
   @Post(':shiftId/close')

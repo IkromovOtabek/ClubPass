@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CashMovementType,
   OrderPayMethod,
   OrderStatus,
   PaymentProvider,
@@ -34,6 +35,9 @@ export interface ShiftSummary {
   cashTopups: bigint;
   /** Ma'lumot uchun: hamyondan to'langan buyurtmalar (kassaga kirmaydi) */
   walletOrders: bigint;
+  /** Kassaga qo'shilgan (razmen) va olingan (inkassatsiya, xarajat) naqd */
+  deposits: bigint;
+  withdrawals: bigint;
   expectedCash: bigint;
 }
 
@@ -73,7 +77,7 @@ export class ShiftsService {
   }
 
   async summary(shift: CashShift): Promise<ShiftSummary> {
-    const [sessions, active, orders, unpaid, topups, walletOrders] = await Promise.all([
+    const [sessions, active, orders, unpaid, topups, walletOrders, movements] = await Promise.all([
       this.prisma.session.aggregate({
         where: {
           shiftId: shift.id,
@@ -119,7 +123,16 @@ export class ShiftsService {
         },
         _sum: { total: true },
       }),
+      this.prisma.cashMovement.groupBy({
+        by: ['type'],
+        where: { shiftId: shift.id },
+        _sum: { amount: true },
+      }),
     ]);
+    const moved = (type: CashMovementType) =>
+      movements.find((m) => m.type === type)?._sum.amount ?? 0n;
+    const deposits = moved(CashMovementType.DEPOSIT);
+    const withdrawals = moved(CashMovementType.WITHDRAW);
     const cashSessions = sessions._sum.totalCharged ?? 0n;
     const cashOrders = orders._sum.total ?? 0n;
     const cashTopups = topups._sum.amount ?? 0n;
@@ -133,7 +146,10 @@ export class ShiftsService {
       unpaidCashOrders: unpaid,
       cashTopups,
       walletOrders: walletOrders._sum.total ?? 0n,
-      expectedCash: shift.openingCash + cashSessions + cashOrders + cashTopups,
+      deposits,
+      withdrawals,
+      expectedCash:
+        shift.openingCash + cashSessions + cashOrders + cashTopups + deposits - withdrawals,
     };
   }
 
@@ -184,7 +200,7 @@ export class ShiftsService {
       throw new BadRequestException({
         statusCode: 400,
         code: 'SHIFT_DIFF_NOTE_REQUIRED',
-        message: "Kassada farq bor — izohda sababini yozing",
+        message: 'Kassada farq bor — izohda sababini yozing',
       });
     }
     const closed = await this.prisma.cashShift.updateMany({
@@ -211,6 +227,102 @@ export class ShiftsService {
       });
     }
     return this.summary(await this.prisma.cashShift.findUniqueOrThrow({ where: { id: shiftId } }));
+  }
+
+  /**
+   * Kassaga pul qo'shish yoki olish (ochiq smenada). Olishda — joriy kutilgan naqddan ko'p
+   * bo'lmasin. Smena qulflanadi: parallel olishlar kassani manfiyga tushirmaydi.
+   */
+  async move(
+    clubId: string,
+    staffUserId: string,
+    type: CashMovementType,
+    amount: bigint,
+    reason: string,
+  ) {
+    const open = await this.requireOpen(clubId);
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "CashShift" WHERE "id" = ${open.id}::uuid AND "closedAt" IS NULL FOR UPDATE`;
+      if (rows.length === 0) throw new ConflictException('Smena yopilgan');
+      if (type === CashMovementType.WITHDRAW) {
+        const s = await this.summary(open);
+        if (amount > s.expectedCash) {
+          throw new BadRequestException("Kassada buncha naqd yo'q (kutilgan qoldiqdan ko'p)");
+        }
+      }
+      return tx.cashMovement.create({
+        data: { clubId, shiftId: open.id, type, amount, reason, staffId: staffUserId },
+      });
+    });
+  }
+
+  movements(shiftId: string) {
+    return this.prisma.cashMovement.findMany({
+      where: { shiftId },
+      orderBy: { createdAt: 'asc' },
+      include: { staff: { select: { login: true, firstName: true } } },
+    });
+  }
+
+  /**
+   * Z-hisobot: smena jami (naqd), kassa harakatlari, naqd to'ldirishlar va ma'lumot uchun
+   * hamyon tushumlari (smena vaqtida shu klubda yechilgan o'yin va bar summasi).
+   */
+  async report(shift: CashShift) {
+    const summary = await this.summary(shift);
+    const until = shift.closedAt ?? this.clock.now();
+    const [movements, topups, walletSessions, staff, club] = await Promise.all([
+      this.movements(shift.id),
+      this.prisma.payment.findMany({
+        where: {
+          shiftId: shift.id,
+          provider: PaymentProvider.CASH,
+          status: PaymentStatus.COMPLETED,
+        },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          amount: true,
+          createdAt: true,
+          user: { select: { firstName: true, phone: true } },
+        },
+      }),
+      this.prisma.ledgerEntry.aggregate({
+        where: {
+          clubId: shift.clubId,
+          type: 'SESSION_CHARGE',
+          createdAt: { gte: shift.openedAt, lte: until },
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.user.findMany({
+        where: { id: { in: [shift.openedById, ...(shift.closedById ? [shift.closedById] : [])] } },
+        select: { id: true, login: true, firstName: true },
+      }),
+      this.prisma.club.findUniqueOrThrow({
+        where: { id: shift.clubId },
+        select: { name: true, address: true, timezone: true },
+      }),
+    ]);
+    const who = (id: string | null) => staff.find((u) => u.id === id) ?? null;
+    return {
+      club,
+      ...shiftDto(summary),
+      openedBy: who(shift.openedById),
+      closedBy: who(shift.closedById),
+      movements: movements.map((m) => ({
+        id: m.id,
+        type: m.type,
+        amount: m.amount,
+        reason: m.reason,
+        createdAt: m.createdAt,
+        staff: m.staff,
+      })),
+      topups,
+      /** Hamyondan o'yin uchun yechilgan (manfiy ledger yig'indisi musbatga) — kassaga kirmaydi */
+      walletSessions: -(walletSessions._sum.amount ?? 0n),
+    };
   }
 
   list(clubId: string, limit: number) {
@@ -248,6 +360,8 @@ export function shiftDto(s: ShiftSummary) {
     unpaidCashOrders: s.unpaidCashOrders,
     cashTopups: s.cashTopups,
     walletOrders: s.walletOrders,
+    deposits: s.deposits,
+    withdrawals: s.withdrawals,
     expectedCash: shift.expectedCash ?? s.expectedCash,
     countedCash: shift.countedCash,
     difference:

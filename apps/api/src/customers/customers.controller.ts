@@ -2,11 +2,13 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiTags } from '@nestjs/swagger';
 import {
   cashTopupSchema,
+  customerAdjustSchema,
   customerSearchQuerySchema,
   type CashTopupInput,
+  type CustomerAdjustInput,
   type CustomerSearchQuery,
 } from '@clubpass/shared';
-import { ANY_STAFF, AdminAuth, CurrentAdmin } from '../auth/decorators';
+import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { CustomersService } from './customers.service';
@@ -38,5 +40,17 @@ export class CustomersController {
     @Body(new ZodValidationPipe(cashTopupSchema)) body: CashTopupInput,
   ) {
     return this.customers.cashTopup(clubId, userId, admin.userId, body.amount, body.requestId);
+  }
+
+  /** Hamyonni qo'lda tuzatish (sabab majburiy, audit'da shubhali). */
+  @Post(':userId/adjust')
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(customerAdjustSchema)
+  adjust(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(customerAdjustSchema)) body: CustomerAdjustInput,
+  ) {
+    return this.customers.adjust(clubId, userId, body.amount, body.requestId);
   }
 }

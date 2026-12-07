@@ -251,6 +251,9 @@ export interface Shift {
   unpaidCashOrders: number;
   cashTopups: string;
   walletOrders: string;
+  /** Kassaga qo'shilgan / olingan naqd */
+  deposits: string;
+  withdrawals: string;
   expectedCash: string;
   countedCash: string | null;
   difference: string | null;

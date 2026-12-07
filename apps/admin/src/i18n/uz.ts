@@ -1061,6 +1061,25 @@ export const uz = {
   'pricing.addTier': "Daraja qo'shish",
   'pricing.tiersInvalid': 'Soat — butun son (takrorlanmasin), chegirma 1–50 %',
   'pricing.ownerOnly': "Faqat klub egasi o'zgartira oladi",
+  'cash.deposit': "Pul qo'shish",
+  'cash.withdraw': 'Pul olish',
+  'cash.depositHint': "Kassaga qo'shilgan naqd (masalan, mayda pul) — kutilgan qoldiqqa qo'shiladi",
+  'cash.withdrawHint':
+    'Kassadan olingan naqd (inkassatsiya, xarajat) — kutilgan qoldiqdan ayriladi',
+  'cash.movementAmount': "Summa, so'm",
+  'cash.line.deposits': "Kassaga qo'shilgan",
+  'cash.line.withdrawals': 'Kassadan olingan',
+  'cash.zReport': 'Z-hisobot',
+  'cash.print': 'Chop etish',
+  'cash.movements': 'Kassa harakatlari',
+  'cash.zWalletInfo': "Ma'lumot uchun (kassaga kirmaydi): hamyondan o'yin {sessions}, bar {orders}",
+  'adjust.title': 'Balansni tuzatish',
+  'adjust.hint': "Joriy balans: {sum}. Kassaga ta'sir qilmaydi, audit jurnaliga yoziladi",
+  'adjust.credit': "Qo'shish (qaytarish)",
+  'adjust.debit': 'Ayirish (ushlash)',
+  'audit.action.shifts.withdraw': 'Kassadan pul olindi',
+  'audit.action.shifts.deposit': "Kassaga pul qo'shildi",
+  'audit.action.customers.adjust': "Mijoz balansi qo'lda tuzatildi",
 } as const;
 
 export type TextKey = keyof typeof uz;

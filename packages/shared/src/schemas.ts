@@ -274,6 +274,25 @@ export const closeShiftSchema = z.object({
 });
 export type CloseShiftInput = z.infer<typeof closeShiftSchema>;
 
+/** Kassadan pul olish / kassaga qo'shish (sabab majburiy) */
+export const cashMovementSchema = z.object({
+  amount: positiveTiyinSchema,
+  reason: actionReason,
+});
+export type CashMovementInput = z.infer<typeof cashMovementSchema>;
+
+/** Mijoz hamyonini qo'lda tuzatish: + qaytarish/kompensatsiya, − ushlab qolish */
+export const customerAdjustSchema = z.object({
+  amount: z
+    .string()
+    .regex(/^-?[1-9]\d{0,15}$/, "Summa noldan farqli butun son (tiyin) satri bo'lishi kerak")
+    .transform((v) => BigInt(v)),
+  reason: actionReason,
+  /** Takror bosishdan himoya */
+  requestId: z.uuid(),
+});
+export type CustomerAdjustInput = z.infer<typeof customerAdjustSchema>;
+
 // --- O'yinlar katalogi ---
 const gameFields = z.object({
   name: z.string().trim().min(1).max(80),
