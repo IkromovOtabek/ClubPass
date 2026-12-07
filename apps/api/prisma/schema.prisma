@@ -361,6 +361,9 @@ model Pc {
   clubId            String             @db.Uuid
   zoneId            String             @db.Uuid
   number            Int
+  /// Zal xaritasidagi katak (ustun, qator), 0 dan; null — xaritaga joylanmagan
+  mapX              Int?
+  mapY              Int?
   /// Agent kaliti faqat hash ko'rinishida (sha256). Ro'yxatdan o'tmagan PC'da null.
   agentKeyHash      String?            @unique
   status            PcStatus           @default(OFFLINE)
@@ -395,6 +398,8 @@ model Pc {
   chatThreads ChatThread[]
 
   @@unique([clubId, number])
+  /// Bitta katakda bitta PC (NULL'lar cheklanmaydi)
+  @@unique([clubId, mapX, mapY])
 }
 
 model Session {

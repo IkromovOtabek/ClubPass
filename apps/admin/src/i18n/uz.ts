@@ -1098,6 +1098,21 @@ export const uz = {
   'audit.action.programs.add': 'Dastur taqiqlandi',
   'audit.action.programs.remove': 'Dastur taqiqdan chiqarildi',
   'audit.action.programs.kill': 'Kompyuterda dastur yopildi',
+  'hall.view.cards': 'Kartalar',
+  'hall.view.map': 'Xarita',
+  'bulk.select': 'Tanlash',
+  'bulk.cancel': 'Tanlashni yopish',
+  'bulk.selected': '{n} ta PC tanlandi',
+  'bulk.clear': 'Tozalash',
+  'bulk.confirm': '«{action}» — {n} ta kompyuterga. Davom etamizmi?',
+  'bulk.result': 'Bajarildi: {ok}, xato: {fail}',
+  'map.edit': 'Joylashuvni tahrirlash',
+  'map.done': 'Tayyor',
+  'map.tray':
+    "Xaritaga qo'yilmagan (katakka sudrab qo'ying, bu yerga qaytarsa — xaritadan olinadi):",
+  'map.unplaced': "{n} ta kompyuter xaritaga hali qo'yilmagan — «Joylashuvni tahrirlash»",
+  'map.soon': '≤ {m} daqiqa qoldi',
+  'map.issue': 'Nosozlik',
 } as const;
 
 export type TextKey = keyof typeof uz;

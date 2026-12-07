@@ -156,6 +156,9 @@ export interface Pc {
   hardwareAt: string | null;
   /** Protsessor/videokarta/RAM o'zgargan payt (ko'rib chiqilmaguncha) */
   hardwareChangedAt: string | null;
+  /** Zal xaritasidagi katak; null — joylanmagan */
+  mapX: number | null;
+  mapY: number | null;
 }
 
 export type NetConnectionType = 'ETHERNET' | 'WIFI' | 'OTHER' | 'UNKNOWN';

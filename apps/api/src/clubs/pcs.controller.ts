@@ -64,6 +64,8 @@ const pcSelect = {
   hardware: true,
   hardwareAt: true,
   hardwareChangedAt: true,
+  mapX: true,
+  mapY: true,
   createdAt: true,
 } as const;
 
@@ -121,6 +123,11 @@ export class PcsController {
     if (body.zoneId) data.zoneId = body.zoneId;
     if (body.number) data.number = body.number;
     if (body.macAddress !== undefined) data.macAddress = body.macAddress;
+    // Xarita katagi (band katak — 409, DB'da unique)
+    if (body.mapX !== undefined) {
+      data.mapX = body.mapX;
+      data.mapY = body.mapY;
+    }
     if (body.maintenance !== undefined) {
       if (pc.status === PcStatus.IN_USE) {
         throw new ConflictException("Band kompyuterni texnik rejimga o'tkazib bo'lmaydi");

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -13,7 +14,8 @@ import {
   type LucideIcon,
   LayoutGrid,
 } from 'lucide-react';
-import { useClub } from '@/lib/club';
+import { api, errorText } from '@/lib/api';
+import { clubKey, useClub } from '@/lib/club';
 import { formatElapsed, formatMinutes, formatSum, sumInputToTiyin } from '@/lib/money';
 import {
   useActiveSessions,
@@ -30,6 +32,8 @@ import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { PcAppsDialog } from '@/components/programs';
+import { useToast } from '@/components/toast';
+import { HallMap } from './hall-map';
 import { pcIssues } from '@clubpass/shared';
 import { GuideBanner } from '@/lib/guide';
 import { t } from '@/i18n';
@@ -109,7 +113,34 @@ function StatTile({
   );
 }
 
+type HallView = 'cards' | 'map';
+const VIEW_KEY = 'clubpass.hall.view';
+type BulkAction = 'reboot' | 'shutdown' | 'wake' | 'maintenanceOn' | 'maintenanceOff';
+
 export default function HallPage() {
+  const { isManager, club, base } = useClub();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [view, setViewState] = useState<HallView>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  });
+  const setView = (v: HallView) => {
+    setViewState(v);
+    setSelected(new Set());
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // brauzer xotirasi yopiq
+    }
+  };
+  /** Tanlash rejimi: bir nechta PC'ga birdaniga amal (egasi/admin) */
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const pcs = usePcs();
   const zones = useZones();
   const sessions = useActiveSessions();
@@ -141,13 +172,99 @@ export default function HallPage() {
 
   const list = pcs.data;
   const count = (s: Pc['status']) => list.filter((p) => p.status === s).length;
+
+  const renderCard = (pc: Pc): ReactNode => (
+    <PcCard
+      key={pc.id}
+      pc={pc}
+      session={byPc.get(pc.id)}
+      booking={bookingByPc.get(pc.id)}
+      now={now}
+      hasShift={!!shift.data}
+      onOpenCash={() => setCashFor(pc)}
+      onEnded={(s) => setEnded({ n: pc.number, s })}
+      onConfirm={setConfirm}
+    />
+  );
+
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  /** Tanlangan PC'larga ketma-ket amal: har biri alohida (server har birini tekshiradi va audit'ga yozadi) */
+  const runBulk = async (action: BulkAction) => {
+    setBulkBusy(true);
+    let ok = 0;
+    const failed: string[] = [];
+    for (const pc of list.filter((p) => selected.has(p.id))) {
+      try {
+        if (action === 'maintenanceOn' || action === 'maintenanceOff') {
+          await api(base + '/pcs/' + pc.id, {
+            method: 'PATCH',
+            body: { maintenance: action === 'maintenanceOn' },
+          });
+        } else {
+          await api(base + '/pcs/' + pc.id + '/command', { method: 'POST', body: { action } });
+        }
+        ok++;
+      } catch (err) {
+        failed.push('#' + pc.number + ': ' + errorText(err));
+      }
+    }
+    await qc.invalidateQueries({ queryKey: clubKey(club.id, 'pcs') });
+    setBulkBusy(false);
+    setSelected(new Set());
+    toast(
+      t('bulk.result', { ok, fail: failed.length }) +
+        (failed.length ? ' — ' + failed.join('; ') : ''),
+      failed.length ? 'error' : 'success',
+    );
+  };
   const zoneGroups = (zones.data ?? [])
     .map((z) => ({ zone: z, pcs: list.filter((p) => p.zoneId === z.id) }))
     .filter((g) => g.pcs.length > 0);
 
   return (
     <>
-      <PageHeader title={t('hall.title')} icon={LayoutGrid} />
+      <PageHeader
+        title={t('hall.title')}
+        icon={LayoutGrid}
+        actions={
+          <>
+            <div className="border-border flex gap-1 rounded-lg border p-0.5">
+              {(['cards', 'map'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setView(v)}
+                  className={cn(
+                    'rounded-md px-3 py-1 text-sm font-semibold',
+                    view === v ? 'bg-primary text-white' : 'text-muted-foreground',
+                  )}
+                >
+                  {t(`hall.view.${v}`)}
+                </button>
+              ))}
+            </div>
+            {isManager && view === 'cards' && (
+              <Button
+                size="sm"
+                variant={selecting ? 'default' : 'outline'}
+                onClick={() => {
+                  setSelecting((v) => !v);
+                  setSelected(new Set());
+                }}
+              >
+                {selecting ? t('bulk.cancel') : t('bulk.select')}
+              </Button>
+            )}
+          </>
+        }
+      />
       <GuideBanner />
       {shift.data === null && (
         <div className="border-warning/30 bg-warning/10 text-warning-foreground mb-6 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
@@ -176,7 +293,25 @@ export default function HallPage() {
               </div>
             ),
           },
-          ...zoneGroups.map(({ zone, pcs: zonePcs }) => ({
+          ...(view === 'map'
+            ? [
+                {
+                  id: 'map',
+                  title: t('hall.view.map'),
+                  span: 12,
+                  node: (
+                    <HallMap
+                      pcs={list}
+                      sessions={byPc}
+                      now={now}
+                      canEdit={isManager}
+                      renderCard={renderCard}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          ...(view === 'map' ? [] : zoneGroups).map(({ zone, pcs: zonePcs }) => ({
             id: 'zone:' + zone.id,
             title: zone.name,
             span: 12,
@@ -188,25 +323,78 @@ export default function HallPage() {
                   <div className="bg-border h-px flex-1" />
                 </div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
-                  {zonePcs.map((pc) => (
-                    <PcCard
-                      key={pc.id}
-                      pc={pc}
-                      session={byPc.get(pc.id)}
-                      booking={bookingByPc.get(pc.id)}
-                      now={now}
-                      hasShift={!!shift.data}
-                      onOpenCash={() => setCashFor(pc)}
-                      onEnded={(s) => setEnded({ n: pc.number, s })}
-                      onConfirm={setConfirm}
-                    />
-                  ))}
+                  {zonePcs.map((pc) =>
+                    selecting ? (
+                      <div key={pc.id} className="relative">
+                        {renderCard(pc)}
+                        <button
+                          type="button"
+                          aria-pressed={selected.has(pc.id)}
+                          aria-label={t('pc.title', { n: pc.number })}
+                          onClick={() => toggle(pc.id)}
+                          className={cn(
+                            'absolute inset-0 z-10 rounded-xl border-2',
+                            selected.has(pc.id)
+                              ? 'border-primary bg-primary/10'
+                              : 'border-transparent bg-white/0 hover:bg-black/5',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'absolute top-2 left-2 grid h-6 w-6 place-items-center rounded-md border-2 text-xs font-bold',
+                              selected.has(pc.id)
+                                ? 'border-primary bg-primary text-white'
+                                : 'border-border bg-card',
+                            )}
+                          >
+                            {selected.has(pc.id) ? '✓' : ''}
+                          </span>
+                        </button>
+                      </div>
+                    ) : (
+                      renderCard(pc)
+                    ),
+                  )}
                 </div>
               </section>
             ),
           })),
         ]}
       />
+
+      {selecting && selected.size > 0 && (
+        <div className="border-border bg-card fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border px-4 py-3 shadow-lg">
+          <span className="text-sm font-semibold">{t('bulk.selected', { n: selected.size })}</span>
+          {(
+            [
+              ['reboot', t('hall.reboot')],
+              ['shutdown', t('hall.powerOff')],
+              ['wake', t('hall.powerOn')],
+              ['maintenanceOn', t('hall.maintenanceOn')],
+              ['maintenanceOff', t('hall.maintenanceOff')],
+            ] as const
+          ).map(([action, label]) => (
+            <Button
+              key={action}
+              size="sm"
+              variant="outline"
+              disabled={bulkBusy}
+              onClick={() =>
+                setConfirm({
+                  text: t('bulk.confirm', { action: label, n: selected.size }),
+                  danger: action === 'shutdown',
+                  run: () => void runBulk(action),
+                })
+              }
+            >
+              {label}
+            </Button>
+          ))}
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            {t('bulk.clear')}
+          </Button>
+        </div>
+      )}
 
       {cashFor && (
         <OpenCashDialog

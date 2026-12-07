@@ -44,6 +44,10 @@ export const updateClubSchema = z
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
 export type UpdateClubInput = z.infer<typeof updateClubSchema>;
 
+/** Zal xaritasi o'lchami (katak) */
+export const HALL_MAP_COLS = 24;
+export const HALL_MAP_ROWS = 14;
+
 // --- Zone ---
 export const createZoneSchema = z.object({
   name: z.string().trim().min(1).max(64),
@@ -140,9 +144,14 @@ export const updatePcSchema = z
     maintenance: z.boolean(),
     /** Wake-on-LAN uchun tarmoq kartasi MAC manzili (agent ham yuboradi); null — o'chirish */
     macAddress: macAddressSchema.nullable(),
+    /** Zal xaritasidagi katak; ikkalasi null — xaritadan olib tashlash */
+    mapX: z.number().int().min(0).max(HALL_MAP_COLS - 1).nullable(),
+    mapY: z.number().int().min(0).max(HALL_MAP_ROWS - 1).nullable(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
+  .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak")
+  .refine((v) => (v.mapX === undefined) === (v.mapY === undefined), 'mapX va mapY birga beriladi')
+  .refine((v) => (v.mapX === null) === (v.mapY === null), 'mapX va mapY ikkalasi null yoki son');
 export type UpdatePcInput = z.infer<typeof updatePcSchema>;
 
 // --- Pagination ---
