@@ -26,7 +26,7 @@ export class BillingService {
     const stats: Record<ChargeResult, number> = { charged: 0, not_due: 0, ended: 0, skipped: 0 };
     const dueBefore = new Date(this.clock.now().getTime() + CHARGE_LEAD_MS);
     const due = await this.prisma.session.findMany({
-      where: { status: SessionStatus.ACTIVE, paidUntil: { lte: dueBefore } },
+      where: { status: SessionStatus.ACTIVE, pausedAt: null, paidUntil: { lte: dueBefore } },
       orderBy: { paidUntil: 'asc' },
       select: { id: true },
       take: BATCH,

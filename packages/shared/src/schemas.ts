@@ -219,6 +219,35 @@ export const openCashSessionSchema = z
   );
 export type OpenCashSessionInput = z.infer<typeof openCashSessionSchema>;
 
+// --- Faol sessiya amallari (xodim) ---
+/** Naqd sessiyaga vaqt qo'shish: daqiqa yoki mijoz bergan summa (tarif bo'yicha daqiqaga) */
+export const sessionAddTimeSchema = z
+  .object({
+    minutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 60)
+      .optional(),
+    amount: positiveTiyinSchema.optional(),
+  })
+  .refine((v) => (v.minutes === undefined) !== (v.amount === undefined), 'Daqiqa yoki summa (bittasi)');
+export type SessionAddTimeInput = z.infer<typeof sessionAddTimeSchema>;
+
+/** Bepul daqiqalar (shu daqiqalar uchun pul yechilmaydi) — sabab majburiy */
+export const sessionFreeTimeSchema = z.object({
+  minutes: z.number().int().min(1).max(600),
+  reason: actionReason,
+});
+export type SessionFreeTimeInput = z.infer<typeof sessionFreeTimeSchema>;
+
+/** Qo'shimcha to'lov (jarima: buzilgan jihoz va h.k.) — sessiya summasiga qo'shiladi */
+export const sessionPenaltySchema = z.object({
+  amount: positiveTiyinSchema,
+  reason: actionReason,
+});
+export type SessionPenaltyInput = z.infer<typeof sessionPenaltySchema>;
+
 /** Nolga ham ruxsat: naqd summa (tiyin) satri */
 const cashTiyinSchema = z
   .string()

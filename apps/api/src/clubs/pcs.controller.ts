@@ -14,6 +14,12 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { PcStatus, SessionStatus, type Prisma } from '@prisma/client';
 import {
+  sessionAddTimeSchema,
+  sessionFreeTimeSchema,
+  sessionPenaltySchema,
+  type SessionAddTimeInput,
+  type SessionFreeTimeInput,
+  type SessionPenaltyInput,
   ServerToAgentEvent,
   SessionEndReason,
   createPcSchema,
@@ -252,6 +258,71 @@ export class PcsController {
       (await this.sessions.end(active.id, SessionEndReason.Admin)) ??
       this.prisma.session.findUniqueOrThrow({ where: { id: active.id } })
     );
+  }
+
+  /** Pauza: billing to'xtaydi, PC qulflanadi, sessiya saqlanadi. */
+  @Post(':pcId/session/pause')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...ANY_STAFF)
+  async pauseSession(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.sessions.pause(pcId);
+  }
+
+  @Post(':pcId/session/resume')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...ANY_STAFF)
+  async resumeSession(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.sessions.resume(pcId);
+  }
+
+  /** Naqd vaqtli sessiyaga vaqt qo'shish (daqiqa yoki summa). */
+  @Post(':pcId/session/add-time')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(sessionAddTimeSchema)
+  async addTime(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(sessionAddTimeSchema)) body: SessionAddTimeInput,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.sessions.addTime(pcId, body);
+  }
+
+  /** Bepul daqiqalar (faqat egasi/administrator, sabab bilan — audit'da shubhali). */
+  @Post(':pcId/session/free-time')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(sessionFreeTimeSchema)
+  async freeTime(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(sessionFreeTimeSchema)) body: SessionFreeTimeInput,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.sessions.addFreeTime(pcId, body.minutes);
+  }
+
+  /** Qo'shimcha to'lov (jarima) — sessiya summasiga qo'shiladi. */
+  @Post(':pcId/session/penalty')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...ANY_STAFF)
+  @ApiZodBody(sessionPenaltySchema)
+  async penalty(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(sessionPenaltySchema)) body: SessionPenaltyInput,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    return this.sessions.addPenalty(pcId, body.amount);
   }
 
   /** Agentni ro'yxatdan o'tkazish uchun bir martalik kod (AGENT_PAIRING_TTL_SEC amal qiladi). */

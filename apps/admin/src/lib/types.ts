@@ -216,6 +216,14 @@ export interface AdminSession {
   prepaidMinutes: number | null;
   prepaidAmount: string | null;
   packageName: string | null;
+  /** Pauzada bo'lsa — qachondan */
+  pausedAt: string | null;
+  /** Jami pauza vaqti, ms */
+  pausedMs: number;
+  /** Xodim bergan bepul daqiqalar */
+  freeMinutes: number;
+  /** Qo'shimcha to'lovlar (jarima), tiyin */
+  penaltyTotal: string;
   pc: { id: string; number: number };
   tariff: { name: string };
   user: { id: string; firstName: string | null; phone: string | null } | null;

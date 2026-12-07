@@ -372,6 +372,8 @@ export const sessionUpdatedSchema = z.object({
   totalCharged: money,
   paidUntil: isoDate,
   endReason: z.string().nullable(),
+  /** Pauzada bo'lsa — qachondan (billing to'xtagan, PC qulf) */
+  pausedAt: isoDate.nullable().optional(),
 });
 export type SessionUpdatedPayload = z.infer<typeof sessionUpdatedSchema>;
 

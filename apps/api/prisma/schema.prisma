@@ -387,39 +387,48 @@ model Pc {
 }
 
 model Session {
-  id             String         @id @default(uuid()) @db.Uuid
-  pcId           String         @db.Uuid
+  id              String         @id @default(uuid()) @db.Uuid
+  pcId            String         @db.Uuid
   /// Mijoz (QR orqali). Naqd sessiyada null.
-  userId         String?        @db.Uuid
-  payMode        SessionPayMode @default(WALLET)
+  userId          String?        @db.Uuid
+  payMode         SessionPayMode @default(WALLET)
   /// Naqd sessiyani ochgan xodim
-  openedById     String?        @db.Uuid
+  openedById      String?        @db.Uuid
   /// Naqd: oldindan kelishilgan daqiqalar (tugagach qulf). null — "Chiqish"gacha.
-  prepaidMinutes Int?
+  prepaidMinutes  Int?
   /// Naqd: admin summa bilan ochgan bo'lsa — mijoz bergan summa, tiyin (ekranda ko'rsatiladi)
-  prepaidAmount  BigInt?
+  prepaidAmount   BigInt?
   /// Naqd sessiya qaysi kassa smenasiga tegishli
-  shiftId        String?        @db.Uuid
-  tariffId       String         @db.Uuid
+  shiftId         String?        @db.Uuid
+  tariffId        String         @db.Uuid
   /// Paket bilan ochilgan bo'lsa: paket va uning nomi/narxi nusxasi
-  packageId      String?        @db.Uuid
-  packageName    String?
-  packagePrice   BigInt?
+  packageId       String?        @db.Uuid
+  packageName     String?
+  packagePrice    BigInt?
   /// Hisobot va settlement uchun (Pc.clubId nusxasi)
-  clubId         String         @db.Uuid
-  startedAt      DateTime       @default(now())
-  endedAt        DateTime?
-  totalCharged   BigInt         @default(0)
+  clubId          String         @db.Uuid
+  startedAt       DateTime       @default(now())
+  endedAt         DateTime?
+  totalCharged    BigInt         @default(0)
   /// Start paytidagi daqiqa narxi (tiyin) — tarif o'zgarsa ham sessiya narxi o'zgarmaydi
-  pricePerMinute BigInt
+  pricePerMinute  BigInt
   /// Yechilgan daqiqalar soni (har daqiqa BOSHIDA yechiladi)
-  chargedMinutes Int            @default(0)
+  chargedMinutes  Int            @default(0)
   /// Shu vaqtgacha to'langan (naqdda — hisoblangan): startedAt + chargedMinutes daqiqa. Agent offline'da shungacha ishlaydi.
-  paidUntil      DateTime
+  paidUntil       DateTime
   /// "Balans 5 daqiqaga yetadi" ogohlantirishi yuborilgan vaqt
-  warnedAt       DateTime?
-  status         SessionStatus  @default(ACTIVE)
-  endReason      String?
+  warnedAt        DateTime?
+  status          SessionStatus  @default(ACTIVE)
+  endReason       String?
+  /// Pauza: billing to'xtagan, PC qulf; davom ettirilganda paidUntil shuncha suriladi
+  pausedAt        DateTime?
+  /// Jami pauza vaqti, ms (agentga "samarali boshlanish" = startedAt + pausedMs)
+  pausedMs        Int            @default(0)
+  /// Xodim bergan bepul daqiqalar (jami) va hali ishlatilmagani — billing bularni 0 so'mdan yechadi
+  freeMinutes     Int            @default(0)
+  freeMinutesLeft Int            @default(0)
+  /// Qo'shimcha to'lovlar (jarima) jami, tiyin — totalCharged ichida
+  penaltyTotal    BigInt         @default(0)
 
   pc       Pc         @relation(fields: [pcId], references: [id])
   user     User?      @relation(fields: [userId], references: [id])

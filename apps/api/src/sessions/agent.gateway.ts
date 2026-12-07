@@ -149,7 +149,10 @@ export class AgentGateway
       };
       socket.emit(ServerToAgentEvent.Ready, ready);
 
-      if (active) {
+      if (active?.pausedAt) {
+        // Pauzadagi sessiya: PC qulf qoladi (davom ettirilganda session.start yuboriladi)
+        socket.emit(ServerToAgentEvent.PcLock, { maintenance: false });
+      } else if (active) {
         // Qayta ulanish: agentga joriy sessiya holati (paidUntil o'tgan bo'lsa agent qulflanadi)
         const wallet = active.userId
           ? await this.prisma.wallet.findUnique({ where: { userId: active.userId } })

@@ -301,6 +301,7 @@ function PcCard({
 }) {
   const { isManager, club } = useClub();
   const [menu, setMenu] = useState(false);
+  const [sessionDialog, setSessionDialog] = useState<SessionDialogMode | null>(null);
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
@@ -323,8 +324,19 @@ function PcCard({
     onSuccess: (s) => onEnded(s),
   });
 
-  const elapsed = session ? (now - Date.parse(session.startedAt)) / 1000 : 0;
-  const busy = command.isPending || maintenance.isPending || end.isPending;
+  const pauseResume = useClubMutation<'pause' | 'resume'>(
+    (op) => ({ path: `/pcs/${pc.id}/session/${op}` }),
+    { invalidate: ['pcs', 'activeSessions', 'sessions'], success: t('hall.done') },
+  );
+  const paused = !!session?.pausedAt;
+  // O'ynalgan vaqt: pauza vaqti hisobga olinmaydi, pauzada to'xtab turadi
+  const elapsed = session
+    ? ((session.pausedAt ? Date.parse(session.pausedAt) : now) -
+        Date.parse(session.startedAt) -
+        session.pausedMs) /
+      1000
+    : 0;
+  const busy = command.isPending || maintenance.isPending || end.isPending || pauseResume.isPending;
 
   const actions: { label: string; run: () => void; danger?: boolean; show: boolean }[] = [
     {
@@ -347,6 +359,26 @@ function PcCard({
       label: t('hall.endSession'),
       run: () => onConfirm({ text: t('hall.endConfirm', { n }), run: () => end.mutate() }),
       show: pc.status === 'IN_USE' && !!session,
+    },
+    {
+      label: paused ? t('hall.resume') : t('hall.pause'),
+      run: () => pauseResume.mutate(paused ? 'resume' : 'pause'),
+      show: pc.status === 'IN_USE' && !!session,
+    },
+    {
+      label: t('hall.addTime'),
+      run: () => setSessionDialog('addTime'),
+      show: !!session && session.payMode === 'CASH' && session.prepaidMinutes !== null,
+    },
+    {
+      label: t('hall.freeTime'),
+      run: () => setSessionDialog('free'),
+      show: isManager && !!session,
+    },
+    {
+      label: t('hall.penalty'),
+      run: () => setSessionDialog('penalty'),
+      show: !!session,
     },
     {
       label: t('hall.forceLock'),
@@ -470,7 +502,10 @@ function PcCard({
                 ? t('hall.cash')
                 : (session.user?.firstName ?? session.user?.phone ?? t('hall.wallet'))}
             </span>
-            <span className="tabular text-muted-foreground">{formatElapsed(elapsed)}</span>
+            <span className="tabular text-muted-foreground flex items-center gap-1.5">
+              {paused && <Badge tone="amber">{t('hall.paused')}</Badge>}
+              {formatElapsed(elapsed)}
+            </span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">
@@ -478,6 +513,14 @@ function PcCard({
             </span>
             <span className="tabular font-semibold">{formatSum(session.totalCharged)}</span>
           </div>
+          {(session.freeMinutes > 0 || session.penaltyTotal !== '0') && (
+            <div className="text-muted-foreground text-xs">
+              {session.freeMinutes > 0 && t('hall.freeGiven', { m: session.freeMinutes })}
+              {session.freeMinutes > 0 && session.penaltyTotal !== '0' && ' · '}
+              {session.penaltyTotal !== '0' &&
+                t('hall.penaltyGiven', { sum: formatSum(session.penaltyTotal) })}
+            </div>
+          )}
           {session.packageName ? (
             <div className="text-xs font-medium text-violet-600 dark:text-violet-400">
               {t('hall.packageSession', { name: session.packageName })}
@@ -561,6 +604,14 @@ function PcCard({
             </>
           )}
         </div>
+      )}
+      {sessionDialog && session && (
+        <SessionActionDialog
+          mode={sessionDialog}
+          pcId={pc.id}
+          n={n}
+          onClose={() => setSessionDialog(null)}
+        />
       )}
     </Card>
   );
@@ -708,6 +759,130 @@ function OpenCashDialog({
             </div>
           ))}
         {mode === 'open' && <p className="text-muted-foreground text-sm">{t('hall.untilExit')}</p>}
+      </div>
+    </Dialog>
+  );
+}
+
+type SessionDialogMode = 'addTime' | 'free' | 'penalty';
+
+/** Faol sessiya amali: vaqt qo'shish (daqiqa/summa), bepul daqiqa yoki qo'shimcha to'lov (sabab bilan). */
+function SessionActionDialog({
+  mode,
+  pcId,
+  n,
+  onClose,
+}: {
+  mode: SessionDialogMode;
+  pcId: string;
+  n: number;
+  onClose: () => void;
+}) {
+  const [bySum, setBySum] = useState(false);
+  const [minutes, setMinutes] = useState('');
+  const [sum, setSum] = useState('');
+  const [reason, setReason] = useState('');
+  const m = Number(minutes);
+  const tiyin = sumInputToTiyin(sum);
+  const minutesOk = /^\d{1,4}$/.test(minutes) && m >= 1 && m <= (mode === 'free' ? 600 : 1440);
+  const reasonOk = mode === 'addTime' || reason.trim().length >= 3;
+  const valid =
+    reasonOk && (mode === 'penalty' || (mode === 'addTime' && bySum) ? !!tiyin : minutesOk);
+  const run = useClubMutation<void>(
+    () => {
+      if (mode === 'addTime') {
+        return {
+          path: `/pcs/${pcId}/session/add-time`,
+          body: bySum ? { amount: tiyin } : { minutes: m },
+        };
+      }
+      if (mode === 'free') {
+        return {
+          path: `/pcs/${pcId}/session/free-time`,
+          body: { minutes: m, reason: reason.trim() },
+        };
+      }
+      return {
+        path: `/pcs/${pcId}/session/penalty`,
+        body: { amount: tiyin, reason: reason.trim() },
+      };
+    },
+    {
+      invalidate: ['pcs', 'activeSessions', 'sessions'],
+      success: t('hall.done'),
+      onSuccess: onClose,
+    },
+  );
+  const title =
+    mode === 'addTime'
+      ? t('hall.addTimeTitle', { n })
+      : mode === 'free'
+        ? t('hall.freeTimeTitle', { n })
+        : t('hall.penaltyTitle', { n });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button disabled={!valid} loading={run.isPending} onClick={() => run.mutate()}>
+            {t('common.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {mode === 'addTime' && (
+          <div className="border-border grid grid-cols-2 gap-1 rounded-xl border p-1">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                onClick={() => setBySum(v)}
+                className={cn(
+                  'rounded-lg py-1.5 text-sm font-semibold',
+                  bySum === v ? 'bg-primary text-white' : 'text-muted-foreground',
+                )}
+              >
+                {v ? t('hall.bySum') : t('hall.byMinutes')}
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === 'penalty' || (mode === 'addTime' && bySum) ? (
+          <Field
+            label={mode === 'penalty' ? t('hall.penaltySum') : t('hall.addSum')}
+            error={sum && !tiyin ? t('common.invalidSum') : null}
+          >
+            <Input
+              autoFocus
+              inputMode="decimal"
+              value={sum}
+              onChange={(e) => setSum(e.target.value)}
+            />
+          </Field>
+        ) : (
+          <Field
+            label={t('hall.minutesLabel')}
+            hint={mode === 'free' ? t('hall.freeHint') : undefined}
+          >
+            <Input
+              autoFocus
+              inputMode="numeric"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
+            />
+          </Field>
+        )}
+        {mode !== 'addTime' && (
+          <Field label={t('common.reason')} hint={t('common.reasonHint')}>
+            <Input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+        )}
       </div>
     </Dialog>
   );

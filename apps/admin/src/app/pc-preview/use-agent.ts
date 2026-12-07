@@ -188,7 +188,8 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
     socket.on(ServerToAgentEvent.PcUnlock, () => patch({ freeUnlock: true, maintenance: false }));
     socket.on(ServerToAgentEvent.PcLock, (raw: unknown) => {
       const p = pcLockSchema.parse(raw);
-      patch({ maintenance: p.maintenance, freeUnlock: false, session: undefined });
+      // Eski QR bekor qilingan: PC bo'shasa server yangisini yuboradi (pauzada — QR'siz qulf)
+      patch({ maintenance: p.maintenance, freeUnlock: false, session: undefined, qr: undefined });
     });
     socket.on(ServerToAgentEvent.SessionStart, (raw: unknown) => {
       const p = sessionStartSchema.parse(raw);

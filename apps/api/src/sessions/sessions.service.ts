@@ -391,6 +391,176 @@ export class SessionsService {
     });
   }
 
+  // ---------------------------------------------------------------- Xodim amallari
+
+  /** PC'dagi faol sessiya (yo'q bo'lsa 409). */
+  async activeOnPc(pcId: string): Promise<Session> {
+    const s = await this.prisma.session.findFirst({
+      where: { pcId, status: SessionStatus.ACTIVE },
+    });
+    if (!s) throw new ConflictException("Bu kompyuterda faol sessiya yo'q");
+    return s;
+  }
+
+  /** Sessiyani qulflab, keyingi amal uchun o'qiydi (tranzaksiya ichida, poygasiz). */
+  private async lockActive(tx: Prisma.TransactionClient, sessionId: string): Promise<Session> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
+    if (rows.length === 0) throw new ConflictException('Sessiya allaqachon yopilgan');
+    return tx.session.findUniqueOrThrow({ where: { id: sessionId } });
+  }
+
+  /** Agentga joriy sessiya holatini qayta yuborish (vaqt qo'shilganda, davom ettirilganda). */
+  private async resyncAgent(s: Session): Promise<void> {
+    const pc = await this.prisma.pc.findUniqueOrThrow({
+      where: { id: s.pcId },
+      select: { agentKeyHash: true },
+    });
+    const wallet = s.userId
+      ? await this.prisma.wallet.findUnique({ where: { userId: s.userId } })
+      : null;
+    this.realtime.toAgent(
+      s.pcId,
+      ServerToAgentEvent.SessionStart,
+      this.startPayload(s, (wallet?.balance ?? 0n) + (wallet?.bonusBalance ?? 0n), pc.agentKeyHash),
+    );
+  }
+
+  /**
+   * Pauza: billing to'xtaydi, PC qulflanadi (o'yinlar yopiladi), sessiya ochiq qoladi.
+   * Boshqa mijoz bu PC'da sessiya ocha olmaydi (PC band).
+   */
+  async pause(pcId: string): Promise<Session> {
+    const active = await this.activeOnPc(pcId);
+    const s = await this.prisma.$transaction(async (tx) => {
+      const cur = await this.lockActive(tx, active.id);
+      if (cur.pausedAt) throw new ConflictException('Sessiya allaqachon pauzada');
+      return tx.session.update({ where: { id: cur.id }, data: { pausedAt: this.clock.now() } });
+    });
+    this.realtime.toAgent(pcId, ServerToAgentEvent.PcLock, { maintenance: false });
+    this.emitSession(s);
+    return s;
+  }
+
+  /** Davom ettirish: pauzagacha qolgan to'langan vaqt saqlanadi, paidUntil suriladi. */
+  async resume(pcId: string): Promise<Session> {
+    if (!this.realtime.isAgentOnline(pcId)) {
+      throw new ConflictException('Kompyuter ulanmagan — yoqilgach davom ettiring');
+    }
+    const active = await this.activeOnPc(pcId);
+    const now = this.clock.now();
+    const s = await this.prisma.$transaction(async (tx) => {
+      const cur = await this.lockActive(tx, active.id);
+      if (!cur.pausedAt) throw new ConflictException('Sessiya pauzada emas');
+      const remaining = Math.max(0, cur.paidUntil.getTime() - cur.pausedAt.getTime());
+      return tx.session.update({
+        where: { id: cur.id },
+        data: {
+          pausedAt: null,
+          pausedMs: cur.pausedMs + (now.getTime() - cur.pausedAt.getTime()),
+          paidUntil: new Date(now.getTime() + remaining),
+        },
+      });
+    });
+    await this.resyncAgent(s);
+    this.emitSession(s);
+    return s;
+  }
+
+  /**
+   * Naqd sessiyaga vaqt qo'shish (mijoz qo'shimcha pul berdi). Faqat vaqti belgilangan
+   * (prepaidMinutes) sessiyalar uchun — "Chiqish"gacha sessiyada cheklov yo'q.
+   */
+  async addTime(pcId: string, input: { minutes?: number; amount?: bigint }): Promise<Session> {
+    const active = await this.activeOnPc(pcId);
+    const s = await this.prisma.$transaction(async (tx) => {
+      const cur = await this.lockActive(tx, active.id);
+      if (cur.payMode !== SessionPayMode.CASH) {
+        throw new ConflictException("Hamyon sessiyasiga vaqt qo'shilmaydi — mijoz balansini to'ldiring");
+      }
+      if (cur.prepaidMinutes === null) {
+        throw new ConflictException("Bu sessiya vaqtsiz («Chiqish»gacha) — vaqt qo'shish shart emas");
+      }
+      let minutes = input.minutes ?? 0;
+      if (input.amount !== undefined) {
+        const m = input.amount / cur.pricePerMinute;
+        if (m < 1n) throw new BadRequestException('Summa bir daqiqaga ham yetmaydi');
+        minutes = Number(m);
+      }
+      if (cur.prepaidMinutes + minutes > 24 * 60) {
+        throw new BadRequestException('Bir sessiya 24 soatdan oshmasin');
+      }
+      return tx.session.update({
+        where: { id: cur.id },
+        data: {
+          prepaidMinutes: cur.prepaidMinutes + minutes,
+          ...(input.amount !== undefined && {
+            prepaidAmount: (cur.prepaidAmount ?? 0n) + input.amount,
+          }),
+        },
+      });
+    });
+    if (!s.pausedAt) await this.resyncAgent(s);
+    this.emitSession(s);
+    return s;
+  }
+
+  /**
+   * Bepul daqiqalar: keyingi N daqiqa 0 so'mdan yechiladi. Naqd vaqtli sessiyada
+   * oldindan to'langan daqiqalar ham shuncha ko'payadi (bepul vaqt ularni yemasin).
+   */
+  async addFreeTime(pcId: string, minutes: number): Promise<Session> {
+    const active = await this.activeOnPc(pcId);
+    const s = await this.prisma.$transaction(async (tx) => {
+      const cur = await this.lockActive(tx, active.id);
+      return tx.session.update({
+        where: { id: cur.id },
+        data: {
+          freeMinutes: { increment: minutes },
+          freeMinutesLeft: { increment: minutes },
+          ...(cur.prepaidMinutes !== null && {
+            prepaidMinutes: Math.min(24 * 60, cur.prepaidMinutes + minutes),
+          }),
+        },
+      });
+    });
+    if (!s.pausedAt) await this.resyncAgent(s);
+    this.emitSession(s);
+    return s;
+  }
+
+  /**
+   * Qo'shimcha to'lov (jarima): sessiya summasiga qo'shiladi. Hamyon sessiyasida darhol
+   * hamyondan yechiladi (yetmasa 402); naqdda — sessiya yopilganda smenaga.
+   */
+  async addPenalty(pcId: string, amount: bigint): Promise<Session> {
+    const active = await this.activeOnPc(pcId);
+    const s = await this.prisma.$transaction(async (tx) => {
+      const cur = await this.lockActive(tx, active.id);
+      if (cur.payMode === SessionPayMode.WALLET) {
+        const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: cur.userId! } });
+        await this.wallets.debit(
+          {
+            walletId: wallet.id,
+            amount,
+            type: LedgerType.SESSION_CHARGE,
+            refId: cur.id,
+            clubId: cur.clubId,
+            idempotencyKey: 'session:' + cur.id + ':penalty:' + randomUUID(),
+          },
+          tx,
+        );
+      }
+      return tx.session.update({
+        where: { id: cur.id },
+        data: { totalCharged: { increment: amount }, penaltyTotal: { increment: amount } },
+      });
+    });
+    if (!s.pausedAt) await this.resyncAgent(s);
+    this.emitSession(s);
+    return s;
+  }
+
   // ---------------------------------------------------------------- Umumiy
 
   /**
@@ -451,6 +621,8 @@ export class SessionsService {
           include: { pc: { select: { agentKeyHash: true } } },
         });
 
+        // Pauza: billing to'xtagan (davom ettirilganda paidUntil suriladi)
+        if (s.pausedAt) return { kind: 'not_due' as const };
         const msToPaidUntil = s.paidUntil.getTime() - now.getTime();
         if (msToPaidUntil > CHARGE_LEAD_MS) return { kind: 'not_due' as const };
         // Agent uzilgan yoki paidUntil ancha o'tib ketgan (server to'xtagan edi) — agent qulflangan
@@ -469,14 +641,20 @@ export class SessionsService {
           },
         });
         const tariff = selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
-        const price = tariff ? pricePerMinute(tariff.pricePerHour) : s.pricePerMinute;
+        const tariffPrice = tariff ? pricePerMinute(tariff.pricePerHour) : s.pricePerMinute;
         const tariffId = tariff?.id ?? s.tariffId;
+        // Xodim bergan bepul daqiqa — 0 so'm (narx ko'rsatkichi tarifniki bo'lib qoladi)
+        const free = s.freeMinutesLeft > 0;
+        const price = free ? 0n : tariffPrice;
         let balance = 0n;
         if (s.payMode === SessionPayMode.CASH) {
           // Naqd: hamyon yo'q — daqiqa faqat hisoblanadi (summa smena yopilganda kassaga)
           if (s.prepaidMinutes !== null && s.chargedMinutes >= s.prepaidMinutes) {
             return { kind: 'prepaid_over' as const };
           }
+        } else if (free) {
+          const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
+          balance = wallet.balance + wallet.bonusBalance;
         } else {
           const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
           // Avval bonus, keyin asosiy hisob; agentga umumiy balans
@@ -499,8 +677,9 @@ export class SessionsService {
             chargedMinutes: minute,
             paidUntil: new Date(s.paidUntil.getTime() + MINUTE_MS),
             totalCharged: { increment: price },
-            pricePerMinute: price,
+            pricePerMinute: tariffPrice,
             tariffId,
+            ...(free && { freeMinutesLeft: { decrement: 1 } }),
           },
         });
         return {
@@ -655,7 +834,8 @@ export class SessionsService {
   ): SessionStartPayload {
     return {
       sessionId: session.id,
-      startedAt: session.startedAt.toISOString(),
+      // Pauza vaqti o'ynalgan vaqtga kirmaydi: agent "samarali boshlanish"dan hisoblaydi
+      startedAt: new Date(session.startedAt.getTime() + session.pausedMs).toISOString(),
       paidUntil: session.paidUntil.toISOString(),
       balance: balance.toString(),
       pricePerMinute: session.pricePerMinute.toString(),
@@ -689,6 +869,7 @@ export class SessionsService {
       totalCharged: s.totalCharged.toString(),
       paidUntil: s.paidUntil.toISOString(),
       endReason: s.endReason,
+      pausedAt: s.pausedAt?.toISOString() ?? null,
     });
   }
 }
