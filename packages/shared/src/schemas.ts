@@ -145,8 +145,18 @@ export const updatePcSchema = z
     /** Wake-on-LAN uchun tarmoq kartasi MAC manzili (agent ham yuboradi); null — o'chirish */
     macAddress: macAddressSchema.nullable(),
     /** Zal xaritasidagi katak; ikkalasi null — xaritadan olib tashlash */
-    mapX: z.number().int().min(0).max(HALL_MAP_COLS - 1).nullable(),
-    mapY: z.number().int().min(0).max(HALL_MAP_ROWS - 1).nullable(),
+    mapX: z
+      .number()
+      .int()
+      .min(0)
+      .max(HALL_MAP_COLS - 1)
+      .nullable(),
+    mapY: z
+      .number()
+      .int()
+      .min(0)
+      .max(HALL_MAP_ROWS - 1)
+      .nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak")
@@ -249,7 +259,10 @@ export const sessionAddTimeSchema = z
       .optional(),
     amount: positiveTiyinSchema.optional(),
   })
-  .refine((v) => (v.minutes === undefined) !== (v.amount === undefined), 'Daqiqa yoki summa (bittasi)');
+  .refine(
+    (v) => (v.minutes === undefined) !== (v.amount === undefined),
+    'Daqiqa yoki summa (bittasi)',
+  );
 export type SessionAddTimeInput = z.infer<typeof sessionAddTimeSchema>;
 
 /** Bepul daqiqalar (shu daqiqalar uchun pul yechilmaydi) — sabab majburiy */
@@ -301,6 +314,35 @@ export const customerAdjustSchema = z.object({
   requestId: z.uuid(),
 });
 export type CustomerAdjustInput = z.infer<typeof customerAdjustSchema>;
+
+/** Boshqa dasturdan (PanCafe, ClubTimer) mijozlarni import qilish: telefon, ism, balans (tiyin) */
+export const CUSTOMER_IMPORT_MAX_ROWS = 5000;
+export const customerImportSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        phone: z.string().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX formatida'),
+        name: z.string().trim().max(64).optional(),
+        /** Eski dasturdagi balans, tiyin (0 — balanssiz) */
+        balance: z
+          .string()
+          .regex(/^(0|[1-9]\d{0,13})$/)
+          .transform((v) => BigInt(v))
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(CUSTOMER_IMPORT_MAX_ROWS)
+    .refine(
+      (rows) => new Set(rows.map((r) => r.phone)).size === rows.length,
+      'Telefonlar takrorlanmasin',
+    ),
+  /** Qayta yuborilsa balans ikki marta qo'shilmaydi */
+  requestId: z.uuid(),
+  /** Manba (audit uchun): PanCafe, ClubTimer, boshqa */
+  source: z.string().trim().max(40).optional(),
+});
+export type CustomerImportInput = z.infer<typeof customerImportSchema>;
 
 // --- O'yinlar katalogi ---
 const gameFields = z.object({

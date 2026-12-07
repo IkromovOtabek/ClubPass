@@ -22,6 +22,7 @@ export const SUSPICIOUS_AUDIT_ACTIONS: readonly string[] = [
   'pcs.penalty',
   'shifts.withdraw',
   'customers.adjust',
+  'customers.import',
 ];
 
 export function isSuspiciousAudit(action: string): boolean {

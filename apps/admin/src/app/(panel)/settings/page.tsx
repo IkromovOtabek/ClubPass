@@ -29,6 +29,7 @@ import { SecurityCard } from '@/components/security-card';
 import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
 import { PricingCard } from './pricing-card';
+import { ImportCard } from './import-card';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
@@ -54,7 +55,7 @@ type Confirm = { text: string; run: () => void } | null;
 
 export default function SettingsPage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const { isManager } = useClub();
+  const { isManager, club } = useClub();
   return (
     <>
       <PageHeader title={t('settings.title')} icon={Settings} />
@@ -107,6 +108,9 @@ export default function SettingsPage() {
             span: 12,
             node: <PcsCard onConfirm={setConfirm} />,
           },
+          ...(club.role === 'OWNER'
+            ? [{ id: 'import', title: t('import.title'), span: 6, node: <ImportCard /> }]
+            : []),
           ...(isManager
             ? [
                 {

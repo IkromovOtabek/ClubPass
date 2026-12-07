@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { setupApp } from '../src/setup-app';
 import { WalletService } from '../src/wallet/wallet.service';
-import { createClubWithStaff } from './factories';
+import { buildContactResponse, buildInitData, createClubWithStaff } from './factories';
 
 describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => {
   let app: INestApplication;
@@ -188,5 +188,78 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
       where: { clubId: club.id, action: 'customers.adjust', suspicious: true },
     });
     expect(audit).toBe(3);
+  });
+
+  it("import: mijozlar va balanslar (faqat egasi, qayta yuborish bir marta); egasi Telegram orqali raqamini tasdiqlasa balans o'tadi", async () => {
+    const { club, owner, cashier, base } = await setup();
+    const n = String(randomInt(10_000_000, 99_999_999));
+    const phoneA = '+99890' + n.slice(0, 7);
+    const phoneB = '+99891' + n.slice(0, 7);
+    const requestId = randomUUID();
+    const body = {
+      rows: [
+        { phone: phoneA, name: 'Ali (PanCafe)', balance: '500000' },
+        { phone: phoneB, balance: '0' },
+      ],
+      requestId,
+      source: 'PanCafe',
+    };
+    await http
+      .post(base + '/customers/import')
+      .set(cashier)
+      .send(body)
+      .expect(403);
+    await http
+      .post(base + '/customers/import')
+      .set(owner)
+      .send({ ...body, rows: [body.rows[0], body.rows[0]] })
+      .expect(400);
+    const first = await http
+      .post(base + '/customers/import')
+      .set(owner)
+      .send(body)
+      .expect(201);
+    expect(first.body).toEqual({
+      total: 2,
+      created: 2,
+      existing: 0,
+      credited: 1,
+      totalCredited: '500000',
+    });
+    // Qayta yuborish — hech narsa qo'shilmaydi
+    const again = await http
+      .post(base + '/customers/import')
+      .set(owner)
+      .send(body)
+      .expect(201);
+    expect(again.body).toMatchObject({ created: 0, existing: 2, credited: 0, totalCredited: '0' });
+
+    const imported = await prisma.user.findUniqueOrThrow({
+      where: { phone: phoneA },
+      include: { wallet: true },
+    });
+    expect(imported).toMatchObject({ firstName: 'Ali (PanCafe)', telegramId: null });
+    expect(imported.wallet!.balance).toBe(500_000n);
+    const credit = await prisma.ledgerEntry.findFirstOrThrow({
+      where: { walletId: imported.wallet!.id },
+    });
+    expect(credit).toMatchObject({ type: 'MANUAL', clubId: club.id, amount: 500_000n });
+
+    // Mijoz Mini App'ni ochib, Telegram orqali shu raqamni tasdiqlaydi — balans uning hamyoniga
+    const tgId = randomInt(1, 2 ** 47);
+    const tma = { Authorization: 'tma ' + buildInitData({ id: tgId, first_name: 'Ali' }) };
+    const me = await http.get('/me').set(tma).expect(200);
+    const contact = buildContactResponse({ user_id: tgId, phone_number: phoneA.slice(1) });
+    await http.post('/me/phone').set(tma).send({ response: contact }).expect(200);
+    const wallet = await http.get('/me/wallet').set(tma).expect(200);
+    expect(wallet.body.balance).toBe('500000');
+    expect((await http.get('/me').set(tma).expect(200)).body.phone).toBe(phoneA);
+    const old = await prisma.user.findUniqueOrThrow({
+      where: { id: imported.id },
+      include: { wallet: true },
+    });
+    expect(old.phone).toBeNull();
+    expect(old.wallet!.balance).toBe(0n);
+    expect(me.body.id).not.toBe(imported.id);
   });
 });

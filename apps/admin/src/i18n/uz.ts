@@ -1113,6 +1113,25 @@ export const uz = {
   'map.unplaced': "{n} ta kompyuter xaritaga hali qo'yilmagan — «Joylashuvni tahrirlash»",
   'map.soon': '≤ {m} daqiqa qoldi',
   'map.issue': 'Nosozlik',
+  'import.title': 'Mijozlarni import qilish',
+  'import.hint':
+    "PanCafe, ClubTimer yoki Excel'dan CSV: telefon, ism, balans. Mijoz keyin Telegram orqali raqamini tasdiqlasa, balansi uning hamyoniga o'tadi",
+  'import.pick': 'CSV faylni tanlang',
+  'import.phone': 'Telefon ustuni',
+  'import.name': 'Ism ustuni',
+  'import.balance': "Balans ustuni (so'm)",
+  'import.source': 'Qaysi dasturdan',
+  'import.choose': 'Tanlang',
+  'import.none': "Yo'q",
+  'import.column': '{n}-ustun',
+  'import.summary': 'Import qilinadi: {ok} ta, xato qatorlar: {bad} ta, jami balans: {sum}',
+  'import.badRows': "Telefon noto'g'ri, takror yoki summa xato (qatorlar): {rows}",
+  'import.run': 'Import qilish',
+  'import.confirm':
+    '{n} ta mijoz import qilinadi va jami {sum} balans klub nomidan beriladi. Bu audit jurnaliga yoziladi. Davom etamizmi?',
+  'import.done': 'Import tugadi',
+  'import.result': 'Yangi: {created}, mavjud: {existing}, balans berildi: {credited} ta ({sum})',
+  'audit.action.customers.import': 'Mijozlar import qilindi',
 } as const;
 
 export type TextKey = keyof typeof uz;

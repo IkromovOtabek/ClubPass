@@ -36,6 +36,17 @@ export const uzPhoneSchema = z
   .transform((v) => v.replace(/[\s()-]/g, ''))
   .pipe(z.string().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX formatida'));
 
+/**
+ * Erkin yozilgan O'zbekiston raqamini `+998XXXXXXXXX` ko'rinishiga keltiradi (import uchun):
+ * `90 123 45 67`, `998901234567`, `+998 (90) 123-45-67`, `8 90 1234567`. Bo'lmasa null.
+ */
+export function normalizeUzPhone(raw: string): string | null {
+  let d = raw.replace(/\D/g, '');
+  if (d.length === 10 && d.startsWith('8')) d = d.slice(1);
+  if (d.length === 9) d = '998' + d;
+  return /^998\d{9}$/.test(d) ? '+' + d : null;
+}
+
 export const registerClubSchema = z.object({
   clubName: z.string().trim().min(2).max(120),
   address: z.string().trim().max(255).optional(),

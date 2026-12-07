@@ -155,6 +155,72 @@ export class CustomersService {
     return { amount, customer: toCustomerDto(user) };
   }
 
+  /**
+   * Boshqa dasturdan mijozlarni import qilish (egasi). Telefon bo'yicha: yo'q bo'lsa yangi mijoz
+   * (Telegram'siz — keyin Mini App'da raqamini tasdiqlasa, balansi Telegram hamyoniga o'tadi),
+   * bor bo'lsa — o'sha. Balans MANUAL yozuv bilan klub nomidan; `import:<club>:<requestId>:<tel>`
+   * kaliti qayta yuborishda ikki marta qo'shmaydi.
+   */
+  async importCustomers(
+    clubId: string,
+    rows: { phone: string; name?: string; balance?: bigint }[],
+    requestId: string,
+  ) {
+    let created = 0;
+    let existing = 0;
+    let credited = 0;
+    let totalCredited = 0n;
+    for (const row of rows) {
+      let user = await this.prisma.user.findUnique({
+        where: { phone: row.phone },
+        include: { wallet: true },
+      });
+      if (user) {
+        existing++;
+        if (!user.wallet) {
+          await this.prisma.wallet.create({ data: { userId: user.id } });
+          user = await this.prisma.user.findUniqueOrThrow({
+            where: { id: user.id },
+            include: { wallet: true },
+          });
+        }
+      } else {
+        try {
+          user = await this.prisma.user.create({
+            data: { phone: row.phone, firstName: row.name || null, wallet: { create: {} } },
+            include: { wallet: true },
+          });
+          created++;
+        } catch (err) {
+          if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'))
+            throw err;
+          user = await this.prisma.user.findUniqueOrThrow({
+            where: { phone: row.phone },
+            include: { wallet: true },
+          });
+          existing++;
+        }
+      }
+      if (row.balance && row.balance > 0n) {
+        const key = 'import:' + clubId + ':' + requestId + ':' + row.phone;
+        const before = await this.prisma.ledgerEntry.count({ where: { idempotencyKey: key } });
+        await this.wallets.credit({
+          walletId: user.wallet!.id,
+          amount: row.balance,
+          type: LedgerType.MANUAL,
+          refId: requestId,
+          clubId,
+          idempotencyKey: key,
+        });
+        if (before === 0) {
+          credited++;
+          totalCredited += row.balance;
+        }
+      }
+    }
+    return { total: rows.length, created, existing, credited, totalCredited };
+  }
+
   private async result(paymentId: string, userId: string) {
     const [payment, user] = await Promise.all([
       this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } }),

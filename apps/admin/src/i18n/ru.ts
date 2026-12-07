@@ -1109,4 +1109,23 @@ export const ru: Dictionary = {
   'map.unplaced': 'Компьютеров не на карте: {n} — «Редактировать расстановку»',
   'map.soon': 'Осталось ≤ {m} мин',
   'map.issue': 'Неисправность',
+  'import.title': 'Импорт клиентов',
+  'import.hint':
+    'CSV из PanCafe, ClubTimer или Excel: телефон, имя, баланс. Когда клиент подтвердит номер через Telegram, баланс перейдёт в его кошелёк',
+  'import.pick': 'Выберите CSV-файл',
+  'import.phone': 'Столбец телефона',
+  'import.name': 'Столбец имени',
+  'import.balance': 'Столбец баланса (сум)',
+  'import.source': 'Из какой программы',
+  'import.choose': 'Выберите',
+  'import.none': 'Нет',
+  'import.column': 'Столбец {n}',
+  'import.summary': 'Будет импортировано: {ok}, ошибочных строк: {bad}, общий баланс: {sum}',
+  'import.badRows': 'Неверный/повторный телефон или сумма (строки): {rows}',
+  'import.run': 'Импортировать',
+  'import.confirm':
+    'Будет импортировано клиентов: {n}, от имени клуба начислится баланс {sum}. Это записывается в аудит. Продолжить?',
+  'import.done': 'Импорт завершён',
+  'import.result': 'Новых: {created}, существующих: {existing}, начислено: {credited} ({sum})',
+  'audit.action.customers.import': 'Импорт клиентов',
 };

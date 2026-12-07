@@ -3,9 +3,11 @@ import { ApiTags } from '@nestjs/swagger';
 import {
   cashTopupSchema,
   customerAdjustSchema,
+  customerImportSchema,
   customerSearchQuerySchema,
   type CashTopupInput,
   type CustomerAdjustInput,
+  type CustomerImportInput,
   type CustomerSearchQuery,
 } from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
@@ -52,5 +54,16 @@ export class CustomersController {
     @Body(new ZodValidationPipe(customerAdjustSchema)) body: CustomerAdjustInput,
   ) {
     return this.customers.adjust(clubId, userId, body.amount, body.requestId);
+  }
+
+  /** Boshqa dasturdan (PanCafe, ClubTimer) mijozlar va balanslarni import qilish — faqat egasi. */
+  @Post('import')
+  @AdminAuth('OWNER')
+  @ApiZodBody(customerImportSchema)
+  import(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body(new ZodValidationPipe(customerImportSchema)) body: CustomerImportInput,
+  ) {
+    return this.customers.importCustomers(clubId, body.rows, body.requestId);
   }
 }
