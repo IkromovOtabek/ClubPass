@@ -133,7 +133,9 @@ describe('Audit jurnali (e2e)', () => {
     try {
       await prisma.$executeRaw`UPDATE "AuditLog" SET "data" = '{"i": 999}' WHERE "seq" = ${row.seq}`;
     } finally {
-      await prisma.$executeRawUnsafe('ALTER TABLE "AuditLog" ENABLE TRIGGER "AuditLog_append_only"');
+      await prisma.$executeRawUnsafe(
+        'ALTER TABLE "AuditLog" ENABLE TRIGGER "AuditLog_append_only"',
+      );
     }
     expect(await audit.verify(club.id)).toEqual({
       ok: false,

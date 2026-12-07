@@ -21,7 +21,11 @@ describe('hardwareChanged', () => {
 describe('deviceInfoSchema / agentEnrollSchema', () => {
   it('MAC normallashadi, ulanish turi standart UNKNOWN', () => {
     const v = deviceInfoSchema.parse({ hostname: 'PC-1', macAddress: 'aa-bb-cc-dd-ee-ff' });
-    expect(v).toEqual({ hostname: 'PC-1', macAddress: 'AA:BB:CC:DD:EE:FF', connectionType: 'UNKNOWN' });
+    expect(v).toEqual({
+      hostname: 'PC-1',
+      macAddress: 'AA:BB:CC:DD:EE:FF',
+      connectionType: 'UNKNOWN',
+    });
   });
 
   it("bo'sh token — tokensiz o'rnatish", () => {

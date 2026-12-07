@@ -1,54 +1,461 @@
 <!doctype html>
-<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClubPass brendi</title>
-<style>
-:root{--bg:#0b0d14;--card:#141824;--text:#e8ecf5;--muted:#8a93a8;--line:#222a3b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:40px 16px}
-.wrap{max-width:1040px;margin:0 auto}h1{font-size:26px;margin:0}h2{font-size:15px;color:var(--muted);font-weight:600;margin:36px 0 12px;text-transform:uppercase;letter-spacing:.06em}
-p{color:var(--muted);line-height:1.6;font-size:14px;margin:6px 0 0}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-.tile{border-radius:18px;padding:36px;display:flex;align-items:center;justify-content:center;gap:14px;min-height:170px;border:1px solid var(--line)}
-.dark{background:#0e111a}.light{background:#f4f6fb;color:#0b0d14}.grad{background:linear-gradient(135deg,#00D4FF,#3B6BFF 55%,#7C3AED);border:0}
-.word{font-weight:800;font-size:40px;letter-spacing:-.02em}.word b{background:linear-gradient(90deg,#00B8E6,#7C3AED);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
-.grad .word b{background:none;color:#fff;-webkit-text-fill-color:#fff}.grad .word{color:#fff}
-.mk{width:64px;height:64px}.m{width:64px;height:64px}
-.sizes{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap}.sizes div{text-align:center;color:var(--muted);font-size:12px}
-.app{border-radius:22%;box-shadow:0 12px 30px rgba(59,107,255,.35)}
-.sw{display:flex;gap:12px;flex-wrap:wrap}.sw div{width:150px;border-radius:14px;overflow:hidden;border:1px solid var(--line);font-size:12px}.sw span{display:block;height:70px}.sw p{margin:0;padding:10px 12px;color:var(--text)}
-.cons{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.cons div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:13px;color:var(--muted);line-height:1.55}.cons b{color:var(--text);display:block;margin-bottom:4px}
-</style></head><body><div class="wrap">
-<h1>ClubPass — yangilangan logo</h1>
-<p>Nom o'zgarmadi. Belgi qayta chizildi: "C" halqasi — klub, ichidagi QR modul — telefon bilan skanerlab kirish, ochiq tomondan chiqayotgan kichik kvadrat — "pass", ya'ni o'tish. Kichik o'lchamda (16 px) ham o'qiladigan qalin chiziqlar.</p>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClubPass brendi</title>
+    <style>
+      :root {
+        --bg: #0b0d14;
+        --card: #141824;
+        --text: #e8ecf5;
+        --muted: #8a93a8;
+        --line: #222a3b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          Inter,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        padding: 40px 16px;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 15px;
+        color: var(--muted);
+        font-weight: 600;
+        margin: 36px 0 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      p {
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+        margin: 6px 0 0;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      }
+      .tile {
+        border-radius: 18px;
+        padding: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        min-height: 170px;
+        border: 1px solid var(--line);
+      }
+      .dark {
+        background: #0e111a;
+      }
+      .light {
+        background: #f4f6fb;
+        color: #0b0d14;
+      }
+      .grad {
+        background: linear-gradient(135deg, #00d4ff, #3b6bff 55%, #7c3aed);
+        border: 0;
+      }
+      .word {
+        font-weight: 800;
+        font-size: 40px;
+        letter-spacing: -0.02em;
+      }
+      .word b {
+        background: linear-gradient(90deg, #00b8e6, #7c3aed);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        font-weight: 800;
+      }
+      .grad .word b {
+        background: none;
+        color: #fff;
+        -webkit-text-fill-color: #fff;
+      }
+      .grad .word {
+        color: #fff;
+      }
+      .mk {
+        width: 64px;
+        height: 64px;
+      }
+      .m {
+        width: 64px;
+        height: 64px;
+      }
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        gap: 22px;
+        flex-wrap: wrap;
+      }
+      .sizes div {
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .app {
+        border-radius: 22%;
+        box-shadow: 0 12px 30px rgba(59, 107, 255, 0.35);
+      }
+      .sw {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .sw div {
+        width: 150px;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        font-size: 12px;
+      }
+      .sw span {
+        display: block;
+        height: 70px;
+      }
+      .sw p {
+        margin: 0;
+        padding: 10px 12px;
+        color: var(--text);
+      }
+      .cons {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .cons div {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      .cons b {
+        color: var(--text);
+        display: block;
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>ClubPass — yangilangan logo</h1>
+      <p>
+        Nom o'zgarmadi. Belgi qayta chizildi: "C" halqasi — klub, ichidagi QR modul — telefon bilan
+        skanerlab kirish, ochiq tomondan chiqayotgan kichik kvadrat — "pass", ya'ni o'tish. Kichik
+        o'lchamda (16 px) ham o'qiladigan qalin chiziqlar.
+      </p>
 
-<h2>Asosiy ko'rinish</h2>
-<div class="grid">
-<div class="tile dark"><svg class="mk" viewBox="0 0 64 64"><defs><linearGradient id="g1" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g1)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><span class="word">Club<b>Pass</b></span></div>
-<div class="tile light"><svg class="mk" viewBox="0 0 64 64"><defs><linearGradient id="g2" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g2)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><span class="word">Club<b>Pass</b></span></div>
-<div class="tile grad"><span style="--on:#3B6BFF;color:#fff"><svg class="m" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="currentColor"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="var(--on)" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="var(--on)" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="var(--on)"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="var(--on)"/></svg></span><span class="word">Club<b>Pass</b></span></div>
-</div>
+      <h2>Asosiy ko'rinish</h2>
+      <div class="grid">
+        <div class="tile dark">
+          <svg class="mk" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g1" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g1)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><span class="word">Club<b>Pass</b></span>
+        </div>
+        <div class="tile light">
+          <svg class="mk" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g2" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g2)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><span class="word">Club<b>Pass</b></span>
+        </div>
+        <div class="tile grad">
+          <span style="--on: #3b6bff; color: #fff"
+            ><svg class="m" viewBox="0 0 64 64">
+              <rect width="64" height="64" rx="16" fill="currentColor" />
+              <path
+                d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+                fill="none"
+                stroke="var(--on)"
+                stroke-width="7"
+                stroke-linecap="round"
+              />
+              <rect
+                x="25.5"
+                y="25.5"
+                width="13"
+                height="13"
+                rx="3.2"
+                fill="none"
+                stroke="var(--on)"
+                stroke-width="3"
+              />
+              <rect x="30" y="30" width="4" height="4" rx="1" fill="var(--on)" />
+              <rect x="48" y="29" width="6" height="6" rx="1.6" fill="var(--on)" /></svg></span
+          ><span class="word">Club<b>Pass</b></span>
+        </div>
+      </div>
 
-<h2>Ilova belgisi va favicon</h2>
-<div class="tile dark sizes" style="justify-content:flex-start">
-<div><svg class="app" style="width:120px;height:120px" viewBox="0 0 64 64"><defs><linearGradient id="g3" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g3)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><br>iOS / Android</div>
-<div><svg style="width:64px;height:64px" viewBox="0 0 64 64"><defs><linearGradient id="g4" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g4)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><br>64 px</div>
-<div><svg style="width:32px;height:32px" viewBox="0 0 64 64"><defs><linearGradient id="g5" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g5)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><br>32 px</div>
-<div><svg style="width:16px;height:16px" viewBox="0 0 64 64"><defs><linearGradient id="g6" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#00D4FF"/><stop offset=".55" stop-color="#3B6BFF"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g6)"/><rect width="64" height="32" rx="16" fill="#fff" opacity=".08"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="#fff" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="#fff"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9"/></svg><br>16 px</div>
-<div style="--on:#0e111a;color:#e8ecf5"><svg class="m" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="currentColor"/><path d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4" fill="none" stroke="var(--on)" stroke-width="7" stroke-linecap="round"/><rect x="25.5" y="25.5" width="13" height="13" rx="3.2" fill="none" stroke="var(--on)" stroke-width="3"/><rect x="30" y="30" width="4" height="4" rx="1" fill="var(--on)"/><rect x="48" y="29" width="6" height="6" rx="1.6" fill="var(--on)"/></svg><br>Bir rangli</div>
-</div>
+      <h2>Ilova belgisi va favicon</h2>
+      <div class="tile dark sizes" style="justify-content: flex-start">
+        <div>
+          <svg class="app" style="width: 120px; height: 120px" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g3" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g3)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><br />iOS / Android
+        </div>
+        <div>
+          <svg style="width: 64px; height: 64px" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g4" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g4)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><br />64 px
+        </div>
+        <div>
+          <svg style="width: 32px; height: 32px" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g5" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g5)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><br />32 px
+        </div>
+        <div>
+          <svg style="width: 16px; height: 16px" viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="g6" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#00D4FF" />
+                <stop offset=".55" stop-color="#3B6BFF" />
+                <stop offset="1" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#g6)" />
+            <rect width="64" height="32" rx="16" fill="#fff" opacity=".08" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="#fff" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="#fff" opacity=".9" /></svg
+          ><br />16 px
+        </div>
+        <div style="--on: #0e111a; color: #e8ecf5">
+          <svg class="m" viewBox="0 0 64 64">
+            <rect width="64" height="64" rx="16" fill="currentColor" />
+            <path
+              d="M44.4 19.6A17.5 17.5 0 1 0 44.4 44.4"
+              fill="none"
+              stroke="var(--on)"
+              stroke-width="7"
+              stroke-linecap="round"
+            />
+            <rect
+              x="25.5"
+              y="25.5"
+              width="13"
+              height="13"
+              rx="3.2"
+              fill="none"
+              stroke="var(--on)"
+              stroke-width="3"
+            />
+            <rect x="30" y="30" width="4" height="4" rx="1" fill="var(--on)" />
+            <rect x="48" y="29" width="6" height="6" rx="1.6" fill="var(--on)" /></svg
+          ><br />Bir rangli
+        </div>
+      </div>
 
-<h2>Ranglar</h2>
-<div class="sw">
-<div><span style="background:#00D4FF"></span><p>Moviy · #00D4FF</p></div>
-<div><span style="background:#3B6BFF"></span><p>Ko'k · #3B6BFF</p></div>
-<div><span style="background:#7C3AED"></span><p>Binafsha · #7C3AED</p></div>
-<div><span style="background:#0B0D14"></span><p>Fon · #0B0D14</p></div>
-</div>
+      <h2>Ranglar</h2>
+      <div class="sw">
+        <div>
+          <span style="background: #00d4ff"></span>
+          <p>Moviy · #00D4FF</p>
+        </div>
+        <div>
+          <span style="background: #3b6bff"></span>
+          <p>Ko'k · #3B6BFF</p>
+        </div>
+        <div>
+          <span style="background: #7c3aed"></span>
+          <p>Binafsha · #7C3AED</p>
+        </div>
+        <div>
+          <span style="background: #0b0d14"></span>
+          <p>Fon · #0B0D14</p>
+        </div>
+      </div>
 
-<h2>Qoidalar</h2>
-<div class="cons">
-<div><b>Bo'sh joy</b>Belgi atrofida kamida uning balandligining 1/4 qismicha bo'sh joy qoldiring.</div>
-<div><b>Shrift</b>Yozuv — Inter ExtraBold (800), harflar oralig'i −2%. "Pass" gradient bilan.</div>
-<div><b>Taqiqlangan</b>Belgini cho'zish, burish, gradient yo'nalishini o'zgartirish, soya yoki kontur qo'shish.</div>
-<div><b>Fayllar</b>clubpass-mark.svg (belgi), clubpass-logo.svg (belgi + yozuv), admin favicon: apps/admin/src/app/icon.svg.</div>
-</div>
-</div></body></html>
+      <h2>Qoidalar</h2>
+      <div class="cons">
+        <div>
+          <b>Bo'sh joy</b>Belgi atrofida kamida uning balandligining 1/4 qismicha bo'sh joy
+          qoldiring.
+        </div>
+        <div>
+          <b>Shrift</b>Yozuv — Inter ExtraBold (800), harflar oralig'i −2%. "Pass" gradient bilan.
+        </div>
+        <div>
+          <b>Taqiqlangan</b>Belgini cho'zish, burish, gradient yo'nalishini o'zgartirish, soya yoki
+          kontur qo'shish.
+        </div>
+        <div>
+          <b>Fayllar</b>clubpass-mark.svg (belgi), clubpass-logo.svg (belgi + yozuv), admin favicon:
+          apps/admin/src/app/icon.svg.
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -85,11 +85,9 @@ export class AuditInterceptor implements NestInterceptor {
         ? resolver(req)
         : (resolver ?? controllerAuditName(ctx.getClass().name) + '.' + ctx.getHandler().name);
 
-    return next.handle().pipe(
-      mergeMap((result) =>
-        from(this.write(req, clubId, action, result).then(() => result)),
-      ),
-    );
+    return next
+      .handle()
+      .pipe(mergeMap((result) => from(this.write(req, clubId, action, result).then(() => result))));
   }
 
   private async write(req: Request, clubId: string, action: string, result: unknown) {

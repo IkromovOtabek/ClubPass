@@ -24,13 +24,15 @@ describe('Zal xaritasi (e2e)', () => {
     await app?.close();
   });
 
-  it("PC katakka joylanadi; band katak 409; koordinatalar birga beriladi; xaritadan olinadi", async () => {
+  it('PC katakka joylanadi; band katak 409; koordinatalar birga beriladi; xaritadan olinadi', async () => {
     const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
     const other = await createClubWithStaff(prisma, 'OWNER');
     const zone = await prisma.zone.create({ data: { clubId: club.id, name: 'Z' } });
     const otherZone = await prisma.zone.create({ data: { clubId: other.club.id, name: 'Z' } });
     const [a, b] = await Promise.all(
-      [1, 2].map((number) => prisma.pc.create({ data: { clubId: club.id, zoneId: zone.id, number } })),
+      [1, 2].map((number) =>
+        prisma.pc.create({ data: { clubId: club.id, zoneId: zone.id, number } }),
+      ),
     );
     await prisma.pc.create({
       data: { clubId: other.club.id, zoneId: otherZone.id, number: 1, mapX: 3, mapY: 4 },

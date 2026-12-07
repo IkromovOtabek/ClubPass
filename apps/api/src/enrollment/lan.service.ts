@@ -162,6 +162,6 @@ export class LanService {
       },
     });
     this.realtime.pcInfo(pcId, clubId);
-    if (changed) this.logger.warn('PC ' + pcId + ' apparati o\'zgardi');
+    if (changed) this.logger.warn('PC ' + pcId + " apparati o'zgardi");
   }
 }

@@ -53,7 +53,10 @@ export type SetPinInput = z.infer<typeof setPinSchema>;
 /** Qulfni ochish: PIN (o'rnatilgan bo'lsa) yoki parol */
 export const panelUnlockSchema = z
   .object({
-    pin: z.string().regex(/^\d{4,6}$/).optional(),
+    pin: z
+      .string()
+      .regex(/^\d{4,6}$/)
+      .optional(),
     password: z.string().min(1).max(128).optional(),
   })
   .refine((v) => !!v.pin !== !!v.password, 'PIN yoki parol (bittasi)');

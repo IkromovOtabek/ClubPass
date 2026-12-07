@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
 
 /** RFC 6238 TOTP: 30 soniyalik qadam, 6 raqam, HMAC-SHA1 (Google Authenticator va boshqalar bilan mos). */
 export const TOTP_STEP_SEC = 30;
@@ -93,14 +100,21 @@ export function otpauthUrl(secretB32: string, account: string, issuer = 'ClubPas
 
 /** Sirni bazada shifrlab saqlash: "v1:<iv>:<tag>:<ct>" (base64), kalit — sha256('totp:' + JWT_SECRET). */
 function key(appSecret: string): Buffer {
-  return createHash('sha256').update('totp:' + appSecret).digest();
+  return createHash('sha256')
+    .update('totp:' + appSecret)
+    .digest();
 }
 
 export function encryptSecret(plain: string, appSecret: string): string {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key(appSecret), iv);
   const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
-  return ['v1', iv.toString('base64'), c.getAuthTag().toString('base64'), ct.toString('base64')].join(':');
+  return [
+    'v1',
+    iv.toString('base64'),
+    c.getAuthTag().toString('base64'),
+    ct.toString('base64'),
+  ].join(':');
 }
 
 export function decryptSecret(stored: string, appSecret: string): string {

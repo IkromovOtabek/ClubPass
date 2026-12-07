@@ -4,14 +4,14 @@ Klub kompyuterini qulflaydi, QR ko'rsatadi, server buyrug'i bilan ochadi/yopadi.
 
 ## Tuzilma
 
-| Loyiha                      | Platforma                     | Vazifasi                                                                                                          |
-| --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama                             |
-| `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot                |
+| Loyiha                      | Platforma                     | Vazifasi                                                                                                                             |
+| --------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/ClubPass.Core`         | net8.0 (har qanday OS)        | Socket.IO aloqa, holat mashinasi (`AgentCore`), `paidUntil` imzosi, PIN, IPC, sozlama                                                |
+| `src/ClubPass.Service`      | Windows xizmati (SYSTEM)      | Server bilan aloqa, Shell watchdog'i, named pipe, Task Manager siyosati, o'yinlarni yopish, reboot                                   |
 | `src/ClubPass.Shell`        | WPF (foydalanuvchi sessiyasi) | Neon dizayn: qulf ekrani (QR / ilovani yuklab olish QR'i), o'yinlar (guruhlar), o'ng panel, ogohlantirishlar, klaviatura hook'i, PIN |
-| `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                                          |
-| `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                                  |
-| `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                                             |
+| `tests/ClubPass.Core.Tests` | xUnit                         | Yadro testlari (imzo/PIN vektorlari Node server kodidan)                                                                             |
+| `tools/ClubPass.DevAgent`   | net8.0 konsol                 | Yadroni Windows'siz, haqiqiy server bilan sinash                                                                                     |
+| `installer/`                |                               | `ClubPass.iss` (Inno Setup), `build.ps1`, `publish.sh`, `install.ps1`                                                                |
 
 WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `ProtocolParityTests` tekshiradi.
 

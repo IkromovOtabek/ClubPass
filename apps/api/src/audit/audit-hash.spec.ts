@@ -27,7 +27,9 @@ describe('audit hash', () => {
     expect(auditHash('1'.repeat(64), base)).not.toBe(h);
     expect(auditHash(AUDIT_GENESIS, { ...base, action: 'staff.remove' })).not.toBe(h);
     expect(auditHash(AUDIT_GENESIS, { ...base, data: { body: { a: 'y', b: 1 } } })).not.toBe(h);
-    expect(auditHash(AUDIT_GENESIS, { ...base, createdAt: new Date(base.createdAt.getTime() + 1) })).not.toBe(h);
+    expect(
+      auditHash(AUDIT_GENESIS, { ...base, createdAt: new Date(base.createdAt.getTime() + 1) }),
+    ).not.toBe(h);
   });
 
   it('maxfiy maydonlarni yashiradi va BigInt/uzun satrni tozalaydi', () => {

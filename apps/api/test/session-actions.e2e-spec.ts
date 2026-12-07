@@ -199,7 +199,10 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       .set(cashier)
       .send({ amount: String(PER_MIN * 4n + 50n) })
       .expect(200);
-    expect(byAmount.body).toMatchObject({ prepaidMinutes: 9, prepaidAmount: String(PER_MIN * 4n + 50n) });
+    expect(byAmount.body).toMatchObject({
+      prepaidMinutes: 9,
+      prepaidAmount: String(PER_MIN * 4n + 50n),
+    });
     await http
       .post(pcPath + '/session/add-time')
       .set(cashier)
@@ -218,7 +221,11 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
 
     // Vaqtsiz naqd sessiya
     const u2 = waitFor(agent, 'unlocked');
-    await http.post(pcPath + '/cash-session').set(cashier).send({}).expect(201);
+    await http
+      .post(pcPath + '/cash-session')
+      .set(cashier)
+      .send({})
+      .expect(201);
     await u2;
     await http
       .post(pcPath + '/session/add-time')
@@ -298,7 +305,10 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       .set(cashier)
       .send({ amount: '500000', reason: 'Quloqchin sindi' })
       .expect(200);
-    expect(p.body).toMatchObject({ penaltyTotal: '500000', totalCharged: String(500_000n + PER_MIN) });
+    expect(p.body).toMatchObject({
+      penaltyTotal: '500000',
+      totalCharged: String(500_000n + PER_MIN),
+    });
     const ended = await http
       .post(pcPath + '/session/end')
       .set(cashier)
@@ -312,7 +322,7 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     void pc;
   });
 
-  it("narx qoidalari: naqd summa yaxlitlanadi, doimiy mijozga chegirma, tarif hafta kunlari", async () => {
+  it('narx qoidalari: naqd summa yaxlitlanadi, doimiy mijozga chegirma, tarif hafta kunlari', async () => {
     const { club, auth, cashier, agent, pcPath, base } = await setup();
     await http.patch(base).set(cashier).send({ cashRounding: '50000' }).expect(403);
     await http.patch(base).set(auth).send({ cashRounding: '12345' }).expect(400);
@@ -324,7 +334,11 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
 
     // Naqd: 1 daqiqa (100 tiyin) → 500 so'mga yaxlitlanadi
     const u1 = waitFor(agent, 'unlocked');
-    await http.post(pcPath + '/cash-session').set(cashier).send({}).expect(201);
+    await http
+      .post(pcPath + '/cash-session')
+      .set(cashier)
+      .send({})
+      .expect(201);
     await u1;
     const nextQr = waitFor(agent, 'qr');
     const ended = await http

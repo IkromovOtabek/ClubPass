@@ -83,7 +83,11 @@ export class AuthService {
   }
 
   /** 2FA kodi: xatolar parol xatolari bilan bitta hisoblagichda. */
-  async twoFactor(challenge: string, code: string, ip: string | null): Promise<{ accessToken: string }> {
+  async twoFactor(
+    challenge: string,
+    code: string,
+    ip: string | null,
+  ): Promise<{ accessToken: string }> {
     let payload: TwoFactorJwtPayload;
     try {
       payload = await this.jwt.verifyAsync<TwoFactorJwtPayload>(challenge);

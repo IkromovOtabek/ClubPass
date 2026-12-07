@@ -35,13 +35,7 @@ import type { AdminPrincipal } from './auth.types';
 import { AdminAuth, CurrentAdmin, MANAGERS } from './decorators';
 import { LoginLockService } from './login-lock.service';
 import { hashPassword, verifyPassword } from './password';
-import {
-  decryptSecret,
-  encryptSecret,
-  generateTotpSecret,
-  otpauthUrl,
-  verifyTotp,
-} from './totp';
+import { decryptSecret, encryptSecret, generateTotpSecret, otpauthUrl, verifyTotp } from './totp';
 
 const ipOf = (req: Request) => clientIp(req.socket.remoteAddress, req.headers);
 

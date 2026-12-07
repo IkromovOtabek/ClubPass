@@ -7,11 +7,11 @@ Agent ikki qismdan iborat:
 
 Ikkalasi ham faqat **Windows**'da ishlaydi. Mac'da ularni yig'ish (build) va sinash mumkin. Ekranni Mac'da ko'rishning ikki yo'li bor: brauzerdagi nusxa yoki Windows virtual mashinasi.
 
-| Maqsad | Qayerda | Vaqt |
-|---|---|---|
-| Dizayn va jarayonni tez ko'rish | Mac, brauzer (`/pc-preview`) | 2 daqiqa |
+| Maqsad                           | Qayerda                                            | Vaqt         |
+| -------------------------------- | -------------------------------------------------- | ------------ |
+| Dizayn va jarayonni tez ko'rish  | Mac, brauzer (`/pc-preview`)                       | 2 daqiqa     |
 | Haqiqiy Windows ilovasini sinash | Mac + Windows virtual mashina (UTM yoki Parallels) | 30–40 daqiqa |
-| Klubdagi haqiqiy kompyuter | Windows PC (x64) | 15 daqiqa |
+| Klubdagi haqiqiy kompyuter       | Windows PC (x64)                                   | 15 daqiqa    |
 
 ---
 
@@ -80,7 +80,7 @@ Tayyor arm64 paket: `~/Desktop/ClubPassAgent-win-arm64.zip`.
 
 ## 2. Mac + Windows virtual mashina (sinov)
 
-*Virtual mashina (VM)* — Mac ichida oynada ishlaydigan alohida Windows kompyuter.
+_Virtual mashina (VM)_ — Mac ichida oynada ishlaydigan alohida Windows kompyuter.
 
 ### 2.1. Windows'ni o'rnatish (siz)
 
@@ -217,15 +217,15 @@ Qadamlar 2.3–2.7 bilan bir xil, farqi quyidagilarda:
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 ```
 
-| Muammo | Yechim |
-|---|---|
-| Qulf ekranida "ClubPass xizmati bilan aloqa yo'q" | Administrator akkauntida `Get-Service ClubPass` — xizmat `Running` bo'lishi kerak. Ishlamasa: `Start-Service ClubPass`. |
-| "Server bilan aloqa yo'q" | Windows brauzerida `<server>/health` ochilyaptimi? Mac firewall'ini va `pnpm dev` ishlab turganini tekshiring. |
-| Kod ishlamadi | Kod 10 daqiqa va bir marta amal qiladi — admin paneldan yangisini oling. |
-| Qulf ekranidan chiqib bo'lmayapti | Ctrl+Shift+F12 → PIN. PIN o'rnatilmagan bo'lsa: Ctrl+Alt+Del → Switch user → administrator akkaunti. |
-| Ovozli ogohlantirish yo'q | Signal baribir chalinadi. Ruscha ovoz odatda bor; o'zbekcha uchun Windows'ga turkcha ovoz o'rnating: Settings → Time & language → Speech → Add voices → Türkçe. |
-| Fon rasmi chiqmadi | Admin → Sozlamalar → fon. Rasm serverdan (`/assets/<id>`) yuklanadi, shuning uchun server manzili to'g'ri bo'lishi kerak. |
-| Loglar | Event Viewer → Windows Logs → Application, manba `ClubPass`. |
+| Muammo                                            | Yechim                                                                                                                                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qulf ekranida "ClubPass xizmati bilan aloqa yo'q" | Administrator akkauntida `Get-Service ClubPass` — xizmat `Running` bo'lishi kerak. Ishlamasa: `Start-Service ClubPass`.                                         |
+| "Server bilan aloqa yo'q"                         | Windows brauzerida `<server>/health` ochilyaptimi? Mac firewall'ini va `pnpm dev` ishlab turganini tekshiring.                                                  |
+| Kod ishlamadi                                     | Kod 10 daqiqa va bir marta amal qiladi — admin paneldan yangisini oling.                                                                                        |
+| Qulf ekranidan chiqib bo'lmayapti                 | Ctrl+Shift+F12 → PIN. PIN o'rnatilmagan bo'lsa: Ctrl+Alt+Del → Switch user → administrator akkaunti.                                                            |
+| Ovozli ogohlantirish yo'q                         | Signal baribir chalinadi. Ruscha ovoz odatda bor; o'zbekcha uchun Windows'ga turkcha ovoz o'rnating: Settings → Time & language → Speech → Add voices → Türkçe. |
+| Fon rasmi chiqmadi                                | Admin → Sozlamalar → fon. Rasm serverdan (`/assets/<id>`) yuklanadi, shuning uchun server manzili to'g'ri bo'lishi kerak.                                       |
+| Loglar                                            | Event Viewer → Windows Logs → Application, manba `ClubPass`.                                                                                                    |
 
 ---
 

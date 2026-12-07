@@ -5,7 +5,11 @@ describe('csv', () => {
   it("ajratgichni aniqlaydi va qo'shtirnoqlarni o'qiydi", () => {
     expect(detectDelimiter('a;b;c\n1;2;3')).toBe(';');
     expect(detectDelimiter('a,b\n1,2')).toBe(',');
-    expect(parseCsv('﻿Tel;Ism;Balans\r\n"90 123 45 67";"Ali ""Pro""";12 500\n\n998901112233;Vali;0\n')).toEqual([
+    expect(
+      parseCsv(
+        '\uFEFFTel;Ism;Balans\r\n"90 123 45 67";"Ali ""Pro""";12 500\n\n998901112233;Vali;0\n',
+      ),
+    ).toEqual([
       ['Tel', 'Ism', 'Balans'],
       ['90 123 45 67', 'Ali "Pro"', '12 500'],
       ['998901112233', 'Vali', '0'],

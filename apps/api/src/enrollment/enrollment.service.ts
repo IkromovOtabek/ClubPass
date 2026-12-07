@@ -7,12 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  EnrollmentStatus,
-  PcStatus,
-  Prisma,
-  type PcEnrollment,
-} from '@prisma/client';
+import { EnrollmentStatus, PcStatus, Prisma, type PcEnrollment } from '@prisma/client';
 import {
   AGENT_PAIRING_ALPHABET,
   AGENT_PAIRING_CODE_LENGTH,
@@ -206,7 +201,10 @@ export class EnrollmentService {
           clubId,
           OR: [
             { status: EnrollmentStatus.PENDING },
-            { status: { in: [EnrollmentStatus.APPROVED, EnrollmentStatus.REJECTED] }, decidedAt: { gt: since } },
+            {
+              status: { in: [EnrollmentStatus.APPROVED, EnrollmentStatus.REJECTED] },
+              decidedAt: { gt: since },
+            },
           ],
         },
         orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
@@ -241,7 +239,9 @@ export class EnrollmentService {
       !row.claimExpiresAt ||
       row.claimExpiresAt <= this.clock.now()
     ) {
-      throw new GoneException("Kod noto'g'ri yoki muddati o'tgan — kompyuter ekranidagi yangi kodni kiriting");
+      throw new GoneException(
+        "Kod noto'g'ri yoki muddati o'tgan — kompyuter ekranidagi yangi kodni kiriting",
+      );
     }
     const updated = await this.prisma.pcEnrollment.update({
       where: { id: row.id },
@@ -252,7 +252,12 @@ export class EnrollmentService {
     return updated;
   }
 
-  async approve(clubId: string, enrollmentId: string, input: ApproveEnrollmentInput, staffUserId: string) {
+  async approve(
+    clubId: string,
+    enrollmentId: string,
+    input: ApproveEnrollmentInput,
+    staffUserId: string,
+  ) {
     const res = await this.approveOne(clubId, enrollmentId, input, staffUserId);
     this.realtime.enrollmentChanged(clubId);
     return res;
@@ -322,7 +327,9 @@ export class EnrollmentService {
         const target = await tx.pc.findFirst({ where: { id: input.pcId, clubId } });
         if (!target) throw new NotFoundException('Kompyuter topilmadi');
         if (target.status === PcStatus.IN_USE) {
-          throw new ConflictException("Band kompyuterga bog'lab bo'lmaydi — sessiya tugashini kuting");
+          throw new ConflictException(
+            "Band kompyuterga bog'lab bo'lmaydi — sessiya tugashini kuting",
+          );
         }
         pc = await tx.pc.update({ where: { id: target.id }, data: pcData });
       } else {
@@ -404,7 +411,9 @@ export class EnrollmentService {
       status: row.status,
       claimCode: row.status === EnrollmentStatus.UNCLAIMED ? row.claimCode : null,
       claimExpiresAt:
-        row.status === EnrollmentStatus.UNCLAIMED ? (row.claimExpiresAt?.toISOString() ?? null) : null,
+        row.status === EnrollmentStatus.UNCLAIMED
+          ? (row.claimExpiresAt?.toISOString() ?? null)
+          : null,
       clubName: club?.name ?? null,
       agentKey,
       pcId: row.pcId,

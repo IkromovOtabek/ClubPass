@@ -44,7 +44,10 @@ export const auditQuerySchema = z.object({
   to: dateOnly.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Oldingi sahifaning oxirgi yozuvi `seq`i */
-  cursor: z.string().regex(/^\d{1,19}$/).optional(),
+  cursor: z
+    .string()
+    .regex(/^\d{1,19}$/)
+    .optional(),
 });
 export type AuditQuery = z.infer<typeof auditQuerySchema>;
 

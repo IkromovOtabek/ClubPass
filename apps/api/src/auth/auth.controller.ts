@@ -32,10 +32,7 @@ export class AuthController {
   @ApiZodBody(adminLoginSchema)
   @ApiOkResponse({ description: '{ accessToken } yoki { twoFactorRequired, challenge }' })
   @ApiTooManyRequestsResponse({ description: "Juda ko'p urinish yoki hisob vaqtincha bloklangan" })
-  login(
-    @Req() req: Request,
-    @Body(new ZodValidationPipe(adminLoginSchema)) body: AdminLoginInput,
-  ) {
+  login(@Req() req: Request, @Body(new ZodValidationPipe(adminLoginSchema)) body: AdminLoginInput) {
     return this.auth.adminLogin(
       body.login,
       body.password,

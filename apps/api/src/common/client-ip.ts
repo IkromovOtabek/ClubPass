@@ -16,7 +16,10 @@ function isLoopback(ip: string | null): boolean {
  * hisobga olinadi — aks holda sarlavhani istalgan kishi soxtalashtirishi mumkin.
  * Zanjir o'ngdan chapga o'qiladi, loopback manzillar o'tkazib yuboriladi.
  */
-export function clientIp(remoteAddress: string | undefined, headers: IncomingHttpHeaders): string | null {
+export function clientIp(
+  remoteAddress: string | undefined,
+  headers: IncomingHttpHeaders,
+): string | null {
   const remote = normalizeIp(remoteAddress);
   if (!isLoopback(remote)) return remote;
   const xff = headers['x-forwarded-for'];

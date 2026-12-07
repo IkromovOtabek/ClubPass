@@ -29,7 +29,14 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
     }),
   ],
   controllers: [AuthController, AdminPrefsController, AdminSecurityController],
-  providers: [AuthService, LoginLockService, AdminJwtGuard, ClubRolesGuard, SuperAdminGuard, TelegramAuthGuard],
+  providers: [
+    AuthService,
+    LoginLockService,
+    AdminJwtGuard,
+    ClubRolesGuard,
+    SuperAdminGuard,
+    TelegramAuthGuard,
+  ],
   exports: [
     JwtModule,
     AdminJwtGuard,

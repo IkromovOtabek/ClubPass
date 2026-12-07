@@ -194,9 +194,7 @@ function EnableDialog({ onClose }: { onClose: () => void }) {
         <li>{t('security.step3')}</li>
       </ol>
       {!setup && !error && <Spinner />}
-      {qr && (
-        <img src={qr} alt="QR" className="mx-auto mb-2 h-44 w-44 rounded-md bg-white p-2" />
-      )}
+      {qr && <img src={qr} alt="QR" className="mx-auto mb-2 h-44 w-44 rounded-md bg-white p-2" />}
       {setup && (
         <p className="text-muted-foreground mb-3 text-center font-mono text-xs break-all select-all">
           {setup.secret}
