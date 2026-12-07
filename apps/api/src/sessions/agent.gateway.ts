@@ -29,6 +29,7 @@ import {
   type AgentReadyPayload,
   agentAppUsageSchema,
   agentScreenshotSchema,
+  parsePcSecurity,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
@@ -109,6 +110,7 @@ export class AgentGateway
               name: true,
               agentPinHash: true,
               pcBackground: true,
+              pcSecurity: true,
               status: true,
               trialEndsAt: true,
             },
@@ -152,6 +154,7 @@ export class AgentGateway
           adminPin: parseAgentPin(pc.club.agentPinHash),
           background: pc.club.pcBackground,
           blockedApps: await this.programs.blockedNames(pc.clubId),
+          pcSecurity: parsePcSecurity(pc.club.pcSecurity),
         },
       };
       socket.emit(ServerToAgentEvent.Ready, ready);

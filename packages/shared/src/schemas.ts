@@ -3,6 +3,7 @@ import { actionReason } from './security';
 import { CASH_ROUNDING_STEPS, discountTiersSchema, weekdaysMaskSchema } from './pricing';
 import { nonNegativeTiyinSchema } from './loyalty';
 import { positiveTiyinSchema } from './money';
+import { pcSecuritySchema } from './pc-security';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
 
 // --- Auth ---
@@ -39,6 +40,8 @@ export const updateClubSchema = z
       .transform((v) => BigInt(v)),
     /** Doimiy mijoz chegirmasi: [{hours, pct}] (bo'sh — o'chiq) */
     discountTiers: discountTiersSchema,
+    /** Mijoz kompyuterlari xavfsizlik siyosati */
+    pcSecurity: pcSecuritySchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");

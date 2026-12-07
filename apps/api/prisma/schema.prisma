@@ -271,6 +271,8 @@ model Club {
   cashRounding          BigInt     @default(0)
   /// Doimiy mijoz chegirmasi: [{hours, pct}] — shu klubda o'ynagan soatlariga qarab (hamyon sessiyalari)
   discountTiers         Json?
+  /// Mijoz kompyuterlari xavfsizlik siyosati (pcSecuritySchema); null — standart (STANDARD)
+  pcSecurity            Json?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 

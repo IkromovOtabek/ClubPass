@@ -10,7 +10,49 @@ public sealed record AgentPin(string Salt, int Iterations, string Hash);
 
 /// <summary>Background: tayyor fon kaliti (neon, aurora…), `asset:&lt;uuid&gt;` (yuklangan rasm) yoki https havola; null — standart</summary>
 /// <summary>BlockedApps — taqiqlangan dasturlar (normallashgan nom); null — o'zgarmagan (oldingisi qoladi)</summary>
-public sealed record AgentConfigPayload(AgentPin? AdminPin, string? Background = null, IReadOnlyList<string>? BlockedApps = null);
+/// <summary>PcSecurity — xavfsizlik siyosati; null — o'zgarmagan (oldingisi qoladi)</summary>
+public sealed record AgentConfigPayload(
+    AgentPin? AdminPin,
+    string? Background = null,
+    IReadOnlyList<string>? BlockedApps = null,
+    PcSecurityPolicy? PcSecurity = null);
+
+/// <summary>
+/// Klub kompyuterlari xavfsizlik siyosati (`pcSecuritySchema` — packages/shared/src/pc-security.ts).
+/// Texnik rejimda hammasi vaqtincha o'chadi.
+/// </summary>
+public sealed record PcSecurityPolicy(
+    bool BlockSystemTools,
+    bool RestrictShell,
+    bool HideDrives,
+    bool BlockUsbStorage,
+    bool AppAllowlist,
+    bool LockAdminAccounts,
+    IReadOnlyList<string> AllowedApps)
+{
+    /// <summary>Server javobi kelmaguncha (birinchi ishga tushish) — serverdagi standart bilan bir xil</summary>
+    public static readonly PcSecurityPolicy Default = new(
+        BlockSystemTools: true,
+        RestrictShell: true,
+        HideDrives: true,
+        BlockUsbStorage: false,
+        AppAllowlist: false,
+        LockAdminAccounts: false,
+        AllowedApps: []);
+
+    /// <summary>Hech qanday cheklov yo'q (texnik rejim)</summary>
+    public static readonly PcSecurityPolicy Off = new(false, false, false, false, false, false, []);
+
+    public bool Equivalent(PcSecurityPolicy other) =>
+        other is not null
+        && BlockSystemTools == other.BlockSystemTools
+        && RestrictShell == other.RestrictShell
+        && HideDrives == other.HideDrives
+        && BlockUsbStorage == other.BlockUsbStorage
+        && AppAllowlist == other.AppAllowlist
+        && LockAdminAccounts == other.LockAdminAccounts
+        && AllowedApps.SequenceEqual(other.AllowedApps);
+}
 
 public sealed record AgentReadyPayload(
     string PcId,
@@ -159,7 +201,8 @@ public sealed record AgentHealthPayload(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? RamUsedPct,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Mouse,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Keyboard,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PingMs);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PingMs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AdminSession = null);
 
 public sealed record SessionEndRequestPayload(string SessionId);
 

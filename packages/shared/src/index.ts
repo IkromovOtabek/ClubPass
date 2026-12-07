@@ -9,6 +9,7 @@ export * from './loyalty';
 export * from './money';
 export * from './news';
 export * from './platform';
+export * from './pc-security';
 export * from './pricing';
 export * from './schemas';
 export * from './security';

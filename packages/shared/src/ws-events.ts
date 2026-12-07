@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pcSecuritySchema } from './pc-security';
 
 /** WebSocket hodisalari (PLAN.md, 9-bo'lim). Nomlar va payload sxemalari faqat shu yerda. */
 export const WsNamespace = {
@@ -145,6 +146,8 @@ export const agentConfigSchema = z.object({
   background: z.string().nullable().optional(),
   /** Taqiqlangan dasturlar (EXE nomi, `.exe`siz, kichik harf) — agent darhol yopadi */
   blockedApps: z.array(z.string()).optional(),
+  /** Xavfsizlik siyosati; yo'q — o'zgarmagan (agent oldingisini saqlaydi) */
+  pcSecurity: pcSecuritySchema.optional(),
 });
 export type AgentConfigPayload = z.infer<typeof agentConfigSchema>;
 
@@ -307,6 +310,8 @@ export const agentHealthSchema = z.object({
   mouse: z.boolean().optional(),
   keyboard: z.boolean().optional(),
   pingMs: z.number().int().min(0).max(60_000).optional(),
+  /** Kirgan Windows foydalanuvchisi administrator va cheklovlar qo'llanmagan (himoyasiz) */
+  adminSession: z.boolean().optional(),
 });
 export type AgentHealthPayload = z.infer<typeof agentHealthSchema>;
 
@@ -317,6 +322,7 @@ export const PcIssueValues = [
   'NO_MOUSE',
   'NO_KEYBOARD',
   'SLOW_NET',
+  'ADMIN_SESSION',
 ] as const;
 export type PcIssue = (typeof PcIssueValues)[number];
 
@@ -330,6 +336,7 @@ export function pcIssues(h: Omit<AgentHealthPayload, 'macAddress'> | null | unde
   if (h.mouse === false) out.push('NO_MOUSE');
   if (h.keyboard === false) out.push('NO_KEYBOARD');
   if (h.pingMs !== undefined && h.pingMs >= 150) out.push('SLOW_NET');
+  if (h.adminSession === true) out.push('ADMIN_SESSION');
   return out;
 }
 

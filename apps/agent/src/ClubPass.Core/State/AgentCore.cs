@@ -51,6 +51,10 @@ public sealed class AgentCore
     /// <summary>Taqiqlangan dasturlar (normallashgan nomlar) — xizmat foydalanuvchi sessiyasida yopadi</summary>
     private IReadOnlySet<string> _blockedApps = new HashSet<string>();
 
+    /// <summary>Xavfsizlik siyosati (server yubormaguncha — oxirgi saqlangan yoki standart)</summary>
+    private PcSecurityPolicy _security = PcSecurityPolicy.Default;
+    private PcSecurityPolicy? _pendingSecurity;
+
     /// <summary>Suhbat tabi ochiq — kelgan javob o'qilgan hisoblanadi</summary>
     private bool _chatOpen;
 
@@ -84,6 +88,24 @@ public sealed class AgentCore
         }
     }
 
+    public PcSecurityPolicy Security
+    {
+        get
+        {
+            lock (_gate) return _security;
+        }
+    }
+
+    /// <summary>Server yangi xavfsizlik siyosatini yubordi (avvalgisidan farqli) — xizmat qo'llaydi va saqlaydi</summary>
+    public event Action<PcSecurityPolicy>? SecurityChanged;
+
+    /// <summary>Ishga tushishda: oxirgi saqlangan siyosat (server bilan aloqa bo'lmasa ham himoya turadi)</summary>
+    public void RestoreSecurity(PcSecurityPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        lock (_gate) _security = policy;
+    }
+
     public ChatView Chat
     {
         get
@@ -115,6 +137,7 @@ public sealed class AgentCore
         _pc = p;
         _adminPin = p.Config.AdminPin;
         SetBlockedApps(p.Config.BlockedApps);
+        SetSecurity(p.Config.PcSecurity);
         _maintenance = p.Status == PcStatus.Maintenance;
         // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
         if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
@@ -135,6 +158,7 @@ public sealed class AgentCore
     {
         _adminPin = p.AdminPin;
         SetBlockedApps(p.BlockedApps);
+        SetSecurity(p.PcSecurity);
         _view = _view with { PinConfigured = _adminPin is not null, Background = p.Background };
     });
 
@@ -303,6 +327,19 @@ public sealed class AgentCore
         _blockedApps = names.Select(AppPolicy.Normalize).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>null — server yubormadi: siyosat o'zgarmaydi. Hodisa Mutate oxirida, lock'dan tashqarida.</summary>
+    private void SetSecurity(PcSecurityPolicy? policy)
+    {
+        if (policy is null) return;
+        var normalized = policy with
+        {
+            AllowedApps = (policy.AllowedApps ?? []).Select(AppPolicy.Normalize).Where(n => n.Length > 0).Distinct().ToList(),
+        };
+        if (normalized.Equivalent(_security)) return;
+        _security = normalized;
+        _pendingSecurity = normalized;
+    }
+
     // ------------------------------------------------------------ Lokal amallar
 
     /// <summary>Mijoz "Tugatish"ni bosdi — serverga yuboriladigan sessionId (yo'q bo'lsa null).</summary>
@@ -427,6 +464,7 @@ public sealed class AgentCore
         ShellView before, after;
         ChatView chatBefore, chatAfter;
         AgentEffect? effect;
+        PcSecurityPolicy? security;
         lock (_gate)
         {
             before = _view;
@@ -436,9 +474,12 @@ public sealed class AgentCore
             chatAfter = _chat;
             effect = _pendingEffect;
             _pendingEffect = null;
+            security = _pendingSecurity;
+            _pendingSecurity = null;
         }
         if (!Equals(before, after)) ViewChanged?.Invoke(after);
         if (!ReferenceEquals(chatBefore, chatAfter) && !Equals(chatBefore, chatAfter)) ChatChanged?.Invoke(chatAfter);
         if (effect is { } e) Effect?.Invoke(e);
+        if (security is not null) SecurityChanged?.Invoke(security);
     }
 }

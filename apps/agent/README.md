@@ -30,7 +30,7 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
   PIN hash'i (PBKDF2) agentga keladi — offline ham ishlaydi; 5 xato → 5 daqiqa blok.
 - **O'yin ish stoli:** mijoz (oddiy) akkauntida xizmat `HKU\<sid>\...\Winlogon\Shell`ni ClubPass Shell'ga qo'yadi —
   keyingi kirishdan boshlab Windows ish stoli/taskbar o'rniga faqat katalogdagi o'yinlar (admin `POST /clubs/:id/games`).
-  Administrator akkauntiga tegilmaydi. Texnik rejimda "Windows ish stoli (Explorer)" tugmasi bor.
+  Administrator akkauntiga — faqat `lockAdminAccounts` bilan. Texnik rejimda "Windows ish stoli (Explorer)" tugmasi bor.
 - **Dizayn (Neon)** — `/pc-preview` bilan bir xil: chap tepada UZ | RU, soat/sana, internet tezligi va ping
   (`GET /health` + `GET /agent/speedtest`, 30 s); fon — admin tanlagan (`Club.pcBackground`, rasm `/assets/<id>`).
   Qulf ekranida "iOS va Android ilovasini yuklab olish" tugmasi QR'ni `/app/download`ga almashtiradi.
@@ -43,14 +43,31 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
   (EN/RU/UZ). Registry'ga yozilmaydi; sessiya tugaganda dastlabki qiymatlar qaytariladi.
 - **Ogohlantirish:** qolgan vaqt 30/20/10 daqiqadan o'tganda signal + ovoz (SAPI: ru — rus ovozi, uz — turkcha
   ovoz bo'lsa, bo'lmasa faqat signal) va ekran tepasida 8 soniyalik neon xabar (`TimeAlerts.cs`).
-- **Dasturlar nazorati:** admin taqiqlagan dasturlar (`agent.config.blockedApps`) har 5 s da yopiladi (texnik rejimdan tashqari);
-  har daqiqada ishlayotgan dasturlar ro'yxati serverga (`agent.appUsage`); admin buyrug'i bilan jarayonni yopish (`pc.killProcess`).
+- **Xavfsizlik siyosati** (`agent.config.pcSecurity`, admin «Kompyuter xavfsizligi»; `security.json`da saqlanadi — server
+  bo'lmasa ham ishlaydi). Texnik rejimda hammasi vaqtincha o'chadi. Qatlamlar:
+  1. **Jarayonlar nazorati** (`AppGuard` + Core `ProcessGuard`, har 2 s, Toolhelp snapshot + to'liq yo'l): taqiqlangan ro'yxat;
+     `blockSystemTools` — cmd/PowerShell/regedit/Task Manager/mmc/skript xostlari/masofaviy boshqaruv; `restrictShell` —
+     explorer, Sozlamalar; `appAllowlist` — faqat Windows papkasi, katalog o'yinlari papkalari (+ ular ishga tushirgan
+     jarayonlar, launcher yopilsa ham eslab qolinadi) va `allowedApps`. Downloads/Desktop/Documents/Temp/Public, Windows'ning
+     yoziladigan ichki papkalari va fleshkadan hech narsa ishlamaydi; `clubpass*` nomi faqat o'rnatilgan papkadan ishonchli.
+  2. **Windows siyosatlari** (`SystemPolicy`, `HKU\<sid>`): Task Manager/Lock/parol (doim), `DisableRegistryTools` + `DisableCMD=2`,
+     Explorer `NoRun/NoControlPanel/NoWinKeys/NoLogoff/...`, `NoDrives`+`NoViewOnDrive`, `RemovableStorageDevices\Deny_All`,
+     HKLM `HideFastUserSwitching`. Faqat shu qiymatlar boshqariladi; `cleanup` hammasini olib tashlaydi.
+  3. **Administrator akkaunti:** `lockAdminAccounts` + PIN bo'lsa unga ham shu cheklovlar va ish stoli almashtirish; aks holda
+     tegilmaydi va `agent.health.adminSession=true` → admin panelda «Administrator akkaunti — himoyasiz».
+- **Dasturlar statistikasi:** har daqiqada ishlayotgan dasturlar ro'yxati serverga (`agent.appUsage`); admin buyrug'i bilan jarayonni yopish (`pc.killProcess`).
 - **Ekran rasmi:** admin so'raganda (`pc.screenshot`) xizmat Shell'dan IPC orqali so'raydi, Shell asosiy monitorni JPEG qilib
   qaytaradi (`ScreenCapture.cs`); rasm diskka yozilmaydi.
 - Sessiya tugagach foydalanuvchi sessiyasidagi jarayonlar yopiladi (Windows qobig'i va `KeepProcesses` ro'yxatidan tashqari).
 
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
-(auto-logon) yoqilgan. Administrator akkaunti bilan xizmatni to'xtatish va siyosatlarni o'zgartirish mumkin.
+(auto-logon) yoqilgan — `install.ps1 -ClientUser ClubPass` o'zi yaratadi (tasodifiy parol LSA sirida). Administrator akkaunti
+bilan xizmatni to'xtatish va siyosatlarni o'zgartirish mumkin — shuning uchun mijoz unda o'tirmasin.
+
+**Jismoniy himoya (dastur qila olmaydigan):** BIOS/UEFI paroli; yuklash faqat tizim diskidan (USB/PXE o'chiq, Secure Boot);
+Windows administrator paroli kuchli va mijozga noma'lum; ixtiyoriy — diskni har qayta yuklashda tiklash (Reboot Restore,
+Shadow Defender, Deep Freeze); korpus qulflangan. Muammo bo'lsa: texnik rejim (Ctrl+Shift+F12 → PIN) yoki boshqa
+administrator akkaunti / Xavfsiz rejim orqali `ClubPass.Service.exe cleanup`.
 
 Qadamma-qadam o'rnatish (Mac, Windows VM, klub kompyuteri): [QOLLANMA.md](QOLLANMA.md).
 

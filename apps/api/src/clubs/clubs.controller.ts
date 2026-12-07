@@ -19,6 +19,7 @@ import {
   updateClubSchema,
   type CreateBranchInput,
   type UpdateClubInput,
+  parsePcSecurity,
 } from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
@@ -46,6 +47,7 @@ const clubSelect = {
   require2fa: true,
   cashRounding: true,
   discountTiers: true,
+  pcSecurity: true,
   createdAt: true,
 } as const;
 
@@ -66,10 +68,16 @@ export class ClubsController {
 
   /** PIN hash'i javobga chiqmaydi — faqat o'rnatilganmi; holat sinov muddati bilan hisoblanadi. */
   private toClubDto<
-    T extends { agentPinHash: string | null; status: ClubStatus; trialEndsAt: Date | null },
-  >({ agentPinHash, ...rest }: T) {
+    T extends {
+      agentPinHash: string | null;
+      status: ClubStatus;
+      trialEndsAt: Date | null;
+      pcSecurity: unknown;
+    },
+  >({ agentPinHash, pcSecurity, ...rest }: T) {
     return {
       ...rest,
+      pcSecurity: parsePcSecurity(pcSecurity),
       hasAgentPin: agentPinHash !== null,
       accessState: clubAccessState(rest, this.clock.now()),
     };
@@ -218,6 +226,23 @@ export class ClubsController {
         throw new BadRequestException("Avval o'zingiz uchun 2FA'ni yoqing");
       }
     }
+    // Admin akkauntini qulflash faqat PIN bilan (aks holda texnik rejimga kirib bo'lmaydi)
+    if (body.pcSecurity?.lockAdminAccounts) {
+      const pinSet =
+        body.agentPin !== undefined
+          ? body.agentPin !== null
+          : (
+              await this.prisma.club.findUniqueOrThrow({
+                where: { id: clubId },
+                select: { agentPinHash: true },
+              })
+            ).agentPinHash !== null;
+      if (!pinSet) {
+        throw new BadRequestException(
+          "Administrator akkauntini cheklashdan oldin texnik rejim PIN'ini o'rnating",
+        );
+      }
+    }
     const { agentPin, discountTiers, ...rest } = body;
     const data = {
       ...rest,
@@ -240,10 +265,15 @@ export class ClubsController {
         where: { clubId, ...(assetId && { id: { not: assetId } }) },
       });
     }
-    if (agentPin !== undefined || body.pcBackground !== undefined) {
+    if (
+      agentPin !== undefined ||
+      body.pcBackground !== undefined ||
+      body.pcSecurity !== undefined
+    ) {
       this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
         adminPin: parseAgentPin(club.agentPinHash),
         background: club.pcBackground,
+        ...(body.pcSecurity !== undefined && { pcSecurity: parsePcSecurity(club.pcSecurity) }),
       });
     }
     return this.toClubDto(club);

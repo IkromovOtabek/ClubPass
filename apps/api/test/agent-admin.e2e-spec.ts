@@ -4,6 +4,7 @@ import { LedgerType, SessionStatus } from '@prisma/client';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
+import { DEFAULT_PC_SECURITY } from '@clubpass/shared';
 import { FakeAgent } from '../scripts/fake-agent.lib';
 import { AppModule } from '../src/app.module';
 import { verifyAgentPin } from '../src/clubs/agent-pin';
@@ -258,7 +259,12 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
     it("PIN hash'i agentga ready va agent.config orqali boradi, javobda faqat hasAgentPin", async () => {
       const { agentKey, auth, club } = await setup();
       const agent = await connect(agentKey);
-      expect(agent.config).toEqual({ adminPin: null, background: null, blockedApps: [] });
+      expect(agent.config).toEqual({
+        adminPin: null,
+        background: null,
+        blockedApps: [],
+        pcSecurity: DEFAULT_PC_SECURITY,
+      });
 
       const config = waitFor<{ adminPin: { salt: string; iterations: number; hash: string } }>(
         agent,

@@ -36,7 +36,9 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = "ClubPass");
 builder.Logging.AddEventLog(o => o.SourceName = "ClubPass");
 builder.Services.AddSingleton(store);
+builder.Services.AddSingleton(new SecurityStore(Paths.SecurityFile));
 builder.Services.AddSingleton<SystemPolicy>();
+builder.Services.AddSingleton<AppGuard>();
 builder.Services.AddSingleton<HealthProbe>();
 builder.Services.AddSingleton<HardwareInfo>();
 builder.Services.AddSingleton<ShellWatchdog>();
@@ -161,6 +163,8 @@ namespace ClubPass.Service
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ClubPass");
 
         public static string SettingsFile => Path.Combine(DataDir, "agent.json");
+
+        public static string SecurityFile => Path.Combine(DataDir, "security.json");
     }
 
     /// <summary>Agent kaliti DPAPI (LocalMachine) bilan shifrlanadi; fayl ACL'i — faqat SYSTEM va adminlar.</summary>

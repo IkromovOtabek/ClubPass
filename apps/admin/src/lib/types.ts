@@ -12,6 +12,8 @@ export type PcHealth = PcHealthPayload['health'];
 export type StaffRole = 'OWNER' | 'ADMIN' | 'CASHIER';
 export type PcStatus = 'OFFLINE' | 'IDLE' | 'IN_USE' | 'MAINTENANCE';
 export type PayMode = 'WALLET' | 'CASH';
+import type { PcSecurity } from '@clubpass/shared';
+
 export type SessionStatus = 'ACTIVE' | 'ENDED' | 'FORCE_ENDED';
 
 export interface Club {
@@ -39,6 +41,8 @@ export interface Club {
   cashRounding: string;
   /** Doimiy mijoz chegirmasi */
   discountTiers: { hours: number; pct: number }[] | null;
+  /** Mijoz kompyuterlari xavfsizlik siyosati */
+  pcSecurity: PcSecurity;
   /** Shu klubda 2FA majburiy, lekin joriy xodimda yoqilmagan — panel sozlash ekranini ko'rsatadi */
   twoFactorSetupRequired: boolean;
 }

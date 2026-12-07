@@ -22,6 +22,8 @@ internal sealed class AgentWorker(
     ShellWatchdog watchdog,
     ShellPipeServer pipe,
     SystemPolicy policy,
+    AppGuard guard,
+    SecurityStore securityStore,
     HealthProbe health,
     HardwareInfo hardware) : BackgroundService
 {
@@ -39,6 +41,23 @@ internal sealed class AgentWorker(
         }
 
         var core = new AgentCore(settings.AgentKey, new StopwatchClock());
+        // Server bilan aloqa bo'lmasa ham oxirgi siyosat darhol ishlaydi
+        var stored = securityStore.Load();
+        core.RestoreSecurity(stored);
+        policy.SetSecurity(stored, pinConfigured: false);
+        core.SecurityChanged += p =>
+        {
+            try
+            {
+                securityStore.Save(p);
+            }
+            catch (Exception e)
+            {
+                log.LogWarning("Xavfsizlik siyosati saqlanmadi: {Message}", e.Message);
+            }
+            policy.SetSecurity(p, core.View.PinConfigured);
+            log.LogInformation("Yangi xavfsizlik siyosati qo'llandi");
+        };
         var version = typeof(AgentWorker).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         var connection = new AgentConnection(
             settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect, hardware.Collect);
@@ -47,6 +66,7 @@ internal sealed class AgentWorker(
         core.ViewChanged += view =>
         {
             policy.SetTechMode(view.Mode == ShellMode.TechMode);
+            policy.SetSecurity(core.Security, view.PinConfigured);
             pipe.Publish(view);
         };
         core.Effect += effect =>
@@ -90,6 +110,7 @@ internal sealed class AgentWorker(
         };
         core.KillProcessRequested += exe => _ = Task.Run(() => policy.KillByName(watchdog.ActiveSessionId, exe), ct);
         connection.CatalogReceived += pipe.PublishCatalog;
+        connection.CatalogReceived += guard.SetCatalog;
         core.ChatChanged += pipe.PublishChat;
         pipe.CommandReceived += (channel, msg) => HandleShellCommandAsync(core, connection, channel, msg, ct);
         pipe.Publish(core.View);
@@ -204,13 +225,14 @@ internal sealed class AgentWorker(
     }
 
     /// <summary>
-    /// Har 5 soniyada taqiqlangan dasturlarni yopadi (texnik rejimdan tashqari), har daqiqada
+    /// Har 2 soniyada jarayonlar nazorati (<see cref="AppGuard"/>: taqiqlangan, tizim vositalari, allowlist —
+    /// texnik rejimdan tashqari), har daqiqada
     /// ishlayotgan dasturlar ro'yxatini serverga yuboradi (statistika va admin ro'yxati).
     /// </summary>
     private async Task AppMonitorAsync(
         AgentCore core, AgentConnection connection, IReadOnlyList<string>? keep, CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         var n = 0;
         try
         {
@@ -219,8 +241,8 @@ internal sealed class AgentWorker(
                 var sessionId = watchdog.ActiveSessionId;
                 try
                 {
-                    if (core.View.Mode != ShellMode.TechMode) policy.KillBlocked(sessionId, core.BlockedApps);
-                    if (++n % 12 == 0)
+                    if (core.View.Mode != ShellMode.TechMode) guard.Enforce(sessionId, policy.GuardPolicy, core.BlockedApps);
+                    if (++n % 30 == 0)
                         await connection.SendAppUsageAsync(
                             SystemPolicy.UserApps(sessionId, keep ?? Core.Processes.ProcessPolicy.DefaultAllowList));
                 }

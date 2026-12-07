@@ -118,6 +118,7 @@ export const uz = {
   'issue.NO_MOUSE': 'Sichqoncha uzilgan',
   'issue.NO_KEYBOARD': 'Klaviatura uzilgan',
   'issue.SLOW_NET': 'Internet sekin',
+  'issue.ADMIN_SESSION': 'Administrator akkaunti — himoyasiz',
   'settings.mac': 'MAC manzil (Wake-on-LAN)',
   'settings.macHint':
     "Kompyuterni masofadan yoqish uchun. Agent o'zi yuboradi; kerak bo'lsa qo'lda kiriting.",
@@ -1047,6 +1048,37 @@ export const uz = {
   'weekday.4': 'Ju',
   'weekday.5': 'Sh',
   'weekday.6': 'Ya',
+  'pcsec.title': 'Kompyuter xavfsizligi',
+  'pcsec.hint':
+    "Mijoz Windows'ga, sozlamalarga va begona dasturlarga kira olmasligi uchun. Texnik rejimda (PIN) vaqtincha o'chadi",
+  'pcsec.preset': 'Himoya darajasi',
+  'pcsec.preset.STRICT': 'Qattiq',
+  'pcsec.preset.STANDARD': "O'rta",
+  'pcsec.preset.OFF': "O'chiq",
+  'pcsec.preset.custom': 'Moslashtirilgan',
+  'pcsec.blockSystemTools': 'Tizim vositalarini yopish',
+  'pcsec.blockSystemToolsHint':
+    'cmd, PowerShell, Task Manager, regedit, boshqaruv konsollari, masofadan boshqarish dasturlari',
+  'pcsec.restrictShell': "Windows'ga chiqish yo'llarini yopish",
+  'pcsec.restrictShellHint':
+    "Explorer, Sozlamalar, Win+R, boshqaruv paneli, Ctrl+Alt+Del'dagi chiqish va foydalanuvchi almashtirish",
+  'pcsec.hideDrives': 'Disklarni yashirish',
+  'pcsec.hideDrivesHint': "C:, D: va boshqa disklar fayl oynalarida ko'rinmaydi",
+  'pcsec.blockUsbStorage': 'Fleshkalarni bloklash',
+  'pcsec.blockUsbStorageHint': "Olinadigan disklar o'qilmaydi va ulardan dastur ishga tushmaydi",
+  'pcsec.appAllowlist': 'Faqat ruxsat etilgan dasturlar',
+  'pcsec.appAllowlistHint':
+    "Windows, katalogdagi o'yinlar (va ular ochgan jarayonlar) hamda pastdagi ro'yxat ishlaydi; qolgani darhol yopiladi. Yuklab olingan va ish stolidagi fayllar hech qachon ishlamaydi",
+  'pcsec.lockAdminAccounts': 'Administrator akkauntini ham cheklash',
+  'pcsec.lockAdminAccountsHint':
+    "Kompyuter administrator akkauntida ishlasa ham himoya qo'llanadi. Texnik rejim PIN'i o'rnatilgan bo'lishi shart",
+  'pcsec.needPin': "Avval «Klub» kartasida texnik rejim PIN'ini o'rnating",
+  'pcsec.allowedApps': 'Ruxsat etilgan dasturlar',
+  'pcsec.allowedAppsHint':
+    "EXE nomi, har qatorda bittasi (masalan: discord, chrome). Katalogdagi o'yinlarni yozish shart emas",
+  'pcsec.allowedAppsInvalid': "Noto'g'ri nom: {name}",
+  'pcsec.adminTip':
+    "Eng muhimi: mijoz kompyuterida oddiy (administrator bo'lmagan) Windows akkaunti ishlatilsin — o'rnatishda -ClientUser ClubPass",
   'pricing.title': 'Narx qoidalari',
   'pricing.hint': 'Naqd summani yaxlitlash va doimiy mijozlarga chegirma',
   'pricing.rounding': 'Naqd summani yaxlitlash',

@@ -119,6 +119,7 @@ export const ru: Dictionary = {
   'issue.NO_MOUSE': 'Мышь отключена',
   'issue.NO_KEYBOARD': 'Клавиатура отключена',
   'issue.SLOW_NET': 'Медленный интернет',
+  'issue.ADMIN_SESSION': 'Учётная запись администратора — без защиты',
   'settings.mac': 'MAC-адрес (Wake-on-LAN)',
   'settings.macHint':
     'Для удалённого включения компьютера. Агент передаёт сам; при необходимости введите вручную.',
@@ -1044,6 +1045,37 @@ export const ru: Dictionary = {
   'weekday.4': 'Пт',
   'weekday.5': 'Сб',
   'weekday.6': 'Вс',
+  'pcsec.title': 'Безопасность компьютеров',
+  'pcsec.hint':
+    'Чтобы клиент не попал в Windows, настройки и посторонние программы. В техрежиме (PIN) временно отключается',
+  'pcsec.preset': 'Уровень защиты',
+  'pcsec.preset.STRICT': 'Строгий',
+  'pcsec.preset.STANDARD': 'Средний',
+  'pcsec.preset.OFF': 'Выключен',
+  'pcsec.preset.custom': 'Свой',
+  'pcsec.blockSystemTools': 'Закрывать системные утилиты',
+  'pcsec.blockSystemToolsHint':
+    'cmd, PowerShell, диспетчер задач, regedit, консоли управления, программы удалённого доступа',
+  'pcsec.restrictShell': 'Закрыть выходы в Windows',
+  'pcsec.restrictShellHint':
+    'Проводник, Параметры, Win+R, панель управления, выход и смена пользователя в Ctrl+Alt+Del',
+  'pcsec.hideDrives': 'Скрыть диски',
+  'pcsec.hideDrivesHint': 'Диски C:, D: и другие не видны в окнах выбора файлов',
+  'pcsec.blockUsbStorage': 'Блокировать флешки',
+  'pcsec.blockUsbStorageHint': 'Съёмные диски не читаются, программы с них не запускаются',
+  'pcsec.appAllowlist': 'Только разрешённые программы',
+  'pcsec.appAllowlistHint':
+    'Работают Windows, игры из каталога (и запущенные ими процессы) и список ниже; остальное сразу закрывается. Файлы из «Загрузок» и рабочего стола не запускаются никогда',
+  'pcsec.lockAdminAccounts': 'Ограничивать и учётную запись администратора',
+  'pcsec.lockAdminAccountsHint':
+    'Защита действует, даже если компьютер работает под администратором. Нужен PIN техрежима',
+  'pcsec.needPin': 'Сначала задайте PIN техрежима в карточке «Клуб»',
+  'pcsec.allowedApps': 'Разрешённые программы',
+  'pcsec.allowedAppsHint':
+    'Имя EXE, по одному в строке (например: discord, chrome). Игры из каталога указывать не нужно',
+  'pcsec.allowedAppsInvalid': 'Неверное имя: {name}',
+  'pcsec.adminTip':
+    'Главное: на клиентском ПК должна быть обычная (не администратор) учётная запись Windows — при установке -ClientUser ClubPass',
   'pricing.title': 'Правила цен',
   'pricing.hint': 'Округление наличных и скидки постоянным клиентам',
   'pricing.rounding': 'Округление наличных',

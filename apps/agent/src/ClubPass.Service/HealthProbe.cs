@@ -13,7 +13,7 @@ namespace ClubPass.Service;
 /// (`Get-PnpDevice -Class Mouse,Keyboard -PresentOnly` bilan bir xil). Raw Input xizmatda (session 0)
 /// qurilmalarni ko'rmaydi; interfeys ro'yxati (GUID_DEVINTERFACE_*) esa ba'zi kompyuterlarda bo'sh keladi.
 /// </summary>
-internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
+internal sealed partial class HealthProbe(ILogger<HealthProbe> log, SystemPolicy policy)
 {
     /// <summary>GUID_DEVCLASS_MOUSE</summary>
     private static readonly Guid MouseClass = new("4D36E96F-E325-11CE-BFC1-08002BE10318");
@@ -36,7 +36,8 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
             RamUsedPct: RamUsedPct(),
             Mouse: HasDevice(MouseClass),
             Keyboard: HasDevice(KeyboardClass),
-            PingMs: pingMs);
+            PingMs: pingMs,
+            AdminSession: policy.AdminSession);
     }
 
     private string? SafeMac()
