@@ -1036,6 +1036,31 @@ export const uz = {
   'audit.action.pcs.addTime': "Sessiyaga vaqt qo'shildi",
   'audit.action.pcs.freeTime': 'Bepul daqiqalar berildi',
   'audit.action.pcs.penalty': "Qo'shimcha to'lov (jarima)",
+  'settings.weekdays': 'Faqat tanlangan kunlarda',
+  'settings.everyDay': 'Har kuni',
+  'settings.weekdaysHint': 'Tunni kesuvchi oynada (22:00–06:00) — oyna boshlangan kun hisoblanadi',
+  'settings.weekdaysNone': 'Kamida bitta kunni tanlang',
+  'weekday.0': 'Du',
+  'weekday.1': 'Se',
+  'weekday.2': 'Ch',
+  'weekday.3': 'Pa',
+  'weekday.4': 'Ju',
+  'weekday.5': 'Sh',
+  'weekday.6': 'Ya',
+  'pricing.title': 'Narx qoidalari',
+  'pricing.hint': 'Naqd summani yaxlitlash va doimiy mijozlarga chegirma',
+  'pricing.rounding': 'Naqd summani yaxlitlash',
+  'pricing.roundingHint':
+    "Naqd sessiya yopilganda summa yuqoriga yaxlitlanadi (mayda pul bo'lmasligi uchun)",
+  'pricing.noRounding': 'Yaxlitlamaslik',
+  'pricing.tiers': 'Doimiy mijoz chegirmasi',
+  'pricing.tiersHint':
+    "Klubingizda shuncha soat o'ynagan mijoz daqiqalik narxdan chegirma oladi (QR/hamyon sessiyalari)",
+  'pricing.fromHours': 'Soatdan boshlab',
+  'pricing.pct': 'Chegirma, %',
+  'pricing.addTier': "Daraja qo'shish",
+  'pricing.tiersInvalid': 'Soat — butun son (takrorlanmasin), chegirma 1–50 %',
+  'pricing.ownerOnly': "Faqat klub egasi o'zgartira oladi",
 } as const;
 
 export type TextKey = keyof typeof uz;

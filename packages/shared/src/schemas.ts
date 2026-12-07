@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { actionReason } from './security';
+import { CASH_ROUNDING_STEPS, discountTiersSchema, weekdaysMaskSchema } from './pricing';
 import { nonNegativeTiyinSchema } from './loyalty';
 import { positiveTiyinSchema } from './money';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
@@ -32,6 +33,12 @@ export const updateClubSchema = z
     birthdayBonus: nonNegativeTiyinSchema,
     /** Egasi va administratorlar uchun 2FA majburiy */
     require2fa: z.boolean(),
+    /** Naqd summani yaxlitlash qadami, tiyin: 0, 100/500/1000 so'm */
+    cashRounding: z
+      .enum(CASH_ROUNDING_STEPS.map(String) as [string, ...string[]])
+      .transform((v) => BigInt(v)),
+    /** Doimiy mijoz chegirmasi: [{hours, pct}] (bo'sh — o'chiq) */
+    discountTiers: discountTiersSchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
@@ -54,6 +61,8 @@ const tariffFields = z.object({
   pricePerHour: positiveTiyinSchema,
   activeFromMin: minuteOfDay.nullable().optional(),
   activeToMin: minuteOfDay.nullable().optional(),
+  /** Hafta kunlari bitmaskasi (Du=1 … Ya=64); null — har kuni */
+  weekdays: weekdaysMaskSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

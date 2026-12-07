@@ -311,4 +311,77 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       .expect(409);
     void pc;
   });
+
+  it("narx qoidalari: naqd summa yaxlitlanadi, doimiy mijozga chegirma, tarif hafta kunlari", async () => {
+    const { club, auth, cashier, agent, pcPath, base } = await setup();
+    await http.patch(base).set(cashier).send({ cashRounding: '50000' }).expect(403);
+    await http.patch(base).set(auth).send({ cashRounding: '12345' }).expect(400);
+    await http
+      .patch(base)
+      .set(auth)
+      .send({ cashRounding: '50000', discountTiers: [{ hours: 1, pct: 10 }] })
+      .expect(200);
+
+    // Naqd: 1 daqiqa (100 tiyin) → 500 so'mga yaxlitlanadi
+    const u1 = waitFor(agent, 'unlocked');
+    await http.post(pcPath + '/cash-session').set(cashier).send({}).expect(201);
+    await u1;
+    const nextQr = waitFor(agent, 'qr');
+    const ended = await http
+      .post(pcPath + '/session/end')
+      .set(cashier)
+      .expect(200);
+    expect(ended.body.totalCharged).toBe('50000');
+    await nextQr;
+
+    // Hamyon: shu klubda 60 daqiqa o'ynagan mijoz — 10% chegirma
+    const tgId = randomInt(1, 2 ** 47);
+    const tma = { Authorization: 'tma ' + buildInitData({ id: tgId, first_name: 'D' }) };
+    const me = await http.get('/me').set(tma).expect(200);
+    const wallet = await prisma.wallet.findUniqueOrThrow({ where: { userId: me.body.id } });
+    await wallets.credit({ walletId: wallet.id, amount: 10_000n, type: LedgerType.TOPUP });
+    const pc = await prisma.pc.findFirstOrThrow({ where: { clubId: club.id } });
+    await prisma.session.create({
+      data: {
+        pcId: pc.id,
+        userId: me.body.id,
+        clubId: club.id,
+        tariffId: (await prisma.tariff.findFirstOrThrow({ where: { zoneId: pc.zoneId } })).id,
+        pricePerMinute: PER_MIN,
+        chargedMinutes: 60,
+        totalCharged: PER_MIN * 60n,
+        paidUntil: clock.now(),
+        status: 'ENDED',
+        endedAt: clock.now(),
+      },
+    });
+    const qr = agent.qr!.token;
+    const preview = await http
+      .get('/sessions/qr/' + qr)
+      .set(tma)
+      .expect(200);
+    expect(preview.body.tariff).toMatchObject({ pricePerMinute: '90', discountPct: 10 });
+    const u2 = waitFor(agent, 'unlocked');
+    await http.post('/sessions/start').set(tma).send({ token: agent.qr!.token }).expect(201);
+    await u2;
+    await nextMinute();
+    const s = await prisma.session.findFirstOrThrow({
+      where: { userId: me.body.id, status: 'ACTIVE' },
+    });
+    expect(s).toMatchObject({ discountPct: 10, pricePerMinute: 90n, totalCharged: 180n });
+
+    // Tarif hafta kunlari: noto'g'ri maska rad etiladi, to'g'risi saqlanadi
+    const zone = await prisma.zone.findFirstOrThrow({ where: { clubId: club.id } });
+    await http
+      .post(base + '/tariffs')
+      .set(auth)
+      .send({ zoneId: zone.id, name: 'Dam olish', pricePerHour: '900000', weekdays: 0 })
+      .expect(400);
+    const weekend = await http
+      .post(base + '/tariffs')
+      .set(auth)
+      .send({ zoneId: zone.id, name: 'Dam olish', pricePerHour: '900000', weekdays: 96 })
+      .expect(201);
+    expect(weekend.body.weekdays).toBe(96);
+  });
 });

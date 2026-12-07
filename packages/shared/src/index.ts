@@ -9,6 +9,7 @@ export * from './loyalty';
 export * from './money';
 export * from './news';
 export * from './platform';
+export * from './pricing';
 export * from './schemas';
 export * from './security';
 export * from './ws-events';

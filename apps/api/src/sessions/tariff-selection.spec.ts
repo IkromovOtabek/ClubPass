@@ -47,4 +47,19 @@ describe('tariff selection', () => {
     expect(selectTariff([{ ...day, isActive: false }], at(14), TZ)).toBeNull();
     expect(selectTariff([night], at(14), TZ)).toBeNull();
   });
+
+  it("hafta kuni: dam olish kunlari tarifi ustun, tunni kesuvchi oyna boshlangan kunga tegishli", () => {
+    // 2026-11-27 — juma, 28 — shanba, 29 — yakshanba (Toshkent)
+    const day = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 10, d, h - 5, m));
+    const all = t('all', 6000n);
+    const weekend = { ...t('weekend', 9000n), weekdays: 32 | 64 };
+    const fridayNight = { ...t('fri-night', 4000n, 22 * 60, 6 * 60), weekdays: 16 };
+    const list = [all, weekend, fridayNight];
+    expect(selectTariff(list, day(27, 12), TZ)?.id).toBe('all'); // juma kunduzi
+    expect(selectTariff(list, day(28, 12), TZ)?.id).toBe('weekend'); // shanba kunduzi
+    expect(selectTariff(list, day(27, 23), TZ)?.id).toBe('fri-night'); // juma 23:00
+    expect(selectTariff(list, day(28, 2), TZ)?.id).toBe('fri-night'); // shanba 02:00 — juma tuni
+    expect(selectTariff(list, day(28, 23), TZ)?.id).toBe('weekend'); // shanba 23:00 — juma emas
+    expect(selectTariff(list, day(29, 2), TZ)?.id).toBe('weekend'); // yakshanba 02:00
+  });
 });

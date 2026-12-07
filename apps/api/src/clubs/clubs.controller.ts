@@ -44,6 +44,8 @@ const clubSelect = {
   status: true,
   trialEndsAt: true,
   require2fa: true,
+  cashRounding: true,
+  discountTiers: true,
   createdAt: true,
 } as const;
 
@@ -216,9 +218,13 @@ export class ClubsController {
         throw new BadRequestException("Avval o'zingiz uchun 2FA'ni yoqing");
       }
     }
-    const { agentPin, ...rest } = body;
+    const { agentPin, discountTiers, ...rest } = body;
     const data = {
       ...rest,
+      ...(discountTiers !== undefined && {
+        // Soat bo'yicha tartiblangan; bo'sh ro'yxat — o'chiq
+        discountTiers: [...discountTiers].sort((a, b) => a.hours - b.hours),
+      }),
       ...(agentPin !== undefined && { agentPinHash: agentPin ? hashAgentPin(agentPin) : null }),
     };
     // Yuklangan fon (asset:<id>) faqat shu klubniki bo'lishi mumkin

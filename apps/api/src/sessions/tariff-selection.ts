@@ -5,6 +5,8 @@ export interface TariffLike {
   pricePerHour: bigint;
   activeFromMin: number | null;
   activeToMin: number | null;
+  /** Hafta kunlari bitmaskasi (Du=1 … Ya=64); null/undefined — har kuni */
+  weekdays?: number | null;
   isActive: boolean;
 }
 
@@ -31,6 +33,26 @@ export function minuteOfDay(date: Date, timeZone: string): number {
   return h * 60 + m;
 }
 
+const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+/** Klub vaqt zonasidagi hafta kuni: 0 = dushanba … 6 = yakshanba. */
+export function weekdayIndex(date: Date, timeZone: string): number {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(date);
+  return WEEKDAY_INDEX[name] ?? 0;
+}
+
+/**
+ * Tarif shu kunga tegishlimi. Tunni kesuvchi oynada (22:00–06:00) yarim tundan keyingi qism
+ * oyna boshlangan kunga tegishli: "juma tungi" tarifi shanba 02:00 da ham amal qiladi.
+ */
+function onDay(t: TariffLike, minute: number, weekday: number): boolean {
+  if (t.weekdays == null) return true;
+  const wraps =
+    t.activeFromMin != null && t.activeToMin != null && t.activeFromMin > t.activeToMin;
+  const day = wraps && minute < t.activeToMin! ? (weekday + 6) % 7 : weekday;
+  return (t.weekdays & (1 << day)) !== 0;
+}
+
 function inWindow(t: TariffLike, minute: number): boolean {
   if (t.activeFromMin == null || t.activeToMin == null) return true;
   const from = t.activeFromMin;
@@ -40,9 +62,14 @@ function inWindow(t: TariffLike, minute: number): boolean {
   return from < to ? minute >= from && minute < to : minute >= from || minute < to;
 }
 
+/** Aniqlik darajasi: vaqt oynasi (2) + hafta kunlari (1) — aniqrog'i umumiysidan ustun. */
+function specificity(t: TariffLike): number {
+  return (t.activeFromMin != null ? 2 : 0) + (t.weekdays != null ? 1 : 0);
+}
+
 /**
- * Hozir amal qiladigan tarif: vaqt oynali tariflar kun bo'yi tarifdan ustun,
- * teng holatda eng arzoni.
+ * Hozir amal qiladigan tarif: eng aniq tarif ustun (vaqt oynali > faqat hafta kunli >
+ * kun bo'yi), teng holatda eng arzoni.
  */
 export function selectTariff<T extends TariffLike>(
   tariffs: T[],
@@ -50,9 +77,12 @@ export function selectTariff<T extends TariffLike>(
   timeZone: string,
 ): T | null {
   const minute = minuteOfDay(now, timeZone);
-  const candidates = tariffs.filter((t) => t.isActive && inWindow(t, minute));
+  const weekday = weekdayIndex(now, timeZone);
+  const candidates = tariffs.filter(
+    (t) => t.isActive && inWindow(t, minute) && onDay(t, minute, weekday),
+  );
   if (candidates.length === 0) return null;
-  const windowed = candidates.filter((t) => t.activeFromMin != null);
-  const pool = windowed.length > 0 ? windowed : candidates;
+  const top = Math.max(...candidates.map(specificity));
+  const pool = candidates.filter((t) => specificity(t) === top);
   return pool.reduce((best, t) => (t.pricePerHour < best.pricePerHour ? t : best));
 }

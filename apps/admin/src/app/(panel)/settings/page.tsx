@@ -28,9 +28,11 @@ import { StaffCard } from './staff-card';
 import { SecurityCard } from '@/components/security-card';
 import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
+import { PricingCard } from './pricing-card';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
-import { t } from '@/i18n';
+import { WEEKDAY_BITS, WEEKEND_MASK } from '@clubpass/shared';
+import { t, type TextKey } from '@/i18n';
 import {
   Badge,
   Button,
@@ -73,6 +75,9 @@ export default function SettingsPage() {
             span: 6,
             node: <TariffsCard onConfirm={setConfirm} />,
           },
+          ...(isManager
+            ? [{ id: 'pricing', title: t('pricing.title'), span: 6, node: <PricingCard /> }]
+            : []),
           {
             id: 'packages',
             title: t('settings.packages'),
@@ -628,6 +633,7 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                   {tr.activeFromMin === null
                     ? t('settings.allDay')
                     : minToHhmm(tr.activeFromMin) + '–' + minToHhmm(tr.activeToMin)}
+                  {tr.weekdays !== null && ' · ' + weekdaysLabel(tr.weekdays)}
                 </div>
               </div>
               <span className="tabular">{formatSum(tr.pricePerHour)}/soat</span>
@@ -692,11 +698,13 @@ function TariffDialog({
   const [windowed, setWindowed] = useState(tariff ? tariff.activeFromMin !== null : false);
   const [from, setFrom] = useState(minToHhmm(tariff?.activeFromMin ?? null));
   const [to, setTo] = useState(minToHhmm(tariff?.activeToMin ?? null));
+  /** null — har kuni */
+  const [weekdays, setWeekdays] = useState<number | null>(tariff?.weekdays ?? null);
   const tiyin = sumInputToTiyin(price);
   const fromMin = hhmmToMin(from);
   const toMin = hhmmToMin(to);
   const windowOk = !windowed || (fromMin !== null && toMin !== null);
-  const valid = name.trim().length > 0 && !!tiyin && tiyin !== '0' && windowOk;
+  const valid = name.trim().length > 0 && !!tiyin && tiyin !== '0' && windowOk && weekdays !== 0;
 
   const save = useClubMutation<void>(
     () => {
@@ -705,6 +713,7 @@ function TariffDialog({
         pricePerHour: tiyin,
         activeFromMin: windowed ? fromMin : null,
         activeToMin: windowed ? toMin : null,
+        weekdays,
       };
       return tariff
         ? { path: `/tariffs/${tariff.id}`, method: 'PATCH', body }
@@ -768,9 +777,49 @@ function TariffDialog({
             </Field>
           </div>
         )}
+        <div className="flex items-center gap-3 text-sm">
+          <Switch
+            checked={weekdays !== null}
+            onChange={(on) => setWeekdays(on ? WEEKEND_MASK : null)}
+            label={t('settings.weekdays')}
+          />
+          {weekdays !== null ? t('settings.weekdays') : t('settings.everyDay')}
+        </div>
+        {weekdays !== null && (
+          <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-7 gap-1">
+              {WEEKDAY_BITS.map((bit, i) => (
+                <button
+                  key={bit}
+                  type="button"
+                  aria-pressed={(weekdays & bit) !== 0}
+                  onClick={() => setWeekdays(weekdays ^ bit)}
+                  className={cn(
+                    'rounded-lg border py-1.5 text-xs font-semibold',
+                    (weekdays & bit) !== 0
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border text-muted-foreground',
+                  )}
+                >
+                  {t(`weekday.${i}` as TextKey)}
+                </button>
+              ))}
+            </div>
+            <span className="text-muted-foreground text-xs">
+              {weekdays === 0 ? t('settings.weekdaysNone') : t('settings.weekdaysHint')}
+            </span>
+          </div>
+        )}
       </div>
     </Dialog>
   );
+}
+
+/** Hafta kunlari qisqa ro'yxati: "Sh, Ya" */
+function weekdaysLabel(mask: number): string {
+  return WEEKDAY_BITS.map((bit, i) => ((mask & bit) !== 0 ? t(`weekday.${i}` as TextKey) : null))
+    .filter(Boolean)
+    .join(', ');
 }
 
 // --- Kompyuterlar ---

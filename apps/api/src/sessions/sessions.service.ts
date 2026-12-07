@@ -23,6 +23,10 @@ import {
   type SessionEndReasonValue,
   type SessionStartPayload,
   type SessionTickPayload,
+  discountedPrice,
+  discountPctFor,
+  discountTiersSchema,
+  roundUpTo,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
 import type { Booking, Package } from '@prisma/client';
@@ -109,7 +113,9 @@ export class SessionsService {
     const pcId = await this.claimQr(token, userId);
     const ctx = await this.loadStartContext(pcId);
     const wallet = await this.wallets.getByUserId(userId);
-    const minRequired = ctx.perMinute * MIN_START_MINUTES;
+    const discountPct = await this.loyaltyDiscount(userId, ctx.pc.clubId, ctx.pc.club.discountTiers);
+    const perMinute = discountedPrice(ctx.perMinute, discountPct);
+    const minRequired = perMinute * MIN_START_MINUTES;
     const active = await this.prisma.session.findFirst({
       where: { userId, status: SessionStatus.ACTIVE },
       select: { id: true },
@@ -135,7 +141,9 @@ export class SessionsService {
         id: ctx.tariff.id,
         name: ctx.tariff.name,
         pricePerHour: ctx.tariff.pricePerHour,
-        pricePerMinute: ctx.perMinute,
+        pricePerMinute: perMinute,
+        /** Doimiy mijoz chegirmasi, % (0 — yo'q) */
+        discountPct,
       },
       balance,
       /** Shundan bonus (avval shu sarflanadi) */
@@ -209,13 +217,16 @@ export class SessionsService {
     const reservation = await this.checkReservation(pcId, { userId }, ctx.pc.club.timezone);
     const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
+    // Doimiy mijoz chegirmasi: shu klubda o'ynagan soatlariga qarab (sessiya davomida o'zgarmaydi)
+    const discountPct = await this.loyaltyDiscount(userId, ctx.pc.clubId, ctx.pc.club.discountTiers);
+    const perMinute = discountedPrice(ctx.perMinute, discountPct);
     // Bonus ham o'yin vaqtiga ketadi; o'z bronining depoziti startda qaytadi
     const available = wallet.balance + wallet.bonusBalance + (reservation?.deposit ?? 0n);
-    if (available < (pkg ? pkg.price : ctx.perMinute * MIN_START_MINUTES)) {
+    if (available < (pkg ? pkg.price : perMinute * MIN_START_MINUTES)) {
       throw new InsufficientFundsException();
     }
     // Birinchi yechim: paket narxi yoki birinchi daqiqa
-    const firstCharge = pkg ? pkg.price : ctx.perMinute;
+    const firstCharge = pkg ? pkg.price : perMinute;
     const firstMinutes = pkg ? pkg.minutes : 1;
 
     await beforeCommit?.();
@@ -240,7 +251,8 @@ export class SessionsService {
             tariffId: tariff.id,
             clubId: ctx.pc.clubId,
             startedAt: now,
-            pricePerMinute: ctx.perMinute,
+            pricePerMinute: perMinute,
+            discountPct,
             chargedMinutes: firstMinutes,
             totalCharged: firstCharge,
             paidUntil: new Date(now.getTime() + firstMinutes * MINUTE_MS),
@@ -392,6 +404,17 @@ export class SessionsService {
   }
 
   // ---------------------------------------------------------------- Xodim amallari
+
+  /** Doimiy mijoz chegirmasi: shu klubdagi barcha sessiyalarda yechilgan daqiqalar bo'yicha. */
+  private async loyaltyDiscount(userId: string, clubId: string, tiersJson: unknown): Promise<number> {
+    const parsed = discountTiersSchema.safeParse(tiersJson ?? []);
+    if (!parsed.success || parsed.data.length === 0) return 0;
+    const agg = await this.prisma.session.aggregate({
+      where: { userId, clubId },
+      _sum: { chargedMinutes: true },
+    });
+    return discountPctFor(parsed.data, agg._sum.chargedMinutes ?? 0);
+  }
 
   /** PC'dagi faol sessiya (yo'q bo'lsa 409). */
   async activeOnPc(pcId: string): Promise<Session> {
@@ -576,10 +599,21 @@ export class SessionsService {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
       if (rows.length === 0) return null;
-      const s = await tx.session.update({
+      let s = await tx.session.update({
         where: { id: sessionId },
         data: { status, endedAt: this.clock.now(), endReason: reason },
       });
+      // Naqd: summa klub belgilagan qadamga yuqoriga yaxlitlanadi (mayda pul yo'q)
+      if (s.payMode === SessionPayMode.CASH) {
+        const club = await tx.club.findUniqueOrThrow({
+          where: { id: s.clubId },
+          select: { cashRounding: true },
+        });
+        const rounded = roundUpTo(s.totalCharged, club.cashRounding);
+        if (rounded !== s.totalCharged) {
+          s = await tx.session.update({ where: { id: s.id }, data: { totalCharged: rounded } });
+        }
+      }
       await tx.pc.updateMany({
         where: { id: s.pcId, status: PcStatus.IN_USE },
         data: { status: this.realtime.isAgentOnline(s.pcId) ? PcStatus.IDLE : PcStatus.OFFLINE },
@@ -641,7 +675,10 @@ export class SessionsService {
           },
         });
         const tariff = selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
-        const tariffPrice = tariff ? pricePerMinute(tariff.pricePerHour) : s.pricePerMinute;
+        // Chegirma tarif narxiga qo'llanadi (s.pricePerMinute allaqachon chegirmali)
+        const tariffPrice = tariff
+          ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
+          : s.pricePerMinute;
         const tariffId = tariff?.id ?? s.tariffId;
         // Xodim bergan bepul daqiqa — 0 so'm (narx ko'rsatkichi tarifniki bo'lib qoladi)
         const free = s.freeMinutesLeft > 0;
@@ -764,6 +801,7 @@ export class SessionsService {
             timezone: true,
             status: true,
             trialEndsAt: true,
+            discountTiers: true,
           },
         },
         zone: {

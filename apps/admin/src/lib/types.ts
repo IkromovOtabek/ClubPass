@@ -35,6 +35,10 @@ export interface Club {
   accessState: ClubAccessState;
   /** Egasi va administratorlar uchun 2FA majburiy */
   require2fa: boolean;
+  /** Naqd summani yaxlitlash qadami, tiyin (0 — yo'q) */
+  cashRounding: string;
+  /** Doimiy mijoz chegirmasi */
+  discountTiers: { hours: number; pct: number }[] | null;
   /** Shu klubda 2FA majburiy, lekin joriy xodimda yoqilmagan — panel sozlash ekranini ko'rsatadi */
   twoFactorSetupRequired: boolean;
 }
@@ -111,6 +115,8 @@ export interface Tariff {
   pricePerHour: string;
   activeFromMin: number | null;
   activeToMin: number | null;
+  /** Hafta kunlari bitmaskasi (Du=1 … Ya=64); null — har kuni */
+  weekdays: number | null;
   isActive: boolean;
 }
 

@@ -266,6 +266,10 @@ model Club {
   birthdayBonus         BigInt     @default(0)
   /// Egasi va administratorlar uchun 2FA majburiy (yoqilmaganlar panelga kira olmaydi)
   require2fa            Boolean    @default(false)
+  /// Naqd sessiya summasi yopilganda shu qadamga yuqoriga yaxlitlanadi, tiyin (0 — yo'q)
+  cashRounding          BigInt     @default(0)
+  /// Doimiy mijoz chegirmasi: [{hours, pct}] — shu klubda o'ynagan soatlariga qarab (hamyon sessiyalari)
+  discountTiers         Json?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
@@ -315,6 +319,8 @@ model Tariff {
   /// Amal qilish oynasi, sutka boshidan daqiqalarda (0..1439). Ikkalasi null = kun bo'yi.
   activeFromMin Int?
   activeToMin   Int?
+  /// Hafta kunlari bitmaskasi (Du=1 … Ya=64); null — har kuni. Tunni kesuvchi oynada — oyna boshlangan kun
+  weekdays      Int?
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -429,6 +435,8 @@ model Session {
   freeMinutesLeft Int            @default(0)
   /// Qo'shimcha to'lovlar (jarima) jami, tiyin — totalCharged ichida
   penaltyTotal    BigInt         @default(0)
+  /// Doimiy mijoz chegirmasi (start paytida o'ynalgan soatlardan), % — daqiqa narxiga qo'llanadi
+  discountPct     Int            @default(0)
 
   pc       Pc         @relation(fields: [pcId], references: [id])
   user     User?      @relation(fields: [userId], references: [id])
