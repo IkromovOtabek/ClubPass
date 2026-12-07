@@ -69,14 +69,34 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
     }
 
     /// <summary>Shu turdagi hozir ulangan qurilma bormi (null — aniqlab bo'lmadi)</summary>
-    private static bool? HasDevice(Guid interfaceClass)
+    private static bool? HasDevice(Guid interfaceClass) => Probe(interfaceClass, out _);
+
+    /// <summary>`ClubPass.Service.exe health` — kompyuterda tekshirish uchun (Win32 xato kodi bilan)</summary>
+    public static string Diagnose()
     {
+        var mouse = Probe(MouseInterface, out var mouseErr);
+        var keyboard = Probe(KeyboardInterface, out var keyboardErr);
+        return $"Sichqoncha: {Show(mouse)} (Win32 {mouseErr}), klaviatura: {Show(keyboard)} (Win32 {keyboardErr})";
+
+        static string Show(bool? v) => v switch { true => "bor", false => "yo'q", null => "noma'lum" };
+    }
+
+    private static bool? Probe(Guid interfaceClass, out int lastError)
+    {
+        lastError = 0;
         var set = SetupDiGetClassDevsW(ref interfaceClass, IntPtr.Zero, IntPtr.Zero, DigcfPresent | DigcfDeviceInterface);
-        if (set == InvalidHandle || set == IntPtr.Zero) return null;
+        if (set == InvalidHandle || set == IntPtr.Zero)
+        {
+            lastError = Marshal.GetLastPInvokeError();
+            return null;
+        }
         try
         {
             var data = new SpDeviceInterfaceData { cbSize = (uint)Marshal.SizeOf<SpDeviceInterfaceData>() };
-            return SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref interfaceClass, 0, ref data);
+            if (SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref interfaceClass, 0, ref data)) return true;
+            lastError = Marshal.GetLastPInvokeError();
+            // ERROR_NO_MORE_ITEMS (259) — haqiqatan qurilma yo'q; boshqa xato — aniqlab bo'lmadi
+            return lastError == 259 ? false : null;
         }
         finally
         {

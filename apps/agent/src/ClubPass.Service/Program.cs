@@ -6,6 +6,7 @@
 //                                                            "Yangi kompyuterlar"ga tushadi; tokensiz ekranda
 //                                                            ulanish kodi chiqadi (xizmat kutadi)
 //   ClubPass.Service.exe cleanup                           — o'chirishda tizim siyosatlarini qaytarish
+//   ClubPass.Service.exe health                            — versiya va sichqoncha/klaviatura tekshiruvi
 using System.Security.Cryptography;
 using System.Text;
 using ClubPass.Core.Config;
@@ -21,6 +22,10 @@ switch (args.FirstOrDefault())
         return await PairAsync(args, store);
     case "enroll":
         return await EnrollAsync(args, store);
+    case "health":
+        Console.WriteLine("ClubPass agent " + typeof(HealthProbe).Assembly.GetName().Version?.ToString(3));
+        Console.WriteLine(HealthProbe.Diagnose());
+        return 0;
     case "cleanup":
         SystemPolicy.RemoveAllUserPolicies();
         Console.WriteLine("Tizim siyosatlari olib tashlandi");
