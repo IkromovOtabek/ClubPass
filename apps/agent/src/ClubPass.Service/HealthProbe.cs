@@ -9,20 +9,19 @@ namespace ClubPass.Service;
 /// klaviatura ulanganmi, MAC manzil (Wake-on-LAN uchun). Harorat hozircha yuborilmaydi — ko'p
 /// anakartlarda standart WMI orqali ishonchli o'qilmaydi.
 ///
-/// Qurilmalar SetupAPI orqali (hozir ulangan mouse/keyboard device interface'lari) tekshiriladi:
-/// xizmat session 0'da ishlaydi, u yerda Raw Input (`GetRawInputDeviceList`) qurilmalarni ko'rmaydi
-/// va doim "uzilgan" deb ko'rsatardi.
+/// Qurilmalar SetupAPI orqali — Mouse va Keyboard qurilma sinflarining hozir ulangan a'zolari
+/// (`Get-PnpDevice -Class Mouse,Keyboard -PresentOnly` bilan bir xil). Raw Input xizmatda (session 0)
+/// qurilmalarni ko'rmaydi; interfeys ro'yxati (GUID_DEVINTERFACE_*) esa ba'zi kompyuterlarda bo'sh keladi.
 /// </summary>
 internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
 {
-    /// <summary>GUID_DEVINTERFACE_MOUSE</summary>
-    private static readonly Guid MouseInterface = new("378DE44C-56EF-11D1-BC8C-00A0C91EFB8B");
+    /// <summary>GUID_DEVCLASS_MOUSE</summary>
+    private static readonly Guid MouseClass = new("4D36E96F-E325-11CE-BFC1-08002BE10318");
 
-    /// <summary>GUID_DEVINTERFACE_KEYBOARD</summary>
-    private static readonly Guid KeyboardInterface = new("884B96C3-56EF-11D1-BC8C-00A0C91EFB8B");
+    /// <summary>GUID_DEVCLASS_KEYBOARD</summary>
+    private static readonly Guid KeyboardClass = new("4D36E96B-E325-11CE-BFC1-08002BE10318");
 
     private const uint DigcfPresent = 0x02;
-    private const uint DigcfDeviceInterface = 0x10;
     private static readonly IntPtr InvalidHandle = new(-1);
 
     private string? _mac;
@@ -35,8 +34,8 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
             CpuTempC: null,
             DiskFreePct: DiskFreePct(),
             RamUsedPct: RamUsedPct(),
-            Mouse: HasDevice(MouseInterface),
-            Keyboard: HasDevice(KeyboardInterface),
+            Mouse: HasDevice(MouseClass),
+            Keyboard: HasDevice(KeyboardClass),
             PingMs: pingMs);
     }
 
@@ -69,22 +68,22 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
     }
 
     /// <summary>Shu turdagi hozir ulangan qurilma bormi (null — aniqlab bo'lmadi)</summary>
-    private static bool? HasDevice(Guid interfaceClass) => Probe(interfaceClass, out _);
+    private static bool? HasDevice(Guid deviceClass) => Probe(deviceClass, out _);
 
     /// <summary>`ClubPass.Service.exe health` — kompyuterda tekshirish uchun (Win32 xato kodi bilan)</summary>
     public static string Diagnose()
     {
-        var mouse = Probe(MouseInterface, out var mouseErr);
-        var keyboard = Probe(KeyboardInterface, out var keyboardErr);
+        var mouse = Probe(MouseClass, out var mouseErr);
+        var keyboard = Probe(KeyboardClass, out var keyboardErr);
         return $"Sichqoncha: {Show(mouse)} (Win32 {mouseErr}), klaviatura: {Show(keyboard)} (Win32 {keyboardErr})";
 
         static string Show(bool? v) => v switch { true => "bor", false => "yo'q", null => "noma'lum" };
     }
 
-    private static bool? Probe(Guid interfaceClass, out int lastError)
+    private static bool? Probe(Guid deviceClass, out int lastError)
     {
         lastError = 0;
-        var set = SetupDiGetClassDevsW(ref interfaceClass, IntPtr.Zero, IntPtr.Zero, DigcfPresent | DigcfDeviceInterface);
+        var set = SetupDiGetClassDevsW(ref deviceClass, IntPtr.Zero, IntPtr.Zero, DigcfPresent);
         if (set == InvalidHandle || set == IntPtr.Zero)
         {
             lastError = Marshal.GetLastPInvokeError();
@@ -92,8 +91,8 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
         }
         try
         {
-            var data = new SpDeviceInterfaceData { cbSize = (uint)Marshal.SizeOf<SpDeviceInterfaceData>() };
-            if (SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref interfaceClass, 0, ref data)) return true;
+            var data = new SpDevInfoData { cbSize = (uint)Marshal.SizeOf<SpDevInfoData>() };
+            if (SetupDiEnumDeviceInfo(set, 0, ref data)) return true;
             lastError = Marshal.GetLastPInvokeError();
             // ERROR_NO_MORE_ITEMS (259) — haqiqatan qurilma yo'q; boshqa xato — aniqlab bo'lmadi
             return lastError == 259 ? false : null;
@@ -113,11 +112,11 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct SpDeviceInterfaceData
+    private struct SpDevInfoData
     {
         public uint cbSize;
-        public Guid InterfaceClassGuid;
-        public uint Flags;
+        public Guid ClassGuid;
+        public uint DevInst;
         public IntPtr Reserved;
     }
 
@@ -130,8 +129,7 @@ internal sealed partial class HealthProbe(ILogger<HealthProbe> log)
 
     [LibraryImport("setupapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetupDiEnumDeviceInterfaces(
-        IntPtr deviceInfoSet, IntPtr deviceInfoData, ref Guid interfaceClassGuid, uint memberIndex, ref SpDeviceInterfaceData data);
+    private static partial bool SetupDiEnumDeviceInfo(IntPtr deviceInfoSet, uint memberIndex, ref SpDevInfoData data);
 
     [LibraryImport("setupapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
