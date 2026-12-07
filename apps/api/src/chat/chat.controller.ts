@@ -12,6 +12,7 @@ import {
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { ChatService } from './chat.service';
+import { AuditSkip } from '../audit/audit.interceptor';
 
 /** Mini App: klublar bilan suhbatlar */
 @ApiTags('chat')
@@ -63,6 +64,7 @@ export class ClubChatController {
   }
 
   @Post(':threadId/messages')
+  @AuditSkip()
   @AdminAuth(...ANY_STAFF)
   @ApiZodBody(chatBodySchema)
   reply(

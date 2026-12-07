@@ -150,6 +150,7 @@ model User {
   createdBookings  Booking[]         @relation("BookingCreatedBy")
   promoRedemptions PromoRedemption[]
   chatThreads      ChatThread[]
+  auditEntries     AuditLog[]
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
@@ -277,6 +278,7 @@ model Club {
   promoCodes     PromoCode[]
   news           ClubNews[]
   chatThreads    ChatThread[]
+  auditLog       AuditLog[]
 }
 
 model Zone {
@@ -874,4 +876,32 @@ model ChatMessage {
   thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+/// Xodim amallari jurnali. Faqat INSERT (UPDATE/DELETE trigger bilan taqiqlangan).
+/// Har klub (clubId null — platforma) uchun alohida hash-zanjir: hash = sha256(prevHash + yozuv).
+model AuditLog {
+  seq        BigInt   @id @default(autoincrement())
+  clubId     String?  @db.Uuid
+  /// Amalni bajargan xodim (yoki super admin)
+  actorId    String?  @db.Uuid
+  /// `<controller>.<handler>[.<tur>]`, masalan `staff.create`, `pcs.command.unlock`
+  action     String
+  targetType String?
+  targetId   String?
+  /// Parametrlar, body (maxfiy maydonlarsiz) va natija id'si
+  data       Json?
+  reason     String?
+  ip         String?
+  suspicious Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  prevHash   String
+  hash       String
+
+  club  Club? @relation(fields: [clubId], references: [id])
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([clubId, seq])
+  @@index([clubId, actorId, seq])
+  @@index([clubId, suspicious, seq])
 }

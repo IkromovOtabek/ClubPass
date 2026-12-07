@@ -37,6 +37,7 @@ import { PcPowerService } from '../sessions/pc-power.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { AgentPairingService } from './agent-pairing.service';
 import { ClubScopeService } from './club-scope.service';
+import { AuditAction } from '../audit/audit.interceptor';
 
 /** agentKeyHash hech qachon javobga chiqmaydi. */
 const pcSelect = {
@@ -145,6 +146,7 @@ export class PcsController {
    * - `wake` — o'chiq kompyuterni yoqish (Wake-on-LAN, klubdagi boshqa onlayn agent orqali).
    */
   @Post(':pcId/command')
+  @AuditAction((req) => 'pcs.command.' + String((req.body as { action?: string })?.action))
   @HttpCode(HttpStatus.OK)
   @AdminAuth(...MANAGERS)
   @ApiZodBody(pcCommandSchema)

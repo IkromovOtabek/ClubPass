@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppLinksModule } from './app-links/app-links.module';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { CashModule } from './cash/cash.module';
@@ -35,6 +36,7 @@ import { WalletModule } from './wallet/wallet.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     PrismaModule,
     InfraModule,
+    AuditModule,
     NotificationsModule,
     LoyaltyModule,
     NewsModule,

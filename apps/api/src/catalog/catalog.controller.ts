@@ -36,6 +36,7 @@ import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogService } from './catalog.service';
 import { InventoryService } from './inventory.service';
+import { AuditAction } from '../audit/audit.interceptor';
 
 /** Admin menyusi: mahsulot + combo tarkibi (nomlari bilan) */
 const itemInclude = {
@@ -179,6 +180,7 @@ export class MenuController {
 
   /** Kirim (har qanday xodim) yoki tuzatish (egasi/administrator) */
   @Post('items/:itemId/stock')
+  @AuditAction((req) => 'menu.moveStock.' + String((req.body as { reason?: string })?.reason))
   @AdminAuth(...ANY_STAFF)
   @ApiZodBody(stockMoveSchema)
   async moveStock(

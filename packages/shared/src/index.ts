@@ -1,4 +1,5 @@
 export * from './access-codes';
+export * from './audit';
 export * from './bookings';
 export * from './chat';
 export * from './enrollment';

@@ -19,6 +19,7 @@ import {
 import { ANY_STAFF, AdminAuth } from '../auth/decorators';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { OrdersService } from './orders.service';
+import { AuditAction } from '../audit/audit.interceptor';
 
 /** Admin: buyurtmalar ro'yxati va holatini o'zgartirish (qabul, yetkazildi, naqd to'landi, bekor). */
 @ApiTags('orders')
@@ -37,6 +38,7 @@ export class OrdersController {
   }
 
   @Post(':orderId/action')
+  @AuditAction((req) => 'orders.action.' + String((req.body as { action?: string })?.action))
   @HttpCode(HttpStatus.OK)
   @AdminAuth(...ANY_STAFF)
   @ApiZodBody(orderActionSchema)
