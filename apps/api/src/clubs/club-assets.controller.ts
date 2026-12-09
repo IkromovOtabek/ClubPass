@@ -78,10 +78,13 @@ export class ClubAssetsController {
 
     const club = await this.prisma.$transaction(async (tx) => {
       const asset = await tx.clubAsset.create({
-        data: { clubId, mime, size: file.size, data: new Uint8Array(file.buffer) },
+        data: { clubId, kind: 'BACKGROUND', mime, size: file.size, data: new Uint8Array(file.buffer) },
         select: { id: true },
       });
-      await tx.clubAsset.deleteMany({ where: { clubId, id: { not: asset.id } } });
+      // Faqat eski fonlarni o'chiramiz — o'yin rasmlari (GAME_ICON) saqlanadi
+      await tx.clubAsset.deleteMany({
+        where: { clubId, kind: 'BACKGROUND', id: { not: asset.id } },
+      });
       return tx.club.update({
         where: { id: clubId },
         data: { pcBackground: ASSET_BACKGROUND_PREFIX + asset.id },

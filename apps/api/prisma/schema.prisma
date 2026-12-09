@@ -619,6 +619,8 @@ model CashShift {
 model ClubAsset {
   id        String   @id @default(uuid()) @db.Uuid
   clubId    String   @db.Uuid
+  /// "BACKGROUND" — kompyuter ekrani foni (klubda bitta), "GAME_ICON" — o'yin rasmi
+  kind      String   @default("BACKGROUND")
   mime      String
   size      Int
   data      Bytes

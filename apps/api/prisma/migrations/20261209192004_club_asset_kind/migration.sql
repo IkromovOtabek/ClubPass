@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "ClubAsset" ADD COLUMN     "kind" TEXT NOT NULL DEFAULT 'BACKGROUND';

@@ -202,8 +202,20 @@ export class PcsController {
       };
     } else {
       if (!online) throw new ConflictException('Agent ulanmagan');
+      const canForce = body.action === 'shutdown' || body.action === 'reboot';
       if (pc.status === PcStatus.IN_USE) {
-        throw new ConflictException('Kompyuter band — avval sessiyani tugating');
+        // force bilan o'chirish/qayta yuklash: avval faol sessiyani yopamiz
+        if (body.force && canForce) {
+          const active = await this.prisma.session.findFirst({
+            where: { pcId, status: SessionStatus.ACTIVE },
+            select: { id: true },
+          });
+          if (active) {
+            await this.sessions.end(active.id, SessionEndReason.Admin, SessionStatus.FORCE_ENDED);
+          }
+        } else {
+          throw new ConflictException('Kompyuter band — avval sessiyani tugating');
+        }
       }
       if (body.action === 'unlock') {
         const updated = await this.prisma.pc.update({

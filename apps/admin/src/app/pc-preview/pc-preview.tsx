@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
+import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
 import { EnrollPreview } from './enroll-preview';
@@ -469,6 +470,7 @@ function Desktop({
                   <GameTile
                     key={g.id}
                     name={g.name}
+                    icon={assetSrc(g.iconUrl)}
                     pink={tileIndex++ % 2 === 1}
                     onOpen={() => setLaunched(g.name)}
                   />
@@ -496,7 +498,17 @@ function Desktop({
   );
 }
 
-function GameTile({ name, pink, onOpen }: { name: string; pink: boolean; onOpen: () => void }) {
+function GameTile({
+  name,
+  icon,
+  pink,
+  onOpen,
+}: {
+  name: string;
+  icon?: string | null;
+  pink: boolean;
+  onOpen: () => void;
+}) {
   return (
     <div
       className={cn(
@@ -506,12 +518,20 @@ function GameTile({ name, pink, onOpen }: { name: string; pink: boolean; onOpen:
           : 'border-cyan-400/45 shadow-[0_0_22px_rgba(34,211,238,0.22)] hover:shadow-[0_0_36px_rgba(34,211,238,0.5)]',
       )}
     >
-      <Gamepad2
-        className={cn(
-          'absolute top-[38%] left-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 opacity-30 transition-transform duration-200 group-hover:scale-110',
-          pink ? 'text-fuchsia-300' : 'text-cyan-300',
-        )}
-      />
+      {icon ? (
+        <img
+          src={icon}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+        />
+      ) : (
+        <Gamepad2
+          className={cn(
+            'absolute top-[38%] left-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 opacity-30 transition-transform duration-200 group-hover:scale-110',
+            pink ? 'text-fuchsia-300' : 'text-cyan-300',
+          )}
+        />
+      )}
       <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent p-4 pt-12">
         <div className="text-lg leading-tight font-bold">{name}</div>
       </div>

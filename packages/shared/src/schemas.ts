@@ -204,6 +204,8 @@ export const pcCommandSchema = z
     action: z.enum(PcCommandValues),
     /** `unlock` (sessiyasiz ochish — bepul vaqt) uchun majburiy, audit'ga yoziladi */
     reason: actionReason.optional(),
+    /** `shutdown`/`reboot` uchun: band PC'da ham — avval faol sessiya yopiladi, keyin amal bajariladi */
+    force: z.boolean().optional(),
   })
   .refine((v) => v.action !== 'unlock' || !!v.reason, {
     message: 'Sessiyasiz ochish sababini yozing',
@@ -358,7 +360,16 @@ const gameFields = z.object({
     .max(260)
     .regex(/^[A-Za-z]:\\.+\.exe$/i, "To'liq .exe yo'li kerak, masalan C:\\Games\\cs2.exe"),
   args: z.string().trim().max(500).nullable().optional(),
-  iconUrl: z.url().max(500).nullable().optional(),
+  /** Tashqi URL yoki yuklangan rasm (`asset:<uuid>`) */
+  iconUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v.startsWith('asset:') || /^https?:\/\//i.test(v), {
+      message: "To'g'ri havola (http...) yoki yuklangan rasm bo'lishi kerak",
+    })
+    .nullable()
+    .optional(),
   /** Launcher guruhi (masalan "Shooter"); null — "Boshqa" */
   groupName: z.string().trim().min(1).max(40).nullable().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),

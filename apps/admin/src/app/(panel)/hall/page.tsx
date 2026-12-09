@@ -208,7 +208,12 @@ export default function HallPage() {
             body: { maintenance: action === 'maintenanceOn' },
           });
         } else {
-          await api(base + '/pcs/' + pc.id + '/command', { method: 'POST', body: { action } });
+          // Ommaviy o'chirish/qayta yuklash band PC'larni ham qamrab olsin (avval sessiya yopiladi)
+          const force = action === 'shutdown' || action === 'reboot';
+          await api(base + '/pcs/' + pc.id + '/command', {
+            method: 'POST',
+            body: force ? { action, force: true } : { action },
+          });
         }
         ok++;
       } catch (err) {
@@ -497,12 +502,15 @@ function PcCard({
   const reserved = reservedNow(booking, now);
 
   type Command = 'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake';
-  const command = useClubMutation<Command | { action: Command; reason: string }>(
-    (v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }),
-    {
-      invalidate: ['pcs', 'activeSessions', 'sessions'],
-      success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
-    },
+  const command = useClubMutation<
+    Command | { action: Command; reason?: string; force?: boolean }
+  >((v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }), {
+    invalidate: ['pcs', 'activeSessions', 'sessions'],
+    success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
+  });
+  const remove = useClubMutation<void>(
+    () => ({ path: `/pcs/${pc.id}`, method: 'DELETE' }),
+    { invalidate: ['pcs'], success: t('hall.removed', { n }) },
   );
   const offlineWithMac = pc.status === 'OFFLINE' && !!pc.macAddress;
   const issues = pc.status === 'OFFLINE' ? [] : pcIssues(pc.health);
@@ -527,7 +535,12 @@ function PcCard({
         session.pausedMs) /
       1000
     : 0;
-  const busy = command.isPending || maintenance.isPending || end.isPending || pauseResume.isPending;
+  const busy =
+    command.isPending ||
+    maintenance.isPending ||
+    end.isPending ||
+    pauseResume.isPending ||
+    remove.isPending;
 
   const actions: { label: string; run: () => void; danger?: boolean; show: boolean }[] = [
     {
@@ -633,6 +646,30 @@ function PcCard({
           run: () => command.mutate('shutdown'),
         }),
       show: isManager && (pc.status === 'IDLE' || pc.status === 'MAINTENANCE'),
+    },
+    {
+      // Band PC: avval sessiyani yopib, keyin o'chirish (majburan)
+      label: t('hall.powerOffForce'),
+      danger: true,
+      run: () =>
+        onConfirm({
+          text: t('hall.powerOffForceConfirm', { n }),
+          danger: true,
+          run: () => command.mutate({ action: 'shutdown', force: true }),
+        }),
+      show: isManager && pc.status === 'IN_USE',
+    },
+    {
+      // Kompyuterni ro'yxatdan butkul o'chirish (band bo'lmasa)
+      label: t('hall.remove'),
+      danger: true,
+      run: () =>
+        onConfirm({
+          text: t('hall.removeConfirm', { n }),
+          danger: true,
+          run: () => remove.mutate(),
+        }),
+      show: isManager && pc.status !== 'IN_USE',
     },
   ];
   const visible = actions.filter((a) => a.show);

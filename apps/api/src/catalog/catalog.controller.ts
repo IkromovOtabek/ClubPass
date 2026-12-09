@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -9,9 +10,14 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
+import { ASSET_BACKGROUND_PREFIX } from '@clubpass/shared';
+import { sniffImage, MAX_BACKGROUND_BYTES } from '../clubs/club-assets.controller';
 import {
   createGameSchema,
   createMenuCategorySchema,
@@ -98,6 +104,50 @@ export class GamesController {
   ) {
     await this.catalog.game(clubId, gameId);
     const game = await uniqueName(this.prisma.game.update({ where: { id: gameId }, data: body }));
+    this.catalog.changed(clubId);
+    return game;
+  }
+
+  /** O'yin rasmini fayl sifatida yuklash (`asset:<id>` → ochiq `GET /assets/:id`). */
+  @Post(':gameId/icon')
+  @AdminAuth(...MANAGERS)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_BACKGROUND_BYTES, files: 1 } }),
+  )
+  async uploadIcon(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('gameId', ParseUUIDPipe) gameId: string,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    await this.catalog.game(clubId, gameId);
+    if (!file) throw new BadRequestException('Fayl yuborilmadi (maydon nomi: file)');
+    const mime = sniffImage(file.buffer);
+    if (!mime) throw new BadRequestException('Faqat JPG, PNG yoki WEBP rasm');
+    const game = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.game.findUniqueOrThrow({
+        where: { id: gameId },
+        select: { iconUrl: true },
+      });
+      const asset = await tx.clubAsset.create({
+        data: { clubId, kind: 'GAME_ICON', mime, size: file.size, data: new Uint8Array(file.buffer) },
+        select: { id: true },
+      });
+      // eski yuklangan rasm (asset:) bo'lsa — o'chiramiz
+      const old = current.iconUrl;
+      if (old?.startsWith(ASSET_BACKGROUND_PREFIX)) {
+        await tx.clubAsset.deleteMany({
+          where: { clubId, id: old.slice(ASSET_BACKGROUND_PREFIX.length) },
+        });
+      }
+      return tx.game.update({
+        where: { id: gameId },
+        data: { iconUrl: ASSET_BACKGROUND_PREFIX + asset.id },
+      });
+    });
     this.catalog.changed(clubId);
     return game;
   }

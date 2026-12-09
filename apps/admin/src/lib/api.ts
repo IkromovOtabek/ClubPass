@@ -20,13 +20,19 @@ const CREDENTIAL_PATHS = [
   '/admin/me/2fa/',
 ];
 
-// Token sessionStorage'da: har tab o'z sessiyasiga ega (yangi tab — qaytadan login),
-// sahifa yangilanganda esa saqlanib qoladi.
+// Token localStorage'da: barcha tablar bo'lishadi va tab yopilgach ham saqlanadi
+// (yangi tab ochilganda qayta kirish talab qilinmaydi). JWT muddati tugaguncha amal qiladi.
 export function getToken(): string | null {
   try {
-    // eski versiyadan qolgan umumiy (barcha tablarga ko'rinadigan) tokenni tozalash
-    localStorage.removeItem(TOKEN_KEY);
-    return sessionStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) return token;
+    // eski versiyadan qolgan tab-ichi (sessionStorage) tokenni ko'chirish
+    const legacy = sessionStorage.getItem(TOKEN_KEY);
+    if (legacy) {
+      localStorage.setItem(TOKEN_KEY, legacy);
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+    return legacy;
   } catch {
     return null;
   }
@@ -34,8 +40,10 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null): void {
   try {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+    // eski joyni ham tozalab qo'yamiz
+    sessionStorage.removeItem(TOKEN_KEY);
   } catch {
     // brauzer xotirasi yopiq
   }

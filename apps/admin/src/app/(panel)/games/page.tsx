@@ -5,6 +5,7 @@ import { Pencil, Plus, Gamepad2 } from 'lucide-react';
 import { useClub } from '@/lib/club';
 import { useClubMutation, useGames } from '@/lib/queries';
 import type { Game } from '@/lib/types';
+import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
 import {
   Badge,
@@ -67,8 +68,12 @@ export default function GamesPage() {
                 <tr key={g.id} className={g.isActive ? '' : 'opacity-60'}>
                   <td className="px-4 py-2 font-medium">
                     <span className="flex items-center gap-2">
-                      {g.iconUrl && (
-                        <img src={g.iconUrl} alt="" className="h-6 w-6 rounded object-cover" />
+                      {assetSrc(g.iconUrl) && (
+                        <img
+                          src={assetSrc(g.iconUrl)!}
+                          alt=""
+                          className="h-6 w-6 rounded object-cover"
+                        />
                       )}
                       {g.name}
                     </span>
@@ -156,6 +161,21 @@ function GameDialog({
     { invalidate: ['games'], success: t('common.saved'), onSuccess: onClose },
   );
 
+  // Fayl yuklash faqat mavjud o'yin uchun (yangi o'yinda avval saqlab, keyin rasm yuklanadi)
+  const uploadIcon = useClubMutation<File, Game>(
+    (file) => {
+      const form = new FormData();
+      form.append('file', file);
+      return { path: `/games/${game!.id}/icon`, body: form };
+    },
+    {
+      invalidate: ['games'],
+      success: t('games.iconUploaded'),
+      onSuccess: (g) => setIconUrl(g.iconUrl ?? ''),
+    },
+  );
+  const iconPreview = assetSrc(iconUrl);
+
   return (
     <Dialog
       open
@@ -204,8 +224,53 @@ function GameDialog({
         <Field label={t('games.args')}>
           <Input value={args} maxLength={500} onChange={(e) => setArgs(e.target.value)} />
         </Field>
-        <Field label={t('games.icon')}>
-          <Input value={iconUrl} type="url" onChange={(e) => setIconUrl(e.target.value)} />
+        <Field label={t('games.icon')} hint={t('games.iconHint')}>
+          <div className="flex items-center gap-3">
+            {iconPreview && (
+              <img
+                src={iconPreview}
+                alt=""
+                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+              />
+            )}
+            <Input
+              value={iconUrl}
+              placeholder="https://..."
+              maxLength={500}
+              onChange={(e) => setIconUrl(e.target.value)}
+            />
+          </div>
+          {game ? (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                id="game-icon-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadIcon.mutate(f);
+                  e.target.value = '';
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={uploadIcon.isPending}
+                onClick={() => document.getElementById('game-icon-file')?.click()}
+              >
+                {t('games.iconUpload')}
+              </Button>
+              {iconUrl && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setIconUrl('')}>
+                  {t('games.iconClear')}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground mt-1 text-xs">{t('games.iconUploadHint')}</p>
+          )}
         </Field>
         <Field label={t('common.order')}>
           <Input
