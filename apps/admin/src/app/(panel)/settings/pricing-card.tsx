@@ -107,11 +107,11 @@ export function PricingCard() {
               {owner && (
                 <Button
                   size="icon"
-                  variant="ghost"
+                  variant="red"
                   aria-label={t('common.delete')}
                   onClick={() => setTiers(tiers.filter((_, j) => j !== i))}
                 >
-                  <Trash2 className="text-danger h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                 </Button>
               )}
             </div>
@@ -119,7 +119,7 @@ export function PricingCard() {
           {owner && tiers.length < 10 && (
             <Button
               size="sm"
-              variant="outline"
+              variant="emerald"
               className="self-start"
               onClick={() => setTiers([...tiers, { hours: '', pct: '' }])}
             >

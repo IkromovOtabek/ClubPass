@@ -152,7 +152,7 @@ export function GuideBanner() {
       </Link>
       <Button
         size="icon"
-        variant="ghost"
+        variant="red"
         aria-label={t('guide.banner.hide')}
         title={t('guide.banner.hide')}
         onClick={() => hideBanner(storageKey)}

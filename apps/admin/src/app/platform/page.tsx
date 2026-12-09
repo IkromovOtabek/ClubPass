@@ -268,7 +268,7 @@ export default function PlatformPage() {
                         )}
                         <Button
                           size="icon"
-                          variant="ghost"
+                          variant="slate"
                           aria-label={t('platform.edit')}
                           title={t('platform.edit')}
                           onClick={() => setEdit(c)}

@@ -69,7 +69,7 @@ export function SecurityCard({ compact = false }: { compact?: boolean }) {
               </div>
               <p className="text-muted-foreground text-xs">{t('security.pinHint')}</p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setDialog('pin')}>
+            <Button size="sm" variant="violet" onClick={() => setDialog('pin')}>
               <KeyRound className="h-4 w-4" />
               {hasPin ? t('common.edit') : t('security.setPin')}
             </Button>

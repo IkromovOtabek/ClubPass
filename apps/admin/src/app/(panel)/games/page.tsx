@@ -47,11 +47,11 @@ export default function GamesPage() {
         actions={
           isManager && (
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setScan(true)}>
+              <Button variant="sky" onClick={() => setScan(true)}>
                 <Search className="h-4 w-4" />
                 {t('games.scan')}
               </Button>
-              <Button onClick={() => setEdit('new')}>
+              <Button onClick={() => setEdit('new')} variant="emerald">
                 <Plus className="h-4 w-4" />
                 {t('games.add')}
               </Button>
@@ -113,11 +113,11 @@ export default function GamesPage() {
                     {isManager && (
                       <Button
                         size="icon"
-                        variant="ghost"
+                        variant="blue"
                         aria-label={t('common.edit')}
                         onClick={() => setEdit(g)}
                       >
-                        <Pencil className="h-4 w-4 text-sky-500" />
+                        <Pencil className="h-4 w-4" />
                       </Button>
                     )}
                   </td>
@@ -244,7 +244,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
                 setFound(null);
                 scan.mutate(pcId);
               }}
-            >
+             variant="sky">
               <Search className="h-4 w-4" />
               {t('games.scanRun')}
             </Button>

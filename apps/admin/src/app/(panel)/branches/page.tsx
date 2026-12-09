@@ -47,7 +47,7 @@ export default function BranchesPage() {
         icon={Building2}
         actions={
           isOwner && (
-            <Button onClick={() => setAdding(true)}>
+            <Button onClick={() => setAdding(true)} variant="emerald">
               <Plus className="h-4 w-4" />
               {t('branches.add')}
             </Button>

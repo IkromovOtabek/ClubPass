@@ -161,6 +161,7 @@ export function AccessCodesCard({
         disabled={!valid || !hasShift}
         loading={create.isPending}
         onClick={() => create.mutate()}
+        variant="violet"
       >
         <KeyRound className="h-4 w-4" />
         {t('codes.create')}
@@ -189,12 +190,12 @@ export function AccessCodesCard({
             </div>
             <Button
               size="icon"
-              variant="ghost"
+              variant="red"
               aria-label={t('codes.cancel')}
               title={t('codes.cancel')}
               onClick={() => cancel.mutate(c.id)}
             >
-              <X className="text-danger h-4 w-4" />
+              <X className="h-4 w-4" />
             </Button>
           </li>
         ))}

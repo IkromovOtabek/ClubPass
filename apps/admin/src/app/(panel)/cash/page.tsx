@@ -312,7 +312,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
           }}
         >
           <Input placeholder={t('topup.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button type="submit" variant="outline" aria-label={t('topup.search')}>
+          <Button type="submit" variant="sky" aria-label={t('topup.search')}>
             <Search className="h-4 w-4" />
           </Button>
         </form>

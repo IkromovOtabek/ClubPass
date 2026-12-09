@@ -144,7 +144,7 @@ function LockScreen({
           <Button type="submit" loading={busy} disabled={!value}>
             {t('lock.unlock')}
           </Button>
-          <Button type="button" variant="ghost" onClick={onLogout}>
+          <Button type="button" variant="red" onClick={onLogout}>
             <LogOut className="h-4 w-4" />
             {t('nav.logout')}
           </Button>

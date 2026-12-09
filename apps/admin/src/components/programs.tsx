@@ -115,7 +115,7 @@ export function PcAppsDialog({
       title={t('programs.pcTitle', { n })}
       footer={
         <>
-          <Button variant="outline" loading={live.isFetching} onClick={() => void live.refetch()}>
+          <Button variant="orange" loading={live.isFetching} onClick={() => void live.refetch()}>
             <RefreshCw className="h-4 w-4" />
             {t('programs.refresh')}
           </Button>
@@ -146,12 +146,12 @@ export function PcAppsDialog({
                   </span>
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="red"
                     className="text-danger"
                     disabled={kill.isPending}
                     onClick={() => kill.mutate(exe)}
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                     {t('programs.kill')}
                   </Button>
                 </li>
@@ -237,7 +237,7 @@ export function ScreenshotDialog({
       className="max-w-4xl"
       footer={
         <>
-          <Button variant="outline" loading={shot.isPending} onClick={() => shot.mutate()}>
+          <Button variant="blue" loading={shot.isPending} onClick={() => shot.mutate()}>
             <Camera className="h-4 w-4" />
             {t('screenshot.again')}
           </Button>

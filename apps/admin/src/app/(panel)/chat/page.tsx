@@ -165,6 +165,7 @@ function Conversation({ thread }: { thread: ChatThreadView }) {
           disabled={!text.trim()}
           loading={send.isPending}
           aria-label={t('chat.send')}
+          variant="blue"
         >
           <Send className="h-4 w-4" />
         </Button>

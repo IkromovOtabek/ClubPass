@@ -154,7 +154,12 @@ function PendingCard() {
         tone="violet"
         action={
           pending.length > 1 && (
-            <Button size="sm" onClick={() => setConfirmAll(true)} disabled={!zoneId}>
+            <Button
+              size="sm"
+              onClick={() => setConfirmAll(true)}
+              disabled={!zoneId}
+              variant="green"
+            >
               <CheckCheck className="h-4 w-4" />
               {t('connect.approveAll')} ({pending.length})
             </Button>
@@ -319,7 +324,7 @@ function PendingRow({ e, zones, free }: { e: Enrollment; zones: Zone[]; free: Pc
         </Button>
         <Button
           size="icon"
-          variant="ghost"
+          variant="red"
           aria-label={t('connect.reject')}
           title={t('connect.reject')}
           loading={reject.isPending}
@@ -385,7 +390,7 @@ function CopyCode({ text }: { text: string }) {
       </code>
       <Button
         size="icon"
-        variant="ghost"
+        variant="sky"
         aria-label={t('connect.m1.copy')}
         onClick={() => {
           void navigator.clipboard?.writeText(text).then(() => toast(t('connect.m1.copied')));
@@ -488,7 +493,7 @@ function TokenCard() {
               <option value={168}>{t('connect.m1.h168')}</option>
             </Select>
           </Field>
-          <Button loading={create.isPending} onClick={() => create.mutate()}>
+          <Button loading={create.isPending} onClick={() => create.mutate()} variant="violet">
             <KeyRound className="h-4 w-4" />
             {t('connect.m1.create')}
           </Button>
@@ -498,7 +503,7 @@ function TokenCard() {
           <div className="border-success/40 bg-success/5 flex flex-col gap-2 rounded-lg border p-3">
             <p className="text-sm">{t('connect.m1.ready')}</p>
             <Button
-              variant="outline"
+              variant="sky"
               onClick={() => download('ClubPass-ulash.cmd', cmdFile(created.token, club.name))}
             >
               <FileDown className="h-4 w-4" />
@@ -666,6 +671,7 @@ function LanCard() {
               size="sm"
               loading={start.isPending || !!scanning}
               onClick={() => start.mutate()}
+              variant="sky"
             >
               <ScanSearch className="h-4 w-4" />
               {t('connect.m3.scan')}

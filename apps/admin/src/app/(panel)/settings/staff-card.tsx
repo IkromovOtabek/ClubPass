@@ -62,7 +62,7 @@ export function StaffCard({
         tone="success"
         action={
           owner && (
-            <Button size="sm" variant="outline" onClick={() => setEdit('new')}>
+            <Button size="sm" variant="emerald" onClick={() => setEdit('new')}>
               <Plus className="h-4 w-4" />
               {t('staff.add')}
             </Button>
@@ -92,15 +92,15 @@ export function StaffCard({
                 <>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="blue"
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(s)}
                   >
-                    <Pencil className="h-4 w-4 text-sky-500" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="red"
                     aria-label={t('common.delete')}
                     onClick={() =>
                       onConfirm({
@@ -111,7 +111,7 @@ export function StaffCard({
                       })
                     }
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}

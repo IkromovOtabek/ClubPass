@@ -64,7 +64,7 @@ export default function BookingsPage() {
         title={t('bookings.title')}
         icon={CalendarClock}
         actions={
-          <Button onClick={() => setAdding(true)}>
+          <Button onClick={() => setAdding(true)} variant="emerald">
             <Plus className="h-4 w-4" />
             {t('bookings.add')}
           </Button>
@@ -156,12 +156,12 @@ export default function BookingsPage() {
                     {b.status === 'BOOKED' && (
                       <Button
                         size="icon"
-                        variant="ghost"
+                        variant="red"
                         aria-label={t('bookings.cancel')}
                         title={t('bookings.cancel')}
                         onClick={() => setCancel(b)}
                       >
-                        <X className="text-danger h-4 w-4" />
+                        <X className="h-4 w-4" />
                       </Button>
                     )}
                   </div>

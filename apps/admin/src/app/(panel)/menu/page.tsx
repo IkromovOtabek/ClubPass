@@ -63,7 +63,7 @@ export default function MenuPage() {
         icon={UtensilsCrossed}
         actions={
           isManager && (
-            <Button variant="outline" onClick={() => setCategory('new')}>
+            <Button variant="emerald" onClick={() => setCategory('new')}>
               <Plus className="h-4 w-4" />
               {t('menu.addCategory')}
             </Button>
@@ -104,15 +104,15 @@ export default function MenuPage() {
                   <div className="flex gap-1">
                     <Button
                       size="icon"
-                      variant="ghost"
+                      variant="blue"
                       aria-label={t('menu.editCategory')}
                       onClick={() => setCategory(c)}
                     >
-                      <Pencil className="h-4 w-4 text-sky-500" />
+                      <Pencil className="h-4 w-4" />
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="emerald"
                       onClick={() => setItem({ item: null, categoryId: c.id })}
                     >
                       <Plus className="h-4 w-4" />
@@ -180,11 +180,11 @@ export default function MenuPage() {
                   {isManager && (
                     <Button
                       size="icon"
-                      variant="ghost"
+                      variant="blue"
                       aria-label={t('menu.editItem')}
                       onClick={() => setItem({ item: i, categoryId: c.id })}
                     >
-                      <Pencil className="h-4 w-4 text-sky-500" />
+                      <Pencil className="h-4 w-4" />
                     </Button>
                   )}
                 </li>
@@ -254,7 +254,12 @@ function StockDialog({ item, onClose }: { item: MenuItem; onClose: () => void })
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button
+            disabled={!valid}
+            loading={save.isPending}
+            onClick={() => save.mutate()}
+            variant="emerald"
+          >
             <PackagePlus className="h-4 w-4" />
             {t('common.save')}
           </Button>
@@ -520,8 +525,8 @@ function ItemDialog({
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <label className="border-border hover:bg-muted inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium">
-                <Upload className="h-4 w-4 text-sky-500" />
+              <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-sky-500 px-3 text-sm font-semibold text-white shadow-sm shadow-sky-500/30 hover:bg-sky-600">
+                <Upload className="h-4 w-4" />
                 {t('menu.choosePhoto')}
                 <input
                   type="file"
@@ -543,13 +548,13 @@ function ItemDialog({
               {preview && (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="red"
                   onClick={() => {
                     setPhotoFile(null);
                     setPhotoUrl('');
                   }}
                 >
-                  <Trash2 className="text-danger h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                   {t('menu.removePhoto')}
                 </Button>
               )}
@@ -606,18 +611,18 @@ function ItemDialog({
                 />
                 <Button
                   size="icon"
-                  variant="ghost"
+                  variant="red"
                   aria-label={t('common.delete')}
                   onClick={() => setParts((ps) => ps.filter((_, j) => j !== idx))}
                 >
-                  <Trash2 className="text-danger h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
             ))}
             {parts.length < 10 && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="emerald"
                 className="self-start"
                 onClick={() => setParts((ps) => [...ps, { itemId: '', qty: 1 }])}
               >

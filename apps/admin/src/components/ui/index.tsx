@@ -22,7 +22,34 @@ const buttonVariants = {
   ghost: 'hover:bg-muted',
   danger: 'bg-danger text-white hover:bg-danger/90',
   success: 'bg-success text-white hover:bg-success/90',
+  // Amal tugmalari: tiniq rangli fon, oq ikonka va yozuv (rang — amal ma'nosi)
+  emerald: 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30 hover:bg-emerald-600',
+  green: 'bg-green-500 text-white shadow-sm shadow-green-500/30 hover:bg-green-600',
+  amber: 'bg-amber-500 text-white shadow-sm shadow-amber-500/30 hover:bg-amber-600',
+  orange: 'bg-orange-500 text-white shadow-sm shadow-orange-500/30 hover:bg-orange-600',
+  sky: 'bg-sky-500 text-white shadow-sm shadow-sky-500/30 hover:bg-sky-600',
+  blue: 'bg-blue-500 text-white shadow-sm shadow-blue-500/30 hover:bg-blue-600',
+  violet: 'bg-violet-500 text-white shadow-sm shadow-violet-500/30 hover:bg-violet-600',
+  pink: 'bg-pink-500 text-white shadow-sm shadow-pink-500/30 hover:bg-pink-600',
+  red: 'bg-red-500 text-white shadow-sm shadow-red-500/30 hover:bg-red-600',
+  slate: 'bg-slate-500 text-white shadow-sm shadow-slate-500/30 hover:bg-slate-600',
 } as const;
+export type ButtonVariant = keyof typeof buttonVariants;
+
+/** Kichik tiniq rangli ikonka plitkasi (menyu qatorlari uchun) — Button rang variantlari bilan bir xil */
+export const actionChip = {
+  emerald: 'bg-emerald-500',
+  green: 'bg-green-500',
+  amber: 'bg-amber-500',
+  orange: 'bg-orange-500',
+  sky: 'bg-sky-500',
+  blue: 'bg-blue-500',
+  violet: 'bg-violet-500',
+  pink: 'bg-pink-500',
+  red: 'bg-red-500',
+  slate: 'bg-slate-500',
+} as const;
+export type ActionColor = keyof typeof actionChip;
 
 const buttonSizes = {
   sm: 'h-8 px-3 text-sm',

@@ -4,16 +4,30 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
+  AlarmClockPlus,
   AlertTriangle,
+  AppWindow,
+  Banknote,
   CalendarClock,
+  Camera,
+  CircleStop,
   Gamepad2,
+  Gift,
+  LayoutGrid,
+  Lock,
+  LockOpen,
   Monitor,
   MoreVertical,
+  Pause,
+  Play,
   Power,
   PowerOff,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
   Wrench,
+  Zap,
   type LucideIcon,
-  LayoutGrid,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
@@ -49,6 +63,8 @@ import {
   Input,
   PageHeader,
   Spinner,
+  actionChip,
+  type ActionColor,
 } from '@/components/ui';
 
 const statusTone = {
@@ -549,16 +565,22 @@ function PcCard({
     run: () => void;
     danger?: boolean;
     wake?: boolean;
+    icon: LucideIcon;
+    color: ActionColor;
     show: boolean;
   }[] = [
     {
       label: t('hall.openCash'),
+      icon: Banknote,
+      color: 'emerald',
       run: onOpenCash,
       show: pc.status === 'IDLE',
     },
     {
       // O'chirilgan PC: asosiy tugma — Wake-on-LAN bilan yoqish
       label: t('hall.powerOn'),
+      icon: Power,
+      color: 'green',
       run: () => command.mutate('wake'),
       wake: true,
       show: isManager && offlineWithMac,
@@ -566,46 +588,64 @@ function PcCard({
     {
       // O'chiq PC: yoqiladi va agent ulanganda naqd sessiya avtomatik ochiladi
       label: t('hall.wakeAndOpen'),
+      icon: Zap,
+      color: 'sky',
       run: onOpenCash,
       show: offlineWithMac,
     },
     {
       label: t('hall.endSession'),
+      icon: CircleStop,
+      color: 'red',
       run: () => onConfirm({ text: t('hall.endConfirm', { n }), run: () => end.mutate() }),
       show: pc.status === 'IN_USE' && !!session,
     },
     {
       label: paused ? t('hall.resume') : t('hall.pause'),
+      icon: paused ? Play : Pause,
+      color: paused ? 'green' : 'amber',
       run: () => pauseResume.mutate(paused ? 'resume' : 'pause'),
       show: pc.status === 'IN_USE' && !!session,
     },
     {
       label: t('hall.addTime'),
+      icon: AlarmClockPlus,
+      color: 'sky',
       run: () => setSessionDialog('addTime'),
       show: !!session && session.payMode === 'CASH' && session.prepaidMinutes !== null,
     },
     {
       label: t('hall.freeTime'),
+      icon: Gift,
+      color: 'pink',
       run: () => setSessionDialog('free'),
       show: isManager && !!session,
     },
     {
       label: t('screenshot.menu'),
+      icon: Camera,
+      color: 'blue',
       run: () => setShotOpen(true),
       show: isManager && pc.status !== 'OFFLINE',
     },
     {
       label: t('programs.menu'),
+      icon: AppWindow,
+      color: 'violet',
       run: () => setAppsOpen(true),
       show: isManager && pc.status !== 'OFFLINE',
     },
     {
       label: t('hall.penalty'),
+      icon: TriangleAlert,
+      color: 'orange',
       run: () => setSessionDialog('penalty'),
       show: !!session,
     },
     {
       label: t('hall.forceLock'),
+      icon: Lock,
+      color: 'red',
       danger: true,
       run: () =>
         onConfirm({
@@ -617,6 +657,8 @@ function PcCard({
     },
     {
       label: t('hall.unlock'),
+      icon: LockOpen,
+      color: 'amber',
       run: () =>
         onConfirm({
           text: t('hall.unlockConfirm', { n }),
@@ -627,27 +669,37 @@ function PcCard({
     },
     {
       label: t('hall.lock'),
+      icon: Lock,
+      color: 'slate',
       run: () => command.mutate('lock'),
       show: isManager && pc.status === 'MAINTENANCE',
     },
     {
       label: t('hall.maintenanceOn'),
+      icon: Wrench,
+      color: 'amber',
       run: () => maintenance.mutate(true),
       show: isManager && (pc.status === 'IDLE' || pc.status === 'OFFLINE'),
     },
     {
       label: t('hall.maintenanceOff'),
+      icon: Wrench,
+      color: 'green',
       run: () => maintenance.mutate(false),
       show: isManager && pc.status === 'MAINTENANCE',
     },
     {
       label: t('hall.reboot'),
+      icon: RefreshCw,
+      color: 'orange',
       run: () =>
         onConfirm({ text: t('hall.rebootConfirm', { n }), run: () => command.mutate('reboot') }),
       show: isManager && (pc.status === 'IDLE' || pc.status === 'MAINTENANCE'),
     },
     {
       label: t('hall.powerOff'),
+      icon: PowerOff,
+      color: 'red',
       danger: true,
       run: () =>
         onConfirm({
@@ -660,6 +712,8 @@ function PcCard({
     {
       // Band PC: avval sessiyani yopib, keyin o'chirish (majburan)
       label: t('hall.powerOffForce'),
+      icon: PowerOff,
+      color: 'red',
       danger: true,
       run: () =>
         onConfirm({
@@ -672,6 +726,8 @@ function PcCard({
     {
       // Kompyuterni ro'yxatdan butkul o'chirish (band bo'lmasa)
       label: t('hall.remove'),
+      icon: Trash2,
+      color: 'red',
       danger: true,
       run: () =>
         onConfirm({
@@ -805,12 +861,8 @@ function PcCard({
           {primary && (
             <Button
               size="sm"
-              variant={primary.danger ? 'danger' : pc.status === 'IDLE' ? 'default' : 'outline'}
-              className={cn(
-                'flex-1',
-                primary.wake &&
-                  'border-success/40 text-success hover:bg-success/10 dark:border-success/40',
-              )}
+              variant={primary.color}
+              className="flex-1"
               disabled={
                 busy ||
                 ((primary.label === t('hall.openCash') ||
@@ -820,7 +872,7 @@ function PcCard({
               loading={busy}
               onClick={primary.run}
             >
-              {primary.wake && <Power className="h-4 w-4" />}
+              <primary.icon className="h-4 w-4" />
               {primary.label}
             </Button>
           )}
@@ -842,13 +894,13 @@ function PcCard({
                 aria-label={t('common.close')}
                 onClick={() => setMenu(false)}
               />
-              <div className="border-border bg-card absolute top-9 right-0 z-20 w-56 rounded-md border py-1 shadow-lg">
+              <div className="border-border bg-card absolute top-9 right-0 z-20 w-60 rounded-lg border py-1 shadow-lg">
                 {visible.slice(1).map((a) => (
                   <button
                     key={a.label}
                     type="button"
                     className={cn(
-                      'hover:bg-muted w-full px-3 py-2 text-left text-sm',
+                      'hover:bg-muted flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-sm',
                       a.danger && 'text-danger',
                     )}
                     onClick={() => {
@@ -856,6 +908,14 @@ function PcCard({
                       a.run();
                     }}
                   >
+                    <span
+                      className={cn(
+                        'grid h-7 w-7 shrink-0 place-items-center rounded-md text-white shadow-sm',
+                        actionChip[a.color],
+                      )}
+                    >
+                      <a.icon className="h-4 w-4" />
+                    </span>
                     {a.label}
                   </button>
                 ))}

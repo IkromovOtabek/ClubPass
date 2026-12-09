@@ -43,7 +43,7 @@ import { RealtimeProvider, useRealtime } from '@/lib/realtime';
 import type { StaffRole } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t, type TextKey } from '@/i18n';
-import { ErrorBox, Select, Spinner } from '@/components/ui';
+import { Button, ErrorBox, Select, Spinner } from '@/components/ui';
 import { IdleLock } from '@/components/idle-lock';
 import { LanguageSwitch } from '@/components/locale';
 import { SecurityCard } from '@/components/security-card';
@@ -51,51 +51,45 @@ import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme';
 import { AccessCodeDialog } from './cash/access-codes';
 
-/** `color` — ikonka rangi (Tailwind sinfi to'liq yozilishi kerak, aks holda CSS'ga tushmaydi) */
 const NAV: {
   href: string;
   label: TextKey;
   icon: typeof LayoutGrid;
-  color: string;
   roles?: StaffRole[];
 }[] = [
-  { href: '/hall', label: 'nav.hall', icon: LayoutGrid, color: 'text-indigo-500' },
-  { href: '/orders', label: 'nav.orders', icon: ShoppingBag, color: 'text-orange-500' },
-  { href: '/bookings', label: 'nav.bookings', icon: CalendarClock, color: 'text-sky-500' },
-  { href: '/news', label: 'nav.news', icon: Megaphone, color: 'text-pink-500' },
-  { href: '/chat', label: 'nav.chat', icon: MessageCircle, color: 'text-cyan-500' },
-  { href: '/cash', label: 'nav.cash', icon: Wallet, color: 'text-emerald-500' },
-  { href: '/sessions', label: 'nav.sessions', icon: History, color: 'text-violet-500' },
+  { href: '/hall', label: 'nav.hall', icon: LayoutGrid },
+  { href: '/orders', label: 'nav.orders', icon: ShoppingBag },
+  { href: '/bookings', label: 'nav.bookings', icon: CalendarClock },
+  { href: '/news', label: 'nav.news', icon: Megaphone },
+  { href: '/chat', label: 'nav.chat', icon: MessageCircle },
+  { href: '/cash', label: 'nav.cash', icon: Wallet },
+  { href: '/sessions', label: 'nav.sessions', icon: History },
   {
     href: '/reports',
     label: 'nav.reports',
     icon: BarChart3,
-    color: 'text-teal-500',
     roles: ['OWNER', 'ADMIN'],
   },
-  { href: '/games', label: 'nav.games', icon: Gamepad2, color: 'text-fuchsia-500' },
-  { href: '/menu', label: 'nav.menu', icon: UtensilsCrossed, color: 'text-amber-500' },
+  { href: '/games', label: 'nav.games', icon: Gamepad2 },
+  { href: '/menu', label: 'nav.menu', icon: UtensilsCrossed },
   {
     href: '/connect',
     label: 'nav.connect',
     icon: MonitorUp,
-    color: 'text-blue-500',
     roles: ['OWNER', 'ADMIN'],
   },
   {
     href: '/audit',
     label: 'nav.audit',
     icon: ScrollText,
-    color: 'text-rose-500',
     roles: ['OWNER', 'ADMIN'],
   },
-  { href: '/settings', label: 'nav.settings', icon: Settings, color: 'text-slate-500' },
-  { href: '/guide', label: 'nav.guide', icon: BookOpen, color: 'text-lime-600' },
+  { href: '/settings', label: 'nav.settings', icon: Settings },
+  { href: '/guide', label: 'nav.guide', icon: BookOpen },
   {
     href: '/branches',
     label: 'nav.branches',
     icon: Building2,
-    color: 'text-yellow-600',
     roles: ['OWNER', 'ADMIN'],
   },
 ];
@@ -209,17 +203,17 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="px-3 pb-3">
-        <button
-          type="button"
+        <Button
+          variant="violet"
+          className="w-full"
           onClick={() => {
             setOpen(false);
             setCodeOpen(true);
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-linear-to-r from-violet-500 to-fuchsia-500 px-3 py-2 text-sm font-semibold text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90"
         >
           <KeyRound className="h-4 w-4" />
           {t('nav.giveCode')}
-        </button>
+        </Button>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
         {nav.map((n) => {
@@ -234,7 +228,7 @@ function Shell({ children }: { children: ReactNode }) {
                 active ? 'bg-primary/10 text-primary' : 'hover:bg-muted hover:text-foreground',
               )}
             >
-              <n.icon className={cn('h-4 w-4', n.color)} />
+              <n.icon className="h-4 w-4" />
               {t(n.label)}
             </Link>
           );
@@ -245,7 +239,7 @@ function Shell({ children }: { children: ReactNode }) {
             onClick={() => setOpen(false)}
             className="hover:bg-muted hover:text-foreground mt-2 flex items-center gap-3 rounded-lg border border-dashed border-border px-3 py-2 text-sm font-medium"
           >
-            <Globe className="h-4 w-4 text-sky-500" />
+            <Globe className="h-4 w-4" />
             {t('nav.platform')}
           </Link>
         )}
@@ -271,7 +265,7 @@ function Shell({ children }: { children: ReactNode }) {
             aria-label={t('orders.sound')}
             className="hover:bg-muted hover:text-foreground rounded p-1"
           >
-            {sound ? <Bell className="h-4 w-4 text-amber-500" /> : <BellOff className="h-4 w-4" />}
+            {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
           </button>
         </div>
         <button
@@ -279,7 +273,7 @@ function Shell({ children }: { children: ReactNode }) {
           onClick={logout}
           className="hover:bg-muted hover:text-foreground flex items-center gap-3 rounded-lg px-3 py-2 font-medium"
         >
-          <LogOut className="text-danger h-4 w-4" />
+          <LogOut className="h-4 w-4" />
           {t('nav.logout')}
         </button>
       </div>

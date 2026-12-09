@@ -508,7 +508,7 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
         tone="violet"
         action={
           isManager && (
-            <Button size="sm" variant="outline" onClick={() => setEdit('new')}>
+            <Button size="sm" variant="emerald" onClick={() => setEdit('new')}>
               <Plus className="h-4 w-4" />
               {t('common.add')}
             </Button>
@@ -536,16 +536,16 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                 <>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="blue"
                     aria-label={t('settings.renameZone')}
                     title={t('settings.renameZone')}
                     onClick={() => setEdit(z)}
                   >
-                    <Pencil className="h-4 w-4 text-sky-500" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="red"
                     aria-label={t('common.delete')}
                     onClick={() =>
                       onConfirm({
@@ -554,7 +554,7 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}
@@ -629,7 +629,7 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
           isManager && (
             <Button
               size="sm"
-              variant="outline"
+              variant="emerald"
               disabled={!zones.data?.length}
               onClick={() => setEdit('new')}
             >
@@ -672,15 +672,15 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                 <>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="blue"
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(tr)}
                   >
-                    <Pencil className="h-4 w-4 text-sky-500" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="red"
                     aria-label={t('common.delete')}
                     onClick={() =>
                       onConfirm({
@@ -689,7 +689,7 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}
@@ -883,7 +883,7 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
               </Link>
               <Button
                 size="sm"
-                variant="outline"
+                variant="emerald"
                 disabled={!zones.data?.length}
                 onClick={() => setEdit('new')}
               >
@@ -919,15 +919,15 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="blue"
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(pc)}
                   >
-                    <Pencil className="h-4 w-4 text-sky-500" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="red"
                     aria-label={t('common.delete')}
                     onClick={() =>
                       onConfirm({
@@ -936,7 +936,7 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}

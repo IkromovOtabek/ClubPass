@@ -51,7 +51,7 @@ export function PackagesCard({ onConfirm }: { onConfirm: (c: Confirm) => void })
           isManager && (
             <Button
               size="sm"
-              variant="outline"
+              variant="emerald"
               disabled={!zones.data?.length}
               onClick={() => setEdit('new')}
             >
@@ -95,15 +95,15 @@ export function PackagesCard({ onConfirm }: { onConfirm: (c: Confirm) => void })
                 <>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="blue"
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(p)}
                   >
-                    <Pencil className="h-4 w-4 text-sky-500" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
-                    variant="ghost"
+                    variant="red"
                     aria-label={t('common.delete')}
                     onClick={() =>
                       onConfirm({
@@ -112,7 +112,7 @@ export function PackagesCard({ onConfirm }: { onConfirm: (c: Confirm) => void })
                       })
                     }
                   >
-                    <Trash2 className="text-danger h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}

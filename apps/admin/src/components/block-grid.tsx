@@ -98,7 +98,7 @@ export function BlockGrid({ page, blocks }: { page: string; blocks: Block[] }) {
         {editing && (
           <>
             <span className="text-muted-foreground mr-auto text-sm">{t('layout.hint')}</span>
-            <Button size="sm" variant="ghost" onClick={() => save(null)}>
+            <Button size="sm" variant="amber" onClick={() => save(null)}>
               <RotateCcw className="h-4 w-4" />
               {t('layout.reset')}
             </Button>

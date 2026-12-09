@@ -106,7 +106,7 @@ export default function AuditPage() {
         actions={
           club.role === 'OWNER' && (
             <Button
-              variant="outline"
+              variant="green"
               loading={verify.isFetching}
               onClick={() => void verify.refetch()}
             >

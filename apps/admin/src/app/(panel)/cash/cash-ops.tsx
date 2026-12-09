@@ -111,7 +111,7 @@ export function ZReportDialog({ shiftId, onClose }: { shiftId: string; onClose: 
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          <Button disabled={!r} onClick={() => window.print()}>
+          <Button disabled={!r} onClick={() => window.print()} variant="slate">
             <Printer className="h-4 w-4" />
             {t('cash.print')}
           </Button>
