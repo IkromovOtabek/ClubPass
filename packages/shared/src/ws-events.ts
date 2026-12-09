@@ -222,7 +222,11 @@ export const sessionEndSchema = z.object({
 export type SessionEndPayload = z.infer<typeof sessionEndSchema>;
 
 /** `pc.lock`: maintenance=true — "texnik xizmat" ekrani (QR'siz) */
-export const pcLockSchema = z.object({ maintenance: z.boolean() });
+export const pcLockSchema = z.object({
+  maintenance: z.boolean(),
+  /** Sessiya pauzada: qulf, lekin PC band — QR/kod o'rniga "pauza" ekrani */
+  paused: z.boolean().optional(),
+});
 export type PcLockPayload = z.infer<typeof pcLockSchema>;
 
 /** Launcher va buyurtma oynasi uchun klub katalogi (`catalog.get` ack) */

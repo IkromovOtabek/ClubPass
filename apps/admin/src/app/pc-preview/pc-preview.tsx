@@ -238,11 +238,15 @@ function LockScreen({
       </div>
 
       <div className="flex flex-1 items-center justify-center">
-        {view.maintenance ? (
+        {view.maintenance || view.paused ? (
           <div className="flex flex-col items-center gap-4 text-center">
             <Wrench className="h-20 w-20 text-amber-300 drop-shadow-[0_0_20px_rgba(251,191,36,0.7)]" />
-            <div className="text-5xl font-black text-amber-300">{t('pcsim.maintenanceTitle')}</div>
-            <div className="text-xl text-white/60">{t('pcsim.maintenanceText')}</div>
+            <div className="text-5xl font-black text-amber-300">
+              {t(view.maintenance ? 'pcsim.maintenanceTitle' : 'pcsim.pausedTitle')}
+            </div>
+            <div className="text-xl text-white/60">
+              {t(view.maintenance ? 'pcsim.maintenanceText' : 'pcsim.pausedText')}
+            </div>
           </div>
         ) : codeMode ? (
           <CodePad onSubmit={onCodeLogin} onBack={() => setCodeMode(false)} />
@@ -301,7 +305,7 @@ function LockScreen({
           </div>
         )}
       </div>
-      {(view.catalog?.news?.length ?? 0) > 0 && !view.maintenance && (
+      {(view.catalog?.news?.length ?? 0) > 0 && !view.maintenance && !view.paused && (
         <div className="mt-6">
           <div className="mb-2 text-sm tracking-[0.25em] text-fuchsia-300/80 uppercase">
             {t('pcsim.news')}

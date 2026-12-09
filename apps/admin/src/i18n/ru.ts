@@ -319,6 +319,8 @@ export const ru: Dictionary = {
   'pcsim.openMiniApp': 'Dev: открыть QR в Mini App',
   'pcsim.maintenanceTitle': 'Техническое обслуживание',
   'pcsim.maintenanceText': 'Компьютер временно не работает',
+  'pcsim.pausedTitle': 'Сеанс на паузе',
+  'pcsim.pausedText': 'Ваше время сохранено. Чтобы продолжить, обратитесь к администратору.',
   'pcsim.ended': 'Сеанс завершён',
   'pcsim.games': 'Игры',
   'pcsim.noGames': 'В каталоге нет игр',

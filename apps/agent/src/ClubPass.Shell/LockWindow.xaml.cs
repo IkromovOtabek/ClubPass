@@ -117,9 +117,11 @@ public partial class LockWindow : Window
                 ? Texts.Get("lock.connecting")
                 : v.Connected ? Texts.Get("lock.online") : Texts.Get("lock.offline");
 
-        MaintenanceTitle.Text = Texts.Get("lock.maintenance.title");
-        MaintenanceText.Text = Texts.Get("lock.maintenance.text");
-        var maintenance = v.Mode == ShellMode.Maintenance;
+        // Pauza texnik xizmat panelida, o'z matni bilan (QR va kod yo'q — PC band)
+        var paused = v.Mode == ShellMode.Paused;
+        MaintenanceTitle.Text = Texts.Get(paused ? "lock.paused.title" : "lock.maintenance.title");
+        MaintenanceText.Text = Texts.Get(paused ? "lock.paused.text" : "lock.maintenance.text");
+        var maintenance = v.Mode == ShellMode.Maintenance || paused;
         var enrolling = v.Mode == ShellMode.Enrolling;
         MaintenancePanel.Visibility = maintenance ? Visibility.Visible : Visibility.Collapsed;
         EnrollPanel.Visibility = enrolling ? Visibility.Visible : Visibility.Collapsed;

@@ -472,7 +472,7 @@ export class SessionsService {
       if (cur.pausedAt) throw new ConflictException('Sessiya allaqachon pauzada');
       return tx.session.update({ where: { id: cur.id }, data: { pausedAt: this.clock.now() } });
     });
-    this.realtime.toAgent(pcId, ServerToAgentEvent.PcLock, { maintenance: false });
+    this.realtime.toAgent(pcId, ServerToAgentEvent.PcLock, { maintenance: false, paused: true });
     this.emitSession(s);
     return s;
   }

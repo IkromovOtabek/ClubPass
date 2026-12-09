@@ -145,9 +145,10 @@ public partial class SessionWindow : Window
         string left;
         var leftBrush = "Accent";
         if (unlimited) left = Texts.Get("panel.unlimited");
-        else if (inSession && v.MinutesLeft is { } m)
+        else if (inSession && v.SecondsLeft is { } secLeft)
         {
-            left = Money.FormatDuration(TimeSpan.FromMinutes(m));
+            var m = secLeft / 60;
+            left = Money.FormatDuration(TimeSpan.FromSeconds(secLeft));
             leftBrush = m <= 10 ? "Danger" : m <= 30 ? "Warn" : "Accent";
         }
         else left = "—";

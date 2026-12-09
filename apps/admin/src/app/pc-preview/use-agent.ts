@@ -46,6 +46,8 @@ export interface AgentView {
   error?: string;
   ready?: AgentReadyPayload;
   maintenance: boolean;
+  /** Admin sessiyani pauzaga qo'ydi: qulf, PC band (QR/kod yo'q) */
+  paused: boolean;
   /** Admin "sessiyasiz ochish" (texnik rejim) */
   freeUnlock: boolean;
   qr?: QrTokenPayload;
@@ -77,6 +79,7 @@ export interface FaultSim {
 const initial: AgentView = {
   conn: 'connecting',
   maintenance: false,
+  paused: false,
   freeUnlock: false,
   orders: [],
   chat: [],
@@ -175,6 +178,7 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         error: undefined,
         ready,
         maintenance: ready.status === 'MAINTENANCE',
+        paused: false,
         background: ready.config.background ?? null,
       });
       void loadCatalog();
@@ -194,11 +198,17 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         error: 'Brauzerdagi sinov agentida ekran rasmi yo‘q (faqat Windows agent)',
       });
     });
-    socket.on(ServerToAgentEvent.PcUnlock, () => patch({ freeUnlock: true, maintenance: false }));
+    socket.on(ServerToAgentEvent.PcUnlock, () => patch({ freeUnlock: true, maintenance: false, paused: false }));
     socket.on(ServerToAgentEvent.PcLock, (raw: unknown) => {
       const p = pcLockSchema.parse(raw);
       // Eski QR bekor qilingan: PC bo'shasa server yangisini yuboradi (pauzada — QR'siz qulf)
-      patch({ maintenance: p.maintenance, freeUnlock: false, session: undefined, qr: undefined });
+      patch({
+        maintenance: p.maintenance,
+        paused: p.paused === true,
+        freeUnlock: false,
+        session: undefined,
+        qr: undefined,
+      });
     });
     socket.on(ServerToAgentEvent.SessionStart, (raw: unknown) => {
       const p = sessionStartSchema.parse(raw);
@@ -207,6 +217,7 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         endedReason: undefined,
         warningMinutes: undefined,
         freeUnlock: false,
+        paused: false,
         orders: [],
         chat: [],
         chatUnread: 0,

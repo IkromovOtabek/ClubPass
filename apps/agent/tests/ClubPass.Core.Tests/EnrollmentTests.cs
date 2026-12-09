@@ -32,6 +32,24 @@ public class LanScannerTests
     }
 
     [Fact]
+    public void rus_windows_arp_jadvali_kodirovkasi_buzilgan_turi_bilan_ham_oqiladi()
+    {
+        // Rus Windows: "динамический" OEM (cp866) kodirovkada keladi va UTF-8 sifatida "�" bo'lib o'qiladi
+        const string output = """
+
+            Интерфейс: 192.168.0.4 --- 0xe
+              192.168.0.1           38-91-48-d1-22-d4     \uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD
+              192.168.0.3           fc-aa-14-76-a0-34     динамический
+              192.168.0.255         ff-ff-ff-ff-ff-ff     статический
+              224.0.0.22            01-00-5e-00-00-16     статический
+            """;
+        var entries = LanScanner.ParseArpTable(output.Replace("\\uFFFD", "\uFFFD", StringComparison.Ordinal));
+        Assert.Equal(
+            [("192.168.0.1", "38:91:48:D1:22:D4"), ("192.168.0.3", "FC:AA:14:76:A0:34")],
+            entries.Select(e => (e.Ip.ToString(), e.Mac)));
+    }
+
+    [Fact]
     public void macos_arp_jadvali_bosh_nollar_tiklanadi_toliqsiz_tashlanadi()
     {
         const string output = """

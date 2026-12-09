@@ -63,6 +63,9 @@ WS hodisa nomlari `packages/shared/src/ws-events.ts` bilan bir xil — `Protocol
 **Klub kompyuteri talablari:** mijoz Windows akkaunti **oddiy foydalanuvchi** (administrator emas), avtomatik kirish
 (auto-logon) yoqilgan — `install.ps1 -ClientUser ClubPass` o'zi yaratadi (tasodifiy parol LSA sirida). Administrator akkaunti
 bilan xizmatni to'xtatish va siyosatlarni o'zgartirish mumkin — shuning uchun mijoz unda o'tirmasin.
+`-ClientUser` Windows'ning ARSO funksiyasini ham o'chiradi (`DisableAutomaticRestartSignOn=1`) — aks holda qayta yuklashda
+oxirgi administrator qaytarib kiritiladi va autologon chetlab o'tiladi. Kompyuterda boshqa klub dasturi (PanCafe va h.k.)
+bo'lsa, u autologon'ni o'zgartirishi mumkin: kirish ekranida qolsa — Security jurnalidagi 4625 (`0xC000006A` — parol) ni tekshiring.
 
 **Jismoniy himoya (dastur qila olmaydigan):** BIOS/UEFI paroli; yuklash faqat tizim diskidan (USB/PXE o'chiq, Secure Boot);
 Windows administrator paroli kuchli va mijozga noma'lum; ixtiyoriy — diskni har qayta yuklashda tiklash (Reboot Restore,

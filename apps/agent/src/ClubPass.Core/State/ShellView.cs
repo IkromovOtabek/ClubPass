@@ -23,6 +23,9 @@ public enum ShellMode
 
     /// <summary>Qulf: kompyuter hali klubga ulanmagan — ulanish kodi yoki admin tasdig'ini kutish</summary>
     Enrolling,
+
+    /// <summary>Qulf: admin sessiyani pauzaga qo'ydi — PC band, QR/kod yo'q</summary>
+    Paused,
 }
 
 /// <summary>Ulanish kutilayotgan ekran ma'lumoti (<see cref="ShellMode.Enrolling"/>)</summary>
@@ -76,6 +79,9 @@ public sealed record ShellView
     /// <summary>Balans taxminan necha daqiqaga yetadi (to'langan qoldiq + balans / narx)</summary>
     public int? MinutesLeft { get; init; }
 
+    /// <summary>Qolgan vaqt soniyada (panel taymeri uchun; <see cref="MinutesLeft"/> — shuning butun daqiqasi)</summary>
+    public int? SecondsLeft { get; init; }
+
     /// <summary>Server ogohlantirishi (balans kam)</summary>
     public int? WarningMinutesLeft { get; init; }
 
@@ -121,5 +127,5 @@ public sealed record ShellView
         };
     }
 
-    public bool IsLocked => Mode is ShellMode.Connecting or ShellMode.Locked or ShellMode.Maintenance or ShellMode.Enrolling;
+    public bool IsLocked => Mode is ShellMode.Connecting or ShellMode.Locked or ShellMode.Maintenance or ShellMode.Enrolling or ShellMode.Paused;
 }

@@ -38,6 +38,7 @@ public sealed class AgentCore
     private AgentReadyPayload? _pc;
     private AgentPin? _adminPin;
     private bool _maintenance;
+    private bool _paused;
     private DateTimeOffset? _paidUntil;
     private DateTimeOffset? _startedAt;
 
@@ -139,6 +140,7 @@ public sealed class AgentCore
         SetBlockedApps(p.Config.BlockedApps);
         SetSecurity(p.Config.PcSecurity);
         _maintenance = p.Status == PcStatus.Maintenance;
+        _paused = false; // pauza davom etsa server darhol pc.lock {paused} yuboradi
         // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
         if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
         if (p.Status != PcStatus.Maintenance) _adminUnlocked = false;
@@ -173,6 +175,7 @@ public sealed class AgentCore
         _paidUntil = p.PaidUntil;
         _startedAt = p.StartedAt;
         _adminUnlocked = false;
+        _paused = false;
         var cash = p.PayMode == PayMode.Cash;
         var sameSession = _view.SessionId == p.SessionId;
         // Yangi mijoz oldingisining suhbatini ko'rmasin (tab ochilganda tarix serverdan olinadi)
@@ -284,8 +287,11 @@ public sealed class AgentCore
     public void OnPcLock(PcLockPayload p) => Mutate(() =>
     {
         _maintenance = p.Maintenance;
+        _paused = p.Paused == true;
         _techMode = false;
-        if (_view.SessionId is not null || _adminUnlocked) CloseSessionLocally(EndReason.Admin);
+        // Pauzada sessiya yopilmagan — "admin yopdi" yozuvi chiqmasin
+        if (_view.SessionId is not null || _adminUnlocked) CloseSessionLocally(_paused ? null : EndReason.Admin);
+        if (_paused) _view = _view with { LastEndReason = null };
         _adminUnlocked = false;
         Recompute();
     });
@@ -293,6 +299,7 @@ public sealed class AgentCore
     public void OnPcUnlock() => Mutate(() =>
     {
         _adminUnlocked = true;
+        _paused = false;
         _maintenance = true; // server PC'ni MAINTENANCE qiladi
         Recompute();
     });
@@ -396,6 +403,7 @@ public sealed class AgentCore
             Orders = [],
             PaidSecondsLeft = null,
             MinutesLeft = null,
+            SecondsLeft = null,
             WarningMinutesLeft = null,
             PricePerMinuteTiyin = null,
             LastEndReason = reason ?? _view.LastEndReason,
@@ -428,6 +436,7 @@ public sealed class AgentCore
         else if (_adminUnlocked) mode = ShellMode.AdminUnlocked;
         else if (_pc is null) mode = ShellMode.Connecting;
         else if (_maintenance) mode = ShellMode.Maintenance;
+        else if (_paused) mode = ShellMode.Paused;
         else mode = ShellMode.Locked;
 
         int? usedSeconds = null;
@@ -436,25 +445,26 @@ public sealed class AgentCore
             usedSeconds = Math.Max(0, (int)(t - started).TotalSeconds);
         }
 
-        int? minutesLeft = null;
+        int? leftSeconds = null;
         if (mode == ShellMode.InSession)
         {
             if (_view.PayMode == PayMode.Cash)
             {
                 // Naqd: faqat oldindan kelishilgan vaqt bo'lsa qolgani bor; aks holda "Chiqish"gacha
                 if (_view.PrepaidMinutes is { } prepaid && usedSeconds is { } used)
-                    minutesLeft = Math.Max(0, (prepaid * 60 - used) / 60);
+                    leftSeconds = Math.Max(0, prepaid * 60 - used);
             }
             else if (_view.PricePerMinuteTiyin is > 0 and { } price)
             {
-                minutesLeft = (int)((_view.BalanceTiyin ?? 0) / price + (secondsLeft ?? 0) / 60);
+                leftSeconds = (int)((_view.BalanceTiyin ?? 0) / price * 60 + (secondsLeft ?? 0));
             }
         }
         _view = _view with
         {
             Mode = mode,
             PaidSecondsLeft = secondsLeft,
-            MinutesLeft = minutesLeft,
+            MinutesLeft = leftSeconds / 60,
+            SecondsLeft = leftSeconds,
             UsedSeconds = usedSeconds,
         };
     }

@@ -252,6 +252,13 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
     public void KillUserProcesses(int userSessionId, IEnumerable<string>? allowList)
     {
         if (userSessionId <= 0) return;
+        // Cheklanmagan administrator akkaunti — ClubPass unga tegmaydi (klub admini ochgan dasturlar, masofaviy
+        // boshqaruv: Tailscale/AnyDesk va h.k. yopilib, kompyuter qo'ldan chiqib ketmasin)
+        if (AdminSession == true)
+        {
+            log.LogInformation("Sessiyadan keyin tozalash o'tkazib yuborildi: administrator akkaunti (cheklanmagan)");
+            return;
+        }
         var killed = new List<string>();
         foreach (var p in Process.GetProcesses())
         {

@@ -1,4 +1,4 @@
-<#
+﻿<#
   Agentni yig'ish (Windows): publish (self-contained, bitta exe) + Inno Setup installer.
     powershell -ExecutionPolicy Bypass -File installer\build.ps1 [-Arch x64|arm64] [-NoInstaller]
   macOS/Linux'da publish uchun: apps/agent/installer/publish.sh (installer faqat Windows'da yig'iladi).

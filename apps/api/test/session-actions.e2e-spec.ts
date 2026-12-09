@@ -135,7 +135,8 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       .set(cashier)
       .expect(200);
     expect(paused.body.pausedAt).toBeTruthy();
-    await lock;
+    // Agent "admin yopdi" emas, pauza ekranini ko'rsatishi uchun
+    expect(await lock).toEqual({ maintenance: false, paused: true });
     await http
       .post(pcPath + '/session/pause')
       .set(cashier)

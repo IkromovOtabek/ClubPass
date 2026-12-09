@@ -167,7 +167,7 @@ public sealed record SessionWarningPayload(string SessionId, int MinutesLeft, st
 
 public sealed record SessionEndPayload(string SessionId, string Reason);
 
-public sealed record PcLockPayload(bool Maintenance);
+public sealed record PcLockPayload(bool Maintenance, bool? Paused = null);
 
 public sealed record AgentHelloPayload(string Version, string? Hostname);
 

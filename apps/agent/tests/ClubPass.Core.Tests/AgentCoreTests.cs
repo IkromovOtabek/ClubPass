@@ -205,12 +205,36 @@ public class AgentCoreTests
     }
 
     [Fact]
+    public void pauza_qulflaydi_lekin_admin_yopdi_demaydi_va_davomida_ochiladi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.StartCash(prepaidMinutes: 30));
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+
+        _core.OnPcLock(new PcLockPayload(Maintenance: false, Paused: true));
+        Assert.Equal(ShellMode.Paused, _core.View.Mode);
+        Assert.True(_core.View.IsLocked);
+        Assert.Null(_core.View.LastEndReason);
+        Assert.Equal([AgentEffect.SessionEnded], _effects); // o'yinlar yopiladi
+
+        // Davom ettirish — server session.start qayta yuboradi
+        _core.OnSessionStart(_server.StartCash(prepaidMinutes: 30));
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+
+        // Oddiy lock — yana "admin yopdi"
+        _core.OnPcLock(new PcLockPayload(Maintenance: false));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal(EndReason.Admin, _core.View.LastEndReason);
+    }
+
+    [Fact]
     public void naqd_oldindan_tolangan_vaqtdan_qolgani_hisoblanadi()
     {
         _core.OnReady(FakeServer.Ready());
         _core.OnSessionStart(_server.StartCash(prepaidMinutes: 30));
         Wait(TimeSpan.FromSeconds(30));
         Assert.Equal(29, _core.View.MinutesLeft);
+        Assert.Equal(30 * 60 - 30, _core.View.SecondsLeft); // panel soniyagacha sanaydi (29:30, "29:00" emas)
     }
 
     [Fact]

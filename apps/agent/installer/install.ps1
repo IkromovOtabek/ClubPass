@@ -1,4 +1,4 @@
-<#
+﻿<#
   ClubPass agentini o'rnatish (sinov/virtual mashina uchun; ishlab chiqarishda — ClubPass.iss installer).
   Administrator PowerShell'da, publish papkasi ichida ishga tushiriladi:
 
@@ -77,6 +77,9 @@ public static class ClubPassLsa {
 }
 '@
 $WinlogonKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+# ARSO ("qayta yoqilgach oxirgi foydalanuvchini o'zi kiritish") autologon'dan ustun: qayta yuklashda
+# administrator akkauntini qaytarib kiritadi — mijoz akkaunti bilan o'chiriladi
+$PoliciesSystemKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 
 # Faqat ClubPass yaratgan akkaunt autologon'ini o'chiradi (boshqa dastur sozlamasiga tegmaydi)
 function Disable-ClubPassAutologon {
@@ -88,6 +91,7 @@ function Disable-ClubPassAutologon {
   [ClubPassLsa]::Store('DefaultPassword', $null)
   Set-ItemProperty $WinlogonKey -Name AutoAdminLogon -Value '0'
   Remove-ItemProperty $WinlogonKey -Name DefaultPassword -ErrorAction SilentlyContinue
+  Remove-ItemProperty $PoliciesSystemKey -Name DisableAutomaticRestartSignOn -ErrorAction SilentlyContinue
 }
 
 function Set-ClubPassClientAccount([string]$Name) {
@@ -114,11 +118,17 @@ function Set-ClubPassClientAccount([string]$Name) {
   }
   if (-not ('ClubPassLsa' -as [type])) { Add-Type -TypeDefinition $lsaSource }
   [ClubPassLsa]::Store('DefaultPassword', $plain)
+  # Parol haqiqatan ishlashini tekshiramiz (aks holda Windows kirish ekranida qolib ketadi)
+  Add-Type -AssemblyName System.DirectoryServices.AccountManagement
+  $ctx = New-Object System.DirectoryServices.AccountManagement.PrincipalContext('Machine')
+  if (-not $ctx.ValidateCredentials($Name, $plain)) { throw "$Name paroli tekshiruvdan o'tmadi — autologon yoqilmadi" }
   Set-ItemProperty $WinlogonKey -Name AutoAdminLogon -Value '1'
   Set-ItemProperty $WinlogonKey -Name DefaultUserName -Value $Name
   Set-ItemProperty $WinlogonKey -Name DefaultDomainName -Value $env:COMPUTERNAME
   Remove-ItemProperty $WinlogonKey -Name DefaultPassword -ErrorAction SilentlyContinue
   Remove-ItemProperty $WinlogonKey -Name AutoLogonCount -ErrorAction SilentlyContinue
+  if (-not (Test-Path $PoliciesSystemKey)) { New-Item -Path $PoliciesSystemKey | Out-Null }
+  Set-ItemProperty $PoliciesSystemKey -Name DisableAutomaticRestartSignOn -Value 1 -Type DWord
   $plain = $null
   Write-Host "Mijoz akkaunti '$Name' tayyor: kompyuter yonganda shu akkauntga kiradi (ClubPass ekrani bilan)."
 }

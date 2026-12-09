@@ -161,7 +161,7 @@ export class AgentGateway
 
       if (active?.pausedAt) {
         // Pauzadagi sessiya: PC qulf qoladi (davom ettirilganda session.start yuboriladi)
-        socket.emit(ServerToAgentEvent.PcLock, { maintenance: false });
+        socket.emit(ServerToAgentEvent.PcLock, { maintenance: false, paused: true });
       } else if (active) {
         // Qayta ulanish: agentga joriy sessiya holati (paidUntil o'tgan bo'lsa agent qulflanadi)
         const wallet = active.userId

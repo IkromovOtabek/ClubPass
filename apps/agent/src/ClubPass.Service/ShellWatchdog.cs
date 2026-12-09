@@ -12,6 +12,11 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
 {
     private Process? _shell;
     private uint _shellSession = Native.NoSession;
+    private DateTime _shellStartedUtc;
+
+    /// <summary>Shell shundan tezroq yopilsa (masalan, sessiya yopilayotganda) qayta ochishdan oldin kutiladi</summary>
+    private static readonly TimeSpan CrashWindow = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan CrashBackoff = TimeSpan.FromSeconds(2);
 
     public static string ShellPath => Path.Combine(AppContext.BaseDirectory, "ClubPass.Shell.exe");
 
@@ -41,6 +46,12 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
             try
             {
                 await Task.WhenAny(exited, Task.Delay(TimeSpan.FromSeconds(1), ct));
+                // Darhol yiqilgan Shell (Windows'dan chiqish/o'chirish paytida 0xC000026B) — to'xtovsiz
+                // qayta ochish bo'roni bo'lmasin
+                if (_shell is { HasExited: true } && DateTime.UtcNow - _shellStartedUtc < CrashWindow)
+                {
+                    await Task.Delay(CrashBackoff, ct);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -92,6 +103,7 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
             var pid = Native.StartAsUser(userToken, ShellPath, null);
             _shell = Process.GetProcessById(pid);
             _shellSession = session;
+            _shellStartedUtc = DateTime.UtcNow;
             log.LogInformation("Shell ochildi: PID {Pid}, sessiya {Session}", pid, session);
         }
         finally

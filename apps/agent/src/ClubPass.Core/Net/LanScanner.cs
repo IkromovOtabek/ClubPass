@@ -243,7 +243,9 @@ public static partial class LanScanner
     private static IPAddress FromUInt(uint v) =>
         new([(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v]);
 
-    [GeneratedRegex(@"^\s*(?<ip>\d{1,3}(?:\.\d{1,3}){3})\s+(?<mac>[0-9A-Fa-f]{2}(?:-[0-9A-Fa-f]{2}){5})\s+\w+")]
+    // Turi ustuni (dynamic/динамический) tekshirilmaydi: rus/o'zbek Windows'da u OEM kodirovkada keladi va
+    // "�" bo'lib o'qiladi — talab qilinsa barcha qurilmalar tashlab yuboriladi
+    [GeneratedRegex(@"^\s*(?<ip>\d{1,3}(?:\.\d{1,3}){3})\s+(?<mac>[0-9A-Fa-f]{2}(?:-[0-9A-Fa-f]{2}){5})(?:\s|$)")]
     private static partial Regex WindowsLine();
 
     [GeneratedRegex(@"\((?<ip>\d{1,3}(?:\.\d{1,3}){3})\)\s+at\s+(?<mac>[0-9A-Fa-f]{1,2}(?::[0-9A-Fa-f]{1,2}){5})\b")]

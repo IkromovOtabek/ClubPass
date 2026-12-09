@@ -318,6 +318,8 @@ export const uz = {
   'pcsim.openMiniApp': "Dev: QR'ni Mini App'da ochish",
   'pcsim.maintenanceTitle': 'Texnik xizmat',
   'pcsim.maintenanceText': 'Kompyuter vaqtincha ishlamaydi',
+  'pcsim.pausedTitle': 'Sessiya pauzada',
+  'pcsim.pausedText': 'Vaqtingiz saqlanadi. Davom ettirish uchun administratorga murojaat qiling.',
   'pcsim.ended': 'Sessiya tugadi',
   'pcsim.games': "O'yinlar",
   'pcsim.noGames': "Katalogda o'yin yo'q",
