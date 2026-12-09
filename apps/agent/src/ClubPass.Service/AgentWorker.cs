@@ -60,7 +60,8 @@ internal sealed class AgentWorker(
         };
         var version = typeof(AgentWorker).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         var connection = new AgentConnection(
-            settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect, hardware.Collect);
+            settings.ServerUrl, settings.AgentKey, core, loggers.CreateLogger("Server"), version, health.Collect, hardware.Collect,
+            () => GameScanner.Scan(loggers.CreateLogger("GameScanner")));
         core.SetServerUrl(settings.ServerUrl);
 
         core.ViewChanged += view =>

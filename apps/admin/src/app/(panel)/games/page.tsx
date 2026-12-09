@@ -1,12 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Plus, Gamepad2 } from 'lucide-react';
-import { useClub } from '@/lib/club';
-import { useClubMutation, useGames } from '@/lib/queries';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus, Gamepad2, Search } from 'lucide-react';
+import { clubKey, useClub } from '@/lib/club';
+import { api, errorText } from '@/lib/api';
+import { useToast } from '@/components/toast';
+import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
+
+/** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
+type ScannedGame = { name: string; exePath: string; source?: string | null };
 import {
   Badge,
   Button,
@@ -27,6 +33,7 @@ export default function GamesPage() {
   const { isManager } = useClub();
   const games = useGames();
   const [edit, setEdit] = useState<Game | 'new' | null>(null);
+  const [scan, setScan] = useState(false);
   const toggle = useClubMutation<Game>(
     (g) => ({ path: `/games/${g.id}`, method: 'PATCH', body: { isActive: !g.isActive } }),
     { invalidate: ['games'] },
@@ -39,10 +46,16 @@ export default function GamesPage() {
         icon={Gamepad2}
         actions={
           isManager && (
-            <Button onClick={() => setEdit('new')}>
-              <Plus className="h-4 w-4" />
-              {t('games.add')}
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setScan(true)}>
+                <Search className="h-4 w-4" />
+                {t('games.scan')}
+              </Button>
+              <Button onClick={() => setEdit('new')}>
+                <Plus className="h-4 w-4" />
+                {t('games.add')}
+              </Button>
+            </div>
           )
         }
       />
@@ -123,7 +136,156 @@ export default function GamesPage() {
           onClose={() => setEdit(null)}
         />
       )}
+      {scan && <ScanDialog existing={games.data ?? []} onClose={() => setScan(false)} />}
     </>
+  );
+}
+
+const EXE_OK = (p: string) => EXE_RE.test(p.trim());
+
+/** Kompyuterga o'rnatilgan o'yinlarni skanerlab, tanlanganlarni katalogga qo'shadi. */
+function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => void }) {
+  const { club, base } = useClub();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const pcs = usePcs();
+  const online = (pcs.data ?? []).filter((p) => p.status !== 'OFFLINE' && p.hasAgent);
+  const [pcId, setPcId] = useState('');
+  const [found, setFound] = useState<ScannedGame[] | null>(null);
+  const [picked, setPicked] = useState<Record<number, boolean>>({});
+  const existingNames = new Set(existing.map((g) => g.name.trim().toLowerCase()));
+
+  const scan = useClubMutation<string, { games: ScannedGame[] }>(
+    (id) => ({ path: `/pcs/${id}/scan-games` }),
+    {
+      onSuccess: (r) => {
+        setFound(r.games);
+        const init: Record<number, boolean> = {};
+        r.games.forEach((g, i) => {
+          init[i] = EXE_OK(g.exePath) && !existingNames.has(g.name.trim().toLowerCase());
+        });
+        setPicked(init);
+      },
+    },
+  );
+
+  const add = useMutation({
+    mutationFn: async () => {
+      const toAdd = (found ?? []).filter((_, i) => picked[i]);
+      let order = existing.length;
+      for (const g of toAdd) {
+        await api(base + '/games', {
+          method: 'POST',
+          body: {
+            name: g.name.trim().slice(0, 80),
+            exePath: g.exePath.trim(),
+            args: null,
+            iconUrl: null,
+            groupName: null,
+            sortOrder: order++,
+          },
+        });
+      }
+      return toAdd.length;
+    },
+    onSuccess: (n) => {
+      void qc.invalidateQueries({ queryKey: clubKey(club.id, 'games') });
+      toast(t('games.scanAdded').replace('{n}', String(n)));
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), 'error'),
+  });
+
+  const pickedCount = Object.values(picked).filter(Boolean).length;
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('games.scanTitle')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+          {found && found.length > 0 && (
+            <Button disabled={pickedCount === 0} loading={add.isPending} onClick={() => add.mutate()}>
+              {t('games.scanAdd').replace('{n}', String(pickedCount))}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-muted-foreground text-sm">{t('games.scanHint')}</p>
+        {online.length === 0 ? (
+          <Empty>{t('games.scanNoPc')}</Empty>
+        ) : (
+          <div className="flex items-end gap-2">
+            <Field label={t('games.scanPc')} className="flex-1">
+              <select
+                className="border-border bg-background h-9 w-full rounded-lg border px-2 text-sm"
+                value={pcId}
+                onChange={(e) => setPcId(e.target.value)}
+              >
+                <option value="">{t('games.scanPcPick')}</option>
+                {online.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    PC #{p.number}
+                    {p.hostname ? ` — ${p.hostname}` : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Button
+              disabled={!pcId}
+              loading={scan.isPending}
+              onClick={() => {
+                setFound(null);
+                scan.mutate(pcId);
+              }}
+            >
+              <Search className="h-4 w-4" />
+              {t('games.scanRun')}
+            </Button>
+          </div>
+        )}
+
+        {found && found.length === 0 && <Empty>{t('games.scanEmpty')}</Empty>}
+        {found && found.length > 0 && (
+          <div className="border-border max-h-80 divide-y divide-border overflow-y-auto rounded-lg border">
+            {found.map((g, i) => {
+              const exists = existingNames.has(g.name.trim().toLowerCase());
+              const ok = EXE_OK(g.exePath);
+              return (
+                <label
+                  key={i}
+                  className={`flex cursor-pointer items-start gap-3 px-3 py-2 text-sm ${ok ? '' : 'opacity-50'}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    disabled={!ok}
+                    checked={!!picked[i]}
+                    onChange={(e) => setPicked((s) => ({ ...s, [i]: e.target.checked }))}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 font-medium">
+                      {g.name}
+                      {g.source && <Badge tone="neutral">{g.source}</Badge>}
+                      {exists && <Badge tone="amber">{t('games.scanExists')}</Badge>}
+                    </span>
+                    <span className="text-muted-foreground block truncate font-mono text-xs">
+                      {g.exePath}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

@@ -22,11 +22,15 @@ public sealed class AgentConnection
     private readonly string _version;
     private readonly Func<int?, AgentHealthPayload>? _health;
     private readonly Func<DeviceInfo> _deviceInfo;
+    private readonly Func<IReadOnlyList<ScannedGame>>? _gameScanner;
     private SocketIOClient.SocketIO? _client;
     private CancellationToken _runToken;
 
     /// <summary>LAN skaneri ishlayapti (bir vaqtda bittasi)</summary>
     private int _scanning;
+
+    /// <summary>O'yin skaneri ishlayapti (bir vaqtda bittasi)</summary>
+    private int _gameScanning;
 
     /// <summary>Oxirgi heartbeat'ning borib-kelish vaqti (ms) — holatdagi ping</summary>
     private int? _pingMs;
@@ -40,7 +44,8 @@ public sealed class AgentConnection
         ILogger log,
         string version,
         Func<int?, AgentHealthPayload>? health = null,
-        Func<DeviceInfo>? deviceInfo = null)
+        Func<DeviceInfo>? deviceInfo = null,
+        Func<IReadOnlyList<ScannedGame>>? gameScanner = null)
     {
         _serverUrl = serverUrl.TrimEnd('/');
         _agentKey = agentKey;
@@ -49,6 +54,7 @@ public sealed class AgentConnection
         _version = version;
         _health = health;
         _deviceInfo = deviceInfo ?? (() => DeviceInfoCollector.Collect(version));
+        _gameScanner = gameScanner;
     }
 
     /// <summary>Holat yuborish oralig'i</summary>
@@ -319,7 +325,55 @@ public sealed class AgentConnection
         Handle<ChatMessageView>(client, ServerToAgent.ChatMessage, _core.OnChatMessage);
         Handle<PcKillProcessPayload>(client, ServerToAgent.PcKillProcess, _core.OnPcKillProcess);
         Handle<PcScreenshotPayload>(client, ServerToAgent.PcScreenshot, _core.OnPcScreenshot);
+        Handle<PcScanGamesPayload>(client, ServerToAgent.PcScanGames, p => StartGameScan(client, p.RequestId));
         return client;
+    }
+
+    /// <summary>`pc.scanGames`: o'rnatilgan o'yinlarni fon oqimida topib, `agent.gamesScanResult` bilan qaytaradi</summary>
+    private void StartGameScan(SocketIOClient.SocketIO client, string requestId)
+    {
+        if (Interlocked.Exchange(ref _gameScanning, 1) == 1)
+        {
+            _log.LogInformation("O'yin skaneri allaqachon ishlayapti — {RequestId} o'tkazib yuborildi", requestId);
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                IReadOnlyList<ScannedGame> games;
+                string? error = null;
+                if (_gameScanner is null)
+                {
+                    games = Array.Empty<ScannedGame>();
+                    error = "Bu agentda o'yin skaneri mavjud emas";
+                }
+                else
+                {
+                    var started = System.Diagnostics.Stopwatch.StartNew();
+                    games = _gameScanner();
+                    _log.LogInformation("O'yin skaneri: {Count} o'yin, {Ms} ms", games.Count, started.ElapsedMilliseconds);
+                }
+                if (client.Connected)
+                {
+                    await client.EmitAsync(AgentToServer.GamesScanResult, new GamesScanResultPayload(requestId, games, error)).ConfigureAwait(false);
+                }
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("O'yin skaneri bajarilmadi: {Message}", e.Message);
+                try
+                {
+                    if (client.Connected)
+                        await client.EmitAsync(AgentToServer.GamesScanResult, new GamesScanResultPayload(requestId, Array.Empty<ScannedGame>(), e.Message)).ConfigureAwait(false);
+                }
+                catch { /* aloqa uzilgan */ }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _gameScanning, 0);
+            }
+        });
     }
 
     private void Handle<T>(SocketIOClient.SocketIO client, string ev, Action<T> handler)

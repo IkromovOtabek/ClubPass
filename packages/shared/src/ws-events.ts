@@ -36,6 +36,8 @@ export const ServerToAgentEvent = {
   PcKillProcess: 'pc.killProcess',
   /** Ekran rasmi so'rovi (PcScreenshotPayload) — javob `agent.screenshot` */
   PcScreenshot: 'pc.screenshot',
+  /** O'rnatilgan o'yinlarni skanerlash so'rovi (PcScanGamesPayload) — javob `agent.gamesScanResult` */
+  PcScanGames: 'pc.scanGames',
 } as const;
 
 export const AgentToServerEvent = {
@@ -62,6 +64,8 @@ export const AgentToServerEvent = {
   AppUsage: 'agent.appUsage',
   /** Ekran rasmi (AgentScreenshotPayload) — `pc.screenshot` javobi */
   Screenshot: 'agent.screenshot',
+  /** O'rnatilgan o'yinlar ro'yxati (GamesScanResultPayload) — `pc.scanGames` javobi */
+  GamesScanResult: 'agent.gamesScanResult',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -474,3 +478,26 @@ export const agentScreenshotSchema = z.object({
   error: z.string().max(200).nullish(),
 });
 export type AgentScreenshotPayload = z.infer<typeof agentScreenshotSchema>;
+
+/** O'rnatilgan o'yinlarni skanerlash so'rovi */
+export const pcScanGamesSchema = z.object({ requestId: z.uuid() });
+export type PcScanGamesPayload = z.infer<typeof pcScanGamesSchema>;
+
+/** Skaner topgan bitta o'yin */
+export const scannedGameSchema = z.object({
+  name: z.string().min(1).max(120),
+  /** To'liq .exe yo'li, masalan C:\\Games\\CS2\\cs2.exe */
+  exePath: z.string().min(1).max(500),
+  /** Qayerdan topilgani: Steam | Epic | Riot | Registry */
+  source: z.string().max(40).nullish(),
+});
+export type ScannedGame = z.infer<typeof scannedGameSchema>;
+
+/** Agent topgan o'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi) */
+export const gamesScanResultSchema = z.object({
+  requestId: z.uuid(),
+  games: z.array(scannedGameSchema).max(500),
+  /** Skaner bajarilmasa — sabab */
+  error: z.string().max(200).nullish(),
+});
+export type GamesScanResultPayload = z.infer<typeof gamesScanResultSchema>;

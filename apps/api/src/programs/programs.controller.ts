@@ -25,6 +25,7 @@ import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from './programs.service';
 import { ScreenshotService } from './screenshot.service';
+import { GameScanService } from './game-scan.service';
 
 /** Dasturlar: taqiqlanganlar, kompyuterda ishlayotganlar (jonli), yopish va statistika. */
 @ApiTags('programs')
@@ -34,6 +35,7 @@ export class ProgramsController {
     private readonly programs: ProgramsService,
     private readonly prisma: PrismaService,
     private readonly screenshots: ScreenshotService,
+    private readonly gameScan: GameScanService,
   ) {}
 
   private async pc(clubId: string, pcId: string) {
@@ -105,6 +107,18 @@ export class ProgramsController {
   ) {
     await this.pc(clubId, pcId);
     return this.screenshots.take(pcId);
+  }
+
+  /** Kompyuterga o'rnatilgan o'yinlar ro'yxati (Steam/Epic/Riot; saqlanmaydi, so'rov audit'ga yoziladi). */
+  @Post('pcs/:pcId/scan-games')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  async scanGames(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+  ) {
+    await this.pc(clubId, pcId);
+    return { games: await this.gameScan.scan(pcId) };
   }
 
   /** Eng ko'p o'ynalgan dasturlar (sessiya vaqtida, daqiqa). */

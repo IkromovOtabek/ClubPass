@@ -29,6 +29,7 @@ import {
   type AgentReadyPayload,
   agentAppUsageSchema,
   agentScreenshotSchema,
+  gamesScanResultSchema,
   parsePcSecurity,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
@@ -37,6 +38,7 @@ import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
+import { GameScanService } from '../programs/game-scan.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
 import { hashAgentKey } from '../realtime/agent-key';
@@ -81,6 +83,7 @@ export class AgentGateway
     private readonly chat: ChatService,
     private readonly programs: ProgramsService,
     private readonly screenshots: ScreenshotService,
+    private readonly gameScan: GameScanService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -287,6 +290,14 @@ export class AgentGateway
     const parsed = agentScreenshotSchema.safeParse(body);
     if (!parsed.success || !socket.data.pcId) return { ok: false };
     return { ok: this.screenshots.resolve(socket.data.pcId, parsed.data) };
+  }
+
+  /** O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi). */
+  @SubscribeMessage(AgentToServerEvent.GamesScanResult)
+  gamesScanResult(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = gamesScanResultSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    return { ok: this.gameScan.resolve(socket.data.pcId, parsed.data) };
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

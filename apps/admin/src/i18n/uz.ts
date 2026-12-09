@@ -269,6 +269,18 @@ export const uz = {
   'games.iconClear': 'Olib tashlash',
   'games.add': "O'yin qo'shish",
   'games.editTitle': "O'yinni tahrirlash",
+  'games.scan': 'Skanerlash',
+  'games.scanTitle': "O'rnatilgan o'yinlarni topish",
+  'games.scanHint':
+    "Kompyuterni tanlang — agent Steam, Epic va Riot o'yinlarini topib beradi. Belgilaganlaringiz katalogga qo'shiladi (.exe yo'li tuzatish mumkin).",
+  'games.scanPc': 'Kompyuter',
+  'games.scanPcPick': 'Kompyuterni tanlang',
+  'games.scanRun': 'Skanerlash',
+  'games.scanNoPc': "Hozir ulangan kompyuter yo'q. Agent ishlab turgan kompyuter kerak.",
+  'games.scanEmpty': "O'yin topilmadi (Steam/Epic/Riot o'rnatilmagan bo'lishi mumkin).",
+  'games.scanExists': 'katalogda bor',
+  'games.scanAdd': "Qo'shish ({n})",
+  'games.scanAdded': "{n} ta o'yin qo'shildi",
 
   'menu.title': 'Bar menyusi',
   'menu.addCategory': "Kategoriya qo'shish",

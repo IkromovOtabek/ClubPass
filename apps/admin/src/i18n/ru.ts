@@ -271,6 +271,18 @@ export const ru: Dictionary = {
   'games.iconClear': 'Убрать',
   'games.add': 'Добавить игру',
   'games.editTitle': 'Редактировать игру',
+  'games.scan': 'Сканировать',
+  'games.scanTitle': 'Найти установленные игры',
+  'games.scanHint':
+    'Выберите компьютер — агент найдёт игры Steam, Epic и Riot. Отмеченные добавятся в каталог (путь .exe можно поправить).',
+  'games.scanPc': 'Компьютер',
+  'games.scanPcPick': 'Выберите компьютер',
+  'games.scanRun': 'Сканировать',
+  'games.scanNoPc': 'Сейчас нет подключённых компьютеров. Нужен компьютер с работающим агентом.',
+  'games.scanEmpty': 'Игры не найдены (возможно, Steam/Epic/Riot не установлены).',
+  'games.scanExists': 'уже в каталоге',
+  'games.scanAdd': 'Добавить ({n})',
+  'games.scanAdded': 'Добавлено игр: {n}',
 
   'menu.title': 'Меню бара',
   'menu.addCategory': 'Добавить категорию',

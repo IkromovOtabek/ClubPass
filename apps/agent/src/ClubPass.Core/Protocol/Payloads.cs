@@ -182,6 +182,15 @@ public sealed record AppUsagePayload(IReadOnlyList<string> Apps);
 
 public sealed record PcScreenshotPayload(string RequestId);
 
+/// <summary>O'rnatilgan o'yinlarni skanerlash so'rovi</summary>
+public sealed record PcScanGamesPayload(string RequestId);
+
+/// <summary>Skaner topgan bitta o'yin: nom, to'liq .exe yo'li, manba (Steam/Epic/Riot)</summary>
+public sealed record ScannedGame(string Name, string ExePath, string? Source);
+
+/// <summary>O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi)</summary>
+public sealed record GamesScanResultPayload(string RequestId, IReadOnlyList<ScannedGame> Games, string? Error = null);
+
 /// <summary>Image — JPEG base64 (prefikssiz); olinmasa Error</summary>
 public sealed record AgentScreenshotPayload(
     string RequestId,

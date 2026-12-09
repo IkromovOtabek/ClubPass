@@ -32,6 +32,9 @@ public static class ServerToAgent
 
     /// <summary>Ekran rasmi so'rovi <see cref="PcScreenshotPayload"/> — javob `agent.screenshot`</summary>
     public const string PcScreenshot = "pc.screenshot";
+
+    /// <summary>O'rnatilgan o'yinlarni skanerlash <see cref="PcScanGamesPayload"/> — javob `agent.gamesScanResult`</summary>
+    public const string PcScanGames = "pc.scanGames";
 }
 
 public static class AgentToServer
@@ -63,6 +66,9 @@ public static class AgentToServer
 
     /// <summary>Ekran rasmi <see cref="AgentScreenshotPayload"/> — `pc.screenshot` javobi</summary>
     public const string Screenshot = "agent.screenshot";
+
+    /// <summary>O'rnatilgan o'yinlar ro'yxati <see cref="GamesScanResultPayload"/> — `pc.scanGames` javobi</summary>
+    public const string GamesScanResult = "agent.gamesScanResult";
 }
 
 public static class AgentProtocol
