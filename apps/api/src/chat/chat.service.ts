@@ -190,7 +190,13 @@ export class ChatService {
       });
       return m;
     });
-    this.realtime.chatUpdated({ clubId, threadId, isCall });
+    // Chaqiruvda PC raqami — admin ovozli xabarida "5-kompyuter chaqirmoqda"
+    const pcNumber =
+      isCall && pcId
+        ? ((await this.prisma.pc.findUnique({ where: { id: pcId }, select: { number: true } }))
+            ?.number ?? null)
+        : null;
+    this.realtime.chatUpdated({ clubId, threadId, isCall, pcNumber });
     return msg;
   }
 

@@ -114,6 +114,7 @@ function ReportView({ r, from, to }: { r: Report; from: string; to: string }) {
                 />
                 <StatCard
                   icon={Monitor}
+                  tone="violet"
                   label={t('reports.sessions')}
                   value={formatSum(sessions)}
                   hint={`${r.totals.sessionCount} · ${t('hall.wallet')} ${formatSum(r.totals.walletSessions)} · ${t('hall.cash')} ${formatSum(r.totals.cashSessions)}`}
@@ -148,7 +149,7 @@ function ReportView({ r, from, to }: { r: Report; from: string; to: string }) {
           span: 12,
           node: (
             <Card className="h-full overflow-x-auto">
-              <CardHeader title={t('reports.daily')} icon={CalendarDays}>
+              <CardHeader title={t('reports.daily')} icon={CalendarDays} tone="sky">
                 <p className="text-muted-foreground text-xs">
                   {t('reports.topups')}: {formatSum(r.totals.cashTopups)} —{' '}
                   {t('reports.topupsHint')}

@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/manrope';
 
+/* Tema: <html class="dark"> (components/theme.tsx). Tanlanmagan bo'lsa — tizim temasi. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-background: #f5f7fb;
   --color-foreground: #0b1220;
@@ -20,8 +23,9 @@
     'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+@layer base {
+  :root.dark {
+    color-scheme: dark;
     --color-background: #0a0e17;
     --color-foreground: #eef1f7;
     --color-card: #121826;

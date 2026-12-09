@@ -366,7 +366,7 @@ function ClubCard() {
 
   return (
     <Card>
-      <CardHeader title={t('settings.club')} icon={Building2}>
+      <CardHeader title={t('settings.club')} icon={Building2} tone="amber">
         {!owner && <p className="text-muted-foreground text-xs">{t('settings.ownerOnly')}</p>}
       </CardHeader>
       <div className="flex flex-col gap-3 px-5 pb-5">
@@ -516,12 +516,18 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
         }
       />
       <div className="px-5 pb-4">
+        {isManager && (
+          <p className="text-muted-foreground mb-1 text-xs">{t('settings.zonesHint')}</p>
+        )}
         {zones.isPending && <Spinner />}
         {zones.isError && <ErrorBox error={zones.error} />}
         {zones.data?.length === 0 && <Empty>{t('common.empty')}</Empty>}
         <ul className="divide-border divide-y">
           {zones.data?.map((z) => (
             <li key={z.id} className="flex items-center gap-2 py-2 text-sm">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400">
+                <Monitor className="h-3.5 w-3.5" />
+              </span>
               <span className="flex-1 font-medium">{z.name}</span>
               <span className="text-muted-foreground text-xs">
                 {t('settings.zoneCounts', { pcs: z._count.pcs, tariffs: z._count.tariffs })}
@@ -531,10 +537,11 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label={t('common.edit')}
+                    aria-label={t('settings.renameZone')}
+                    title={t('settings.renameZone')}
                     onClick={() => setEdit(z)}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4 text-sky-500" />
                   </Button>
                   <Button
                     size="icon"
@@ -547,7 +554,7 @@ function ZonesCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="text-danger h-4 w-4" />
                   </Button>
                 </>
               )}
@@ -669,7 +676,7 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(tr)}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4 text-sky-500" />
                   </Button>
                   <Button
                     size="icon"
@@ -682,7 +689,7 @@ function TariffsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="text-danger h-4 w-4" />
                   </Button>
                 </>
               )}
@@ -916,7 +923,7 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(pc)}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4 text-sky-500" />
                   </Button>
                   <Button
                     size="icon"
@@ -929,7 +936,7 @@ function PcsCard({ onConfirm }: { onConfirm: (c: Confirm) => void }) {
                       })
                     }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="text-danger h-4 w-4" />
                   </Button>
                 </>
               )}

@@ -12,7 +12,7 @@ import {
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
-import { announce } from './speech';
+import { announceEvent } from './speech';
 import { clubKey, useClub } from './club';
 import type { ChatUpdatedPayload } from '@clubpass/shared';
 import type {
@@ -63,6 +63,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   }, [sound]);
   const seenOrders = useRef(new Set<string>());
   const seenEnds = useRef(new Set<string>());
+  const lastPower = useRef(new Map<string, { on: boolean; at: number }>());
 
   useEffect(() => {
     const clubId = club.id;
@@ -79,6 +80,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     socket.on(ServerToAdminEvent.PcStatus, (p: PcStatusPayload) => {
       if (p.clubId !== clubId) return;
+      // O'chdi / yoqildi: oflayn holatga o'tish yoki undan chiqish (keshdagi oldingi holat bilan)
+      const prev = qc.getQueryData<Pc[]>(clubKey(clubId, 'pcs'))?.find((x) => x.id === p.pcId);
+      if (prev && (prev.status === 'OFFLINE') !== (p.status === 'OFFLINE')) {
+        const on = p.status !== 'OFFLINE';
+        const last = lastPower.current.get(p.pcId);
+        const now = Date.now();
+        // Tarmoq "miltillashi"da (30 s ichida qayta-qayta) takror aytilmaydi
+        if (!last || last.on !== on || now - last.at > 30_000) {
+          lastPower.current.set(p.pcId, { on, at: now });
+          const text = t(on ? 'voice.pcOn' : 'voice.pcOff', { n: prev.number });
+          toast(text, 'info');
+          if (soundRef.current) announceEvent(clubId, on ? 'pcOn' : 'pcOff', prev.number, text);
+        }
+      }
       qc.setQueryData<Pc[]>(clubKey(clubId, 'pcs'), (list) =>
         list?.map((pc) =>
           pc.id === p.pcId ? { ...pc, status: p.status, lastSeenAt: p.lastSeenAt } : pc,
@@ -110,7 +125,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         if (n !== undefined) {
           const text = t(kind === 'self' ? 'voice.selfEnded' : 'voice.timeOver', { n });
           toast(text, 'info');
-          if (soundRef.current) announce(text);
+          if (soundRef.current) {
+            announceEvent(clubId, kind === 'self' ? 'selfEnded' : 'timeOver', n, text);
+          }
         }
       }
     });
@@ -140,7 +157,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (o.status === 'NEW' && !seenOrders.current.has(o.id)) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
-        if (soundRef.current) announce(t('voice.newOrder', { n: o.pcNumber }));
+        if (soundRef.current) {
+          announceEvent(clubId, 'order', o.pcNumber, t('voice.newOrder', { n: o.pcNumber }));
+        }
       }
     });
 
@@ -150,8 +169,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       void qc.invalidateQueries({ queryKey: clubKey(clubId, 'chats') });
       void qc.invalidateQueries({ queryKey: clubKey(clubId, 'chat', c.threadId) });
       if (c.isCall) {
-        toast(t('chat.callAlert'), 'info');
-        if (soundRef.current) announce(t('voice.call'));
+        const n = c.pcNumber ?? undefined;
+        const text = n ? t('voice.callPc', { n }) : t('voice.call');
+        toast(n ? text : t('chat.callAlert'), 'info');
+        if (soundRef.current) announceEvent(clubId, 'call', n, text);
       }
     });
 

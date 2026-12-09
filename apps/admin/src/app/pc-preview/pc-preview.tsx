@@ -578,6 +578,7 @@ function SidePanel({
 }) {
   const s = view.session;
   const [tab, setTab] = useState<Tab>('orders');
+  const [called, setCalled] = useState(false);
   const mode = !s
     ? t('pcsim.freeMode')
     : s.payMode === 'CASH'
@@ -624,7 +625,7 @@ function SidePanel({
 
       {/* Tugmalar qatori */}
       {s && (
-        <div className="grid grid-cols-4 gap-2 px-4 pt-3">
+        <div className="grid grid-cols-5 gap-2 px-4 pt-3">
           <TabButton
             active={tab === 'order'}
             icon={ShoppingBag}
@@ -653,6 +654,20 @@ function SidePanel({
               </span>
             )}
           </div>
+          <TabButton
+            danger
+            icon={BellRing}
+            label={called ? t('pcsim.callSentShort') : t('pcsim.call')}
+            onClick={() => {
+              if (called) return;
+              void chat.chatSend('', true).then((r) => {
+                if (!r.ok) return;
+                setCalled(true);
+                // Takroriy bosishdan himoya — 30 s dan keyin yana chaqirish mumkin
+                setTimeout(() => setCalled(false), 30_000);
+              });
+            }}
+          />
           <TabButton
             danger
             icon={Power}

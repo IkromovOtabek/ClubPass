@@ -5,7 +5,9 @@
  * qo'shilsa, shu modul ichida almashtiriladi.
  */
 
+import type { VoiceKind } from '@clubpass/shared';
 import { getLocale } from '@/i18n';
+import { getToken } from './api';
 
 let audio: AudioContext | null = null;
 
@@ -58,4 +60,76 @@ export function announce(text: string, opts: { volume?: number } = {}): void {
   u.volume = opts.volume ?? 1;
   // Signal tugashini kutib gapiradi
   setTimeout(() => speechSynthesis.speak(u), 450);
+}
+
+// --- UzbekVoice: server tayyorlagan o'zbekcha ovoz (`GET clubs/:clubId/voice/:kind`) ---
+
+/** Server kaliti yo'q (404) yoki tarmoq xatosi — shu sahifa davomida brauzer ovozida qolamiz */
+let voiceDisabled = false;
+const voiceCache = new Map<string, Promise<string | null>>();
+let queue: Promise<void> = Promise.resolve();
+let queued = 0;
+/** Bir vaqtda ko'p hodisa (masalan, server qayta ishga tushib hamma PC ulanganda) — ortig'i tashlanadi */
+const MAX_QUEUE = 4;
+
+function voiceUrl(clubId: string, kind: VoiceKind, n?: number): Promise<string | null> {
+  const key = `${clubId}:${kind}:${n ?? ''}`;
+  let p = voiceCache.get(key);
+  if (!p) {
+    const token = getToken();
+    p = fetch(`/api/clubs/${clubId}/voice/${kind}` + (n ? `?n=${n}` : ''), {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+    })
+      .then(async (res) => {
+        if (res.status === 404) voiceDisabled = true;
+        if (!res.ok) return null;
+        return URL.createObjectURL(await res.blob());
+      })
+      .catch(() => null);
+    voiceCache.set(key, p);
+    // Xato bo'lsa keyingi safar qayta urinish uchun keshdan chiqaramiz
+    void p.then((u) => {
+      if (!u) voiceCache.delete(key);
+    });
+  }
+  return p;
+}
+
+function playUrl(url: string, volume: number): Promise<void> {
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    a.volume = volume;
+    a.onended = () => resolve();
+    a.onerror = () => resolve();
+    a.play().catch(() => resolve());
+  });
+}
+
+/**
+ * Hodisa ovozi: o'zbek tilida — UzbekVoice (server keshlagan audio), bo'lmasa yoki rus tilida —
+ * `announce(fallbackText)`. Xabarlar navbat bilan, ustma-ust tushmaydi.
+ */
+export function announceEvent(
+  clubId: string,
+  kind: VoiceKind,
+  n: number | undefined,
+  fallbackText: string,
+): void {
+  if (queued >= MAX_QUEUE) return;
+  queued++;
+  queue = queue
+    .then(async () => {
+      const url = getLocale() === 'uz' && !voiceDisabled ? await voiceUrl(clubId, kind, n) : null;
+      if (!url) {
+        announce(fallbackText);
+        await new Promise((r) => setTimeout(r, 2500));
+        return;
+      }
+      chime();
+      await new Promise((r) => setTimeout(r, 450));
+      await playUrl(url, 1);
+    })
+    .finally(() => {
+      queued--;
+    });
 }

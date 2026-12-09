@@ -13,4 +13,5 @@ export * from './pc-security';
 export * from './pricing';
 export * from './schemas';
 export * from './security';
+export * from './voice';
 export * from './ws-events';

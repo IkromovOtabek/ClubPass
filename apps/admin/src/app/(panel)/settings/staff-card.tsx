@@ -96,7 +96,7 @@ export function StaffCard({
                     aria-label={t('common.edit')}
                     onClick={() => setEdit(s)}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4 text-sky-500" />
                   </Button>
                   <Button
                     size="icon"

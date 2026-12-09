@@ -104,7 +104,7 @@ export default function GamesPage() {
                         aria-label={t('common.edit')}
                         onClick={() => setEdit(g)}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4 text-sky-500" />
                       </Button>
                     )}
                   </td>

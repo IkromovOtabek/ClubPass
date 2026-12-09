@@ -24,6 +24,13 @@ const envSchema = z.object({
   /** Mini App'ning HTTPS manzili (BotFather'dagi bilan bir xil) — /start tugmasi uchun */
   MINIAPP_URL: z.url().optional(),
   /** Mobil ilova do'konlari: qulf ekranidagi "yuklab olish" QR'i /app/download orqali shu yerga yo'naltiradi */
+  /**
+   * UzbekVoice TTS (https://uzbekvoice.ai) — admin ovozli xabarlari. Kalit yo'q bo'lsa o'chiq,
+   * panel brauzer ovoziga qaytadi.
+   */
+  UZBEKVOICE_API_KEY: z.string().min(1).optional(),
+  UZBEKVOICE_MODEL: z.enum(['lola', 'shoira', 'kamola', 'jasur', 'sevinch']).default('lola'),
+  UZBEKVOICE_URL: z.url().default('https://uzbekvoice.ai/api/v1/tts'),
   APP_IOS_URL: z.url().optional(),
   APP_ANDROID_URL: z.url().optional(),
   /**

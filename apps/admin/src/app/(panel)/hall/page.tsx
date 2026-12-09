@@ -9,6 +9,7 @@ import {
   Gamepad2,
   Monitor,
   MoreVertical,
+  Power,
   PowerOff,
   Wrench,
   type LucideIcon,
@@ -502,16 +503,17 @@ function PcCard({
   const reserved = reservedNow(booking, now);
 
   type Command = 'lock' | 'unlock' | 'reboot' | 'shutdown' | 'wake';
-  const command = useClubMutation<
-    Command | { action: Command; reason?: string; force?: boolean }
-  >((v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }), {
-    invalidate: ['pcs', 'activeSessions', 'sessions'],
-    success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
-  });
-  const remove = useClubMutation<void>(
-    () => ({ path: `/pcs/${pc.id}`, method: 'DELETE' }),
-    { invalidate: ['pcs'], success: t('hall.removed', { n }) },
+  const command = useClubMutation<Command | { action: Command; reason?: string; force?: boolean }>(
+    (v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }),
+    {
+      invalidate: ['pcs', 'activeSessions', 'sessions'],
+      success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
+    },
   );
+  const remove = useClubMutation<void>(() => ({ path: `/pcs/${pc.id}`, method: 'DELETE' }), {
+    invalidate: ['pcs'],
+    success: t('hall.removed', { n }),
+  });
   const offlineWithMac = pc.status === 'OFFLINE' && !!pc.macAddress;
   const issues = pc.status === 'OFFLINE' ? [] : pcIssues(pc.health);
   const maintenance = useClubMutation<boolean>(
@@ -542,22 +544,30 @@ function PcCard({
     pauseResume.isPending ||
     remove.isPending;
 
-  const actions: { label: string; run: () => void; danger?: boolean; show: boolean }[] = [
+  const actions: {
+    label: string;
+    run: () => void;
+    danger?: boolean;
+    wake?: boolean;
+    show: boolean;
+  }[] = [
     {
       label: t('hall.openCash'),
       run: onOpenCash,
       show: pc.status === 'IDLE',
     },
     {
+      // O'chirilgan PC: asosiy tugma — Wake-on-LAN bilan yoqish
+      label: t('hall.powerOn'),
+      run: () => command.mutate('wake'),
+      wake: true,
+      show: isManager && offlineWithMac,
+    },
+    {
       // O'chiq PC: yoqiladi va agent ulanganda naqd sessiya avtomatik ochiladi
       label: t('hall.wakeAndOpen'),
       run: onOpenCash,
       show: offlineWithMac,
-    },
-    {
-      label: t('hall.powerOn'),
-      run: () => command.mutate('wake'),
-      show: isManager && offlineWithMac,
     },
     {
       label: t('hall.endSession'),
@@ -784,13 +794,23 @@ function PcCard({
         </div>
       )}
 
+      {isManager && pc.status === 'OFFLINE' && !pc.macAddress && (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <PowerOff className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          {t('hall.noMacWake')}
+        </p>
+      )}
       {visible.length > 0 && (
         <div className="relative flex gap-2">
           {primary && (
             <Button
               size="sm"
-              className="flex-1"
               variant={primary.danger ? 'danger' : pc.status === 'IDLE' ? 'default' : 'outline'}
+              className={cn(
+                'flex-1',
+                primary.wake &&
+                  'border-success/40 text-success hover:bg-success/10 dark:border-success/40',
+              )}
               disabled={
                 busy ||
                 ((primary.label === t('hall.openCash') ||
@@ -800,6 +820,7 @@ function PcCard({
               loading={busy}
               onClick={primary.run}
             >
+              {primary.wake && <Power className="h-4 w-4" />}
               {primary.label}
             </Button>
           )}

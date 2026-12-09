@@ -1,9 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, PackagePlus, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import {
+  AlertTriangle,
+  Image as ImageIcon,
+  PackagePlus,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { api } from '@/lib/api';
+import { assetSrc } from '@/lib/assets';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime } from '@/lib/money';
 import { cn } from '@/lib/cn';
@@ -98,7 +108,7 @@ export default function MenuPage() {
                       aria-label={t('menu.editCategory')}
                       onClick={() => setCategory(c)}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-4 w-4 text-sky-500" />
                     </Button>
                     <Button
                       size="sm"
@@ -124,7 +134,11 @@ export default function MenuPage() {
                   }
                 >
                   {i.photoUrl && (
-                    <img src={i.photoUrl} alt="" className="h-9 w-9 rounded object-cover" />
+                    <img
+                      src={assetSrc(i.photoUrl)!}
+                      alt=""
+                      className="h-9 w-9 rounded object-cover"
+                    />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
@@ -170,7 +184,7 @@ export default function MenuPage() {
                       aria-label={t('menu.editItem')}
                       onClick={() => setItem({ item: i, categoryId: c.id })}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-4 w-4 text-sky-500" />
                     </Button>
                   )}
                 </li>
@@ -390,6 +404,20 @@ function ItemDialog({
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(tiyinToSumInput(item?.price));
   const [photoUrl, setPhotoUrl] = useState(item?.photoUrl ?? '');
+  // Kompyuterdan tanlangan rasm: mahsulot saqlangach yuklanadi (yangi mahsulotda id hali yo'q)
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const filePreview = useMemo(
+    () => (photoFile ? URL.createObjectURL(photoFile) : null),
+    [photoFile],
+  );
+  useEffect(
+    () => () => {
+      if (filePreview) URL.revokeObjectURL(filePreview);
+    },
+    [filePreview],
+  );
+  const preview = filePreview ?? assetSrc(photoUrl);
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 0));
   const [track, setTrack] = useState(item ? item.stock !== null : false);
   const [initial, setInitial] = useState('');
@@ -409,7 +437,15 @@ function ItemDialog({
       new Set(parts.map((p) => p.itemId)).size === parts.length);
   const tiyin = sumInputToTiyin(price);
   const valid = name.trim().length > 0 && !!tiyin && tiyin !== '0' && partsOk;
-  const save = useClubMutation<void>(
+  const uploadPhoto = useClubMutation<{ id: string; file: File }, MenuItem>(
+    ({ id, file }) => {
+      const form = new FormData();
+      form.append('file', file);
+      return { path: `/menu/items/${id}/photo`, body: form };
+    },
+    { invalidate: ['menu'], success: t('common.saved'), onSuccess: onClose },
+  );
+  const save = useClubMutation<void, MenuItem>(
     () => ({
       path: item ? `/menu/items/${item.id}` : '/menu/items',
       method: item ? 'PATCH' : 'POST',
@@ -428,7 +464,15 @@ function ItemDialog({
             : { stock: track ? Number(initial) || 0 : null }),
       },
     }),
-    { invalidate: ['menu'], success: t('common.saved'), onSuccess: onClose },
+    {
+      invalidate: ['menu'],
+      success: photoFile ? undefined : t('common.saved'),
+      onSuccess: (saved) => {
+        // Mahsulot saqlandi; rasm yuklanmasa ham oyna yopiladi (qayta "Saqlash" dublikat yaratmasin)
+        if (photoFile) uploadPhoto.mutate({ id: saved.id, file: photoFile }, { onError: onClose });
+        else onClose();
+      },
+    },
   );
   return (
     <Dialog
@@ -440,7 +484,11 @@ function ItemDialog({
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button
+            disabled={!valid}
+            loading={save.isPending || uploadPhoto.isPending}
+            onClick={() => save.mutate()}
+          >
             {t('common.save')}
           </Button>
         </>
@@ -462,8 +510,52 @@ function ItemDialog({
         <Field label={t('menu.priceSum')} error={price && !tiyin ? t('common.invalidSum') : null}>
           <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
         </Field>
-        <Field label={t('menu.photo')}>
-          <Input type="url" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} />
+        <Field label={t('menu.photo')} error={photoError}>
+          <div className="flex items-center gap-3">
+            <div className="border-border bg-muted grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border">
+              {preview ? (
+                <img src={preview} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <ImageIcon className="text-muted-foreground h-6 w-6" />
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="border-border hover:bg-muted inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium">
+                <Upload className="h-4 w-4 text-sky-500" />
+                {t('menu.choosePhoto')}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    if (f.size > 5 * 1024 * 1024) {
+                      setPhotoError(t('menu.photoTooBig'));
+                      return;
+                    }
+                    setPhotoError(null);
+                    setPhotoFile(f);
+                  }}
+                />
+              </label>
+              {preview && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setPhotoFile(null);
+                    setPhotoUrl('');
+                  }}
+                >
+                  <Trash2 className="text-danger h-4 w-4" />
+                  {t('menu.removePhoto')}
+                </Button>
+              )}
+            </div>
+          </div>
+          <p className="text-muted-foreground mt-1 text-xs">{t('menu.photoHint')}</p>
         </Field>
         <Field label={t('common.order')}>
           <Input
@@ -518,7 +610,7 @@ function ItemDialog({
                   aria-label={t('common.delete')}
                   onClick={() => setParts((ps) => ps.filter((_, j) => j !== idx))}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="text-danger h-4 w-4" />
                 </Button>
               </div>
             ))}

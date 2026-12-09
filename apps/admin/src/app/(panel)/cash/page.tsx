@@ -41,7 +41,7 @@ export default function CashPage() {
             span: 6,
             node: (
               <Card className="h-full">
-                <CardHeader title={t('cash.shift')} icon={Wallet} />
+                <CardHeader title={t('cash.shift')} icon={Wallet} tone="emerald" />
                 <div className="px-5 pb-5">
                   {shift.isPending && <Spinner />}
                   {shift.isError && (

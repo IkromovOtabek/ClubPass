@@ -23,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
+import { VoiceModule } from './voice/voice.module';
 import { WalletModule } from './wallet/wallet.module';
 
 @Module({
@@ -56,6 +57,7 @@ import { WalletModule } from './wallet/wallet.module';
     EnrollmentModule,
     PlatformModule,
     AppLinksModule,
+    VoiceModule,
   ],
 })
 export class AppModule {}

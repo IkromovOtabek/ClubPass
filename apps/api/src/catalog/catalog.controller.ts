@@ -133,7 +133,13 @@ export class GamesController {
         select: { iconUrl: true },
       });
       const asset = await tx.clubAsset.create({
-        data: { clubId, kind: 'GAME_ICON', mime, size: file.size, data: new Uint8Array(file.buffer) },
+        data: {
+          clubId,
+          kind: 'GAME_ICON',
+          mime,
+          size: file.size,
+          data: new Uint8Array(file.buffer),
+        },
         select: { id: true },
       });
       // eski yuklangan rasm (asset:) bo'lsa — o'chiramiz
@@ -286,6 +292,10 @@ export class MenuController {
           : trackStock
             ? (current.stock ?? 0)
             : null;
+      // Yuklangan rasm boshqasiga (havola yoki null) almashsa — eski fayl o'chadi
+      if (data.photoUrl !== undefined && data.photoUrl !== current.photoUrl) {
+        await deleteOwnAsset(tx, clubId, current.photoUrl);
+      }
       return tx.menuItem.update({
         where: { id: itemId },
         data: { ...data, ...(stock !== undefined && { stock }) },
@@ -295,4 +305,57 @@ export class MenuController {
     this.catalog.changed(clubId);
     return item;
   }
+
+  /** Mahsulot rasmini kompyuterdan yuklash (`asset:<id>` → ochiq `GET /assets/:id`). */
+  @Post('items/:itemId/photo')
+  @AdminAuth(...MANAGERS)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_BACKGROUND_BYTES, files: 1 } }),
+  )
+  async uploadPhoto(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    const current = await this.catalog.item(clubId, itemId);
+    if (!file) throw new BadRequestException('Fayl yuborilmadi (maydon nomi: file)');
+    const mime = sniffImage(file.buffer);
+    if (!mime) throw new BadRequestException('Faqat JPG, PNG yoki WEBP rasm');
+    const item = await this.prisma.$transaction(async (tx) => {
+      const asset = await tx.clubAsset.create({
+        data: {
+          clubId,
+          kind: 'MENU_PHOTO',
+          mime,
+          size: file.size,
+          data: new Uint8Array(file.buffer),
+        },
+        select: { id: true },
+      });
+      await deleteOwnAsset(tx, clubId, current.photoUrl);
+      return tx.menuItem.update({
+        where: { id: itemId },
+        data: { photoUrl: ASSET_BACKGROUND_PREFIX + asset.id },
+        include: itemInclude,
+      });
+    });
+    this.catalog.changed(clubId);
+    return item;
+  }
+}
+
+/** Klubning o'zi yuklagan rasmi (`asset:<id>`) bo'lsa — o'chiradi; tashqi havolaga tegmaydi. */
+async function deleteOwnAsset(
+  tx: Prisma.TransactionClient,
+  clubId: string,
+  value: string | null,
+): Promise<void> {
+  if (!value?.startsWith(ASSET_BACKGROUND_PREFIX)) return;
+  await tx.clubAsset.deleteMany({
+    where: { clubId, id: value.slice(ASSET_BACKGROUND_PREFIX.length) },
+  });
 }

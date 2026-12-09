@@ -418,6 +418,8 @@ export interface ChatUpdatedPayload {
   threadId: string;
   /** "Admin chaqirish" — ovozli ogohlantirish */
   isCall: boolean;
+  /** Chaqiruv kompyuterdan bo'lsa — uning raqami */
+  pcNumber?: number | null;
 }
 
 // --- Dasturlar: taqiqlash, statistika, yopish ---

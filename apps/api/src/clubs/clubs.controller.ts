@@ -262,7 +262,8 @@ export class ClubsController {
     // Boshqa fonga o'tilsa — keraksiz yuklangan fayllar o'chiriladi
     if (body.pcBackground !== undefined) {
       await this.prisma.clubAsset.deleteMany({
-        where: { clubId, ...(assetId && { id: { not: assetId } }) },
+        // faqat fonlar — o'yin va menyu rasmlari saqlanadi
+        where: { clubId, kind: 'BACKGROUND', ...(assetId && { id: { not: assetId } }) },
       });
     }
     if (

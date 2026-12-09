@@ -405,7 +405,16 @@ const menuItemFields = z.object({
   categoryId: z.uuid(),
   name: z.string().trim().min(1).max(80),
   price: positiveTiyinSchema,
-  photoUrl: z.url().max(500).nullable().optional(),
+  /** Tashqi https havola yoki yuklangan rasm (`asset:<uuid>`, `POST .../items/:id/photo`) */
+  photoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v.startsWith('asset:') || /^https?:\/\//i.test(v), {
+      message: "Rasm havolasi http(s):// bilan boshlanishi kerak yoki rasmni fayldan yuklang",
+    })
+    .nullable()
+    .optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   isActive: z.boolean().optional(),
   /** "Kam qoldi" chegarasi; null — ogohlantirishsiz */
