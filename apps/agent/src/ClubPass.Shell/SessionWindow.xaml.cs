@@ -46,6 +46,7 @@ public partial class SessionWindow : Window
     private bool _sending;
     private bool _collapsed;
     private bool _techHidden;
+    private bool? _lastTech;
     private string? _catalogServerUrl;
     private Tab _tab;
     private SettingsSection _section;
@@ -108,6 +109,8 @@ public partial class SessionWindow : Window
         ChatSendButton.ToolTip = Texts.Get("chat.send");
         CollapseButton.Content = Ico.Bound(_collapsed ? "" : "", 13, CollapseButton);
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
+        HideButton.Content = Texts.Get("panel.hide");
+        ShowButton.Content = Texts.Get("panel.show");
     }
 
     public void Render(ShellView v)
@@ -195,11 +198,16 @@ public partial class SessionWindow : Window
         TabsGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
 
         // "Yashirish" faqat texnik rejimda (admin). Texnik rejimdan chiqilsa — holat tiklanadi.
+        // Faqat rejim o'zgarganda qo'llaymiz — har render'da emas (Topmost kartaning keraksiz
+        // qayta joylashishi to'laekran o'yinni minimize qilmasin).
         var tech = v.Mode == ShellMode.TechMode;
-        HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
-        HideButton.Content = Texts.Get("panel.hide");
-        if (!tech) _techHidden = false;
-        ApplyTechHidden();
+        if (_lastTech != tech)
+        {
+            _lastTech = tech;
+            HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
+            if (!tech) _techHidden = false;
+            ApplyTechHidden();
+        }
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
         UpdateTabs();
@@ -520,8 +528,7 @@ public partial class SessionWindow : Window
     {
         CardRoot.Visibility = _techHidden ? Visibility.Collapsed : Visibility.Visible;
         TechPill.Visibility = _techHidden ? Visibility.Visible : Visibility.Collapsed;
-        ShowButton.Content = Texts.Get("panel.show");
-        Dispatcher.BeginInvoke(PlaceInCorner);
+        // Ko'rinish o'zgargani uchun o'lcham o'zgaradi → SizeChanged PlaceInCorner'ni o'zi chaqiradi
     }
 
     private void OnCollapse(object sender, RoutedEventArgs e) => SetCollapsed(!_collapsed);

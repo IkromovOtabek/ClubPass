@@ -143,8 +143,9 @@ public partial class App : Application
             _lock.Hide();
             _launcher.Hide();
             EnsureExplorer();
-            if (!_session.IsVisible) _session.Show();
-            _session.PlaceInCorner();
+            // Karta faqat birinchi ko'rsatilganda joylashadi — har render'da emas
+            // (Topmost kartani har soniya ko'chirish to'laekran o'yinni minimize qiladi)
+            if (!_session.IsVisible) { _session.Show(); _session.PlaceInCorner(); }
         }
         else
         {
@@ -156,8 +157,7 @@ public partial class App : Application
                 _launcher.Cover();
                 _launcher.Show();
             }
-            if (!_session.IsVisible) _session.Show();
-            _session.PlaceInCorner();
+            if (!_session.IsVisible) { _session.Show(); _session.PlaceInCorner(); }
         }
     }
 
