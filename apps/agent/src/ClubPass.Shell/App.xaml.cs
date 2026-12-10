@@ -151,12 +151,11 @@ public partial class App : Application
         {
             _pin?.Close();
             _lock.Hide();
-            // Ish stoli o'rnida: boshqa oynalar (o'yinlar) ustiga chiqmaydi
-            if (!_launcher.IsVisible)
-            {
-                _launcher.Cover();
-                _launcher.Show();
-            }
+            // Ish stoli o'rnida: DOIM to'liq ekran (o'yin ekran o'lchamini o'zgartirgan bo'lsa ham
+            // qayta to'liq qoplaydi). Launcher Topmost emas — o'yin ostida, shuning uchun bu
+            // o'yinni fullscreen'dan chiqarmaydi va fokus tortmaydi (Cover faqat o'lcham o'rnatadi).
+            _launcher.Cover();
+            if (!_launcher.IsVisible) _launcher.Show();
             if (!_session.IsVisible) { _session.Show(); _session.PlaceInCorner(); }
         }
     }

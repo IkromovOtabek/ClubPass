@@ -292,8 +292,8 @@ public partial class LauncherWindow : Window
                     var h = p.MainWindowHandle;
                     if (h != IntPtr.Zero)
                     {
+                        // Faqat fokus/foreground — o'yin oynasi o'lchamiga tegmaymiz (restore/maximize yo'q)
                         AllowSetForegroundWindow(-1); // ASFW_ANY — foreground almashishga ruxsat
-                        ShowWindow(h, 9);             // SW_RESTORE
                         SetForegroundWindow(h);
                         return;
                     }
@@ -332,10 +332,6 @@ public partial class LauncherWindow : Window
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(IntPtr hWnd);
-
-    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
-    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static partial bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
