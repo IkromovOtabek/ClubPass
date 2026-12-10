@@ -18,7 +18,7 @@ namespace ClubPass.Shell;
 internal sealed partial class KeyboardHook : IDisposable
 {
     private const int WhKeyboardLl = 13;
-    private const int VkTab = 0x09, VkEscape = 0x1B, VkF4 = 0x73, VkLWin = 0x5B, VkRWin = 0x5C;
+    private const int VkTab = 0x09, VkEscape = 0x1B, VkF4 = 0x73, VkF12 = 0x7B, VkLWin = 0x5B, VkRWin = 0x5C;
     private const int VkControl = 0x11, VkShift = 0x10, VkApps = 0x5D, VkP = 0x50;
     private const uint LlkhfAltDown = 0x20;
     private const int WmKeyDown = 0x0100, WmSysKeyDown = 0x0104, WmKeyUp = 0x0101, WmSysKeyUp = 0x0105;
@@ -106,16 +106,26 @@ internal sealed partial class KeyboardHook : IDisposable
                 else if (up) _winDown = false;
             }
 
-            // Win+P — texnik rejim PIN oynasini ochadi (qulf ham, sessiya ham; P yutiladi,
-            // Win ham bloklanadi, Windows proyeksiya menyusi chiqmaydi). Texnik rejimda o'chiq.
+            // Texnik rejim PIN oynasini ochadigan hotkey'lar (qulf ham, sessiya ham; texnik
+            // rejimda o'chiq). Gaming klaviaturalarda Windows tugmasi apparat/"game mode"
+            // darajasida qulflanib, hook'ga signal bermasligi mumkin — shuning uchun asosiy
+            // hotkey Win'siz: Ctrl+Shift+P. Win+P va Ctrl+Shift+F12 ham qabul qilinadi.
             var hotkeyOn = _hotkeyActive?.Invoke() ?? _shouldBlock();
-            if (down && k.VkCode == VkP && _winDown && hotkeyOn)
+            if (down && hotkeyOn)
             {
-                _onUnlockHotkey?.Invoke();
-                return 1;
+                var ctrlDown = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
+                var shiftDown = (GetAsyncKeyState(VkShift) & 0x8000) != 0;
+                var hotkey =
+                    (k.VkCode == VkP && ctrlDown && shiftDown) ||
+                    (k.VkCode == VkP && _winDown) ||
+                    (k.VkCode == VkF12 && ctrlDown && shiftDown);
+                if (hotkey)
+                {
+                    _onUnlockHotkey?.Invoke();
+                    return 1;
+                }
             }
-            // Sessiya holatida Win+P ishlashi uchun Win tugmasining o'zini ham yutamiz
-            // (aks holda Windows proyeksiya oynasini ochib yuboradi)
+            // Sessiya holatida Win tugmasining o'zini yutamiz (Win+P proyeksiya menyusi chiqmasin)
             if (hotkeyOn && k.VkCode is VkLWin or VkRWin)
             {
                 return 1;
