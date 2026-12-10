@@ -29,7 +29,7 @@ function credentialError(err: unknown): string {
 /** Xodimning o'z xavfsizligi: 2FA, panel qulfi PIN'i; egasi — klubda 2FA'ni majburiy qilish. */
 export function SecurityCard({ compact = false }: { compact?: boolean }) {
   const me = useMe();
-  const [dialog, setDialog] = useState<'enable' | 'disable' | 'pin' | null>(null);
+  const [dialog, setDialog] = useState<'enable' | 'disable' | 'pin' | 'password' | null>(null);
   if (me.isPending) return <Spinner />;
   if (!me.data) return null;
   const { twoFactorEnabled, hasPin } = me.data;
@@ -75,12 +75,95 @@ export function SecurityCard({ compact = false }: { compact?: boolean }) {
             </Button>
           </div>
         )}
+        {!compact && (
+          <div className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold">{t('security.password')}</div>
+              <p className="text-muted-foreground text-xs">{t('security.passwordHint')}</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setDialog('password')}>
+              <KeyRound className="h-4 w-4" />
+              {t('security.changePassword')}
+            </Button>
+          </div>
+        )}
         {!compact && <RequireTwoFactor myTwoFactor={twoFactorEnabled} />}
       </div>
       {dialog === 'enable' && <EnableDialog onClose={() => setDialog(null)} />}
       {dialog === 'disable' && <DisableDialog onClose={() => setDialog(null)} />}
       {dialog === 'pin' && <PinDialog hasPin={hasPin} onClose={() => setDialog(null)} />}
+      {dialog === 'password' && <PasswordDialog onClose={() => setDialog(null)} />}
     </Card>
+  );
+}
+
+function PasswordDialog({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const valid = password.length > 0 && newPassword.length >= 8 && newPassword === confirm;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/admin/me/password', { method: 'PUT', body: { password, newPassword } });
+      toast(t('common.saved'));
+      onClose();
+    } catch (err) {
+      setError(credentialError(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('security.changePassword')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button loading={busy} disabled={!valid} onClick={() => void save()}>
+            {t('common.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Field label={t('security.currentPassword')}>
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+        <Field label={t('security.newPassword')} hint={t('security.passwordRule')}>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </Field>
+        <Field
+          label={t('security.confirmNewPassword')}
+          error={confirm.length > 0 && confirm !== newPassword ? t('security.passwordMismatch') : null}
+        >
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </Field>
+        {error && <p className="text-danger text-sm">{error}</p>}
+      </div>
+    </Dialog>
   );
 }
 

@@ -50,6 +50,15 @@ export const setPinSchema = z.object({
 });
 export type SetPinInput = z.infer<typeof setPinSchema>;
 
+/** Login parolini o'zgartirish: joriy parol + yangi parol */
+export const setPasswordSchema = z.object({
+  /** Joriy (eski) parol */
+  password: z.string().min(1).max(128),
+  /** Yangi parol (kamida 8 belgi) */
+  newPassword: z.string().min(8, 'Parol kamida 8 belgi').max(128),
+});
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
+
 /** Qulfni ochish: PIN (o'rnatilgan bo'lsa) yoki parol */
 export const panelUnlockSchema = z
   .object({

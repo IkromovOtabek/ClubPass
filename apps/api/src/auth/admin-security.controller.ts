@@ -17,10 +17,12 @@ import type { Request } from 'express';
 import {
   panelUnlockSchema,
   setPinSchema,
+  setPasswordSchema,
   totpDisableSchema,
   totpEnableSchema,
   type PanelUnlockInput,
   type SetPinInput,
+  type SetPasswordInput,
   type TotpDisableInput,
   type TotpEnableInput,
   type TotpSetupResult,
@@ -203,6 +205,30 @@ export class AdminSecurityController {
       ip: ipOf(req),
     });
     return { hasPin: body.pin !== null };
+  }
+
+  /** Login parolini o'zgartirish: joriy parol tasdiqlanadi, keyin yangisi o'rnatiladi. */
+  @Put('password')
+  @AdminAuth()
+  @ApiZodBody(setPasswordSchema)
+  async setPassword(
+    @Req() req: Request,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(setPasswordSchema)) body: SetPasswordInput,
+  ) {
+    const u = await this.user(admin.userId);
+    await this.checkPassword(u, body.password, ipOf(req));
+    await this.prisma.user.update({
+      where: { id: u.id },
+      data: { passwordHash: await hashPassword(body.newPassword) },
+    });
+    await this.lock.reset('login:' + (u.login ?? u.id).toLowerCase());
+    await this.audit.recordForUser(u.id, {
+      actorId: u.id,
+      action: 'auth.passwordChanged',
+      ip: ipOf(req),
+    });
+    return { ok: true };
   }
 
   /**
