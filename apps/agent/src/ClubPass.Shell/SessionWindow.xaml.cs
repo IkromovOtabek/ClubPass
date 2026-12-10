@@ -44,6 +44,7 @@ public partial class SessionWindow : Window
     private IReadOnlyList<OrderView>? _renderedOrders;
     private bool _sending;
     private bool _collapsed;
+    private bool _techHidden;
     private Tab _tab;
     private SettingsSection _section;
     private double _brightness = 100;
@@ -184,6 +185,13 @@ public partial class SessionWindow : Window
         ActionButton.Visibility = v.Mode is ShellMode.InSession or ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
         ActionButton.Content = v.Mode == ShellMode.TechMode ? Texts.Get("session.techExit") : Texts.Get("panel.exit");
         TabsGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
+
+        // "Yashirish" faqat texnik rejimda (admin). Texnik rejimdan chiqilsa — holat tiklanadi.
+        var tech = v.Mode == ShellMode.TechMode;
+        HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
+        HideButton.Content = Texts.Get("panel.hide");
+        if (!tech) _techHidden = false;
+        ApplyTechHidden();
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
         UpdateTabs();
@@ -484,6 +492,29 @@ public partial class SessionWindow : Window
         Foreground = active ? Brushes.Black : (Brush)FindResource("Text"),
         BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
     };
+
+    // ---------- Texnik rejimda kartani yashirish / ko'rsatish ----------
+
+    private void OnHideCard(object sender, RoutedEventArgs e)
+    {
+        _techHidden = true;
+        ApplyTechHidden();
+    }
+
+    private void OnShowCard(object sender, RoutedEventArgs e)
+    {
+        _techHidden = false;
+        ApplyTechHidden();
+    }
+
+    /// <summary>Texnik rejimda: karta yashiringan bo'lsa faqat kichik "Ko'rsatish" tugmasi qoladi.</summary>
+    private void ApplyTechHidden()
+    {
+        CardRoot.Visibility = _techHidden ? Visibility.Collapsed : Visibility.Visible;
+        TechPill.Visibility = _techHidden ? Visibility.Visible : Visibility.Collapsed;
+        ShowButton.Content = Texts.Get("panel.show");
+        Dispatcher.BeginInvoke(PlaceInCorner);
+    }
 
     private void OnCollapse(object sender, RoutedEventArgs e) => SetCollapsed(!_collapsed);
 

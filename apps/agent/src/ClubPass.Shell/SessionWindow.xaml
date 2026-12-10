@@ -5,7 +5,8 @@
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
         AllowsTransparency="True" Background="Transparent" SizeToContent="WidthAndHeight" ShowActivated="False">
   <!-- O'ng tepadagi doimiy panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, administrator bilan suhbat, chiqish. Yopilmaydi. -->
-  <Border Margin="14" Background="{StaticResource Panel}" CornerRadius="20" Width="380"
+  <Grid>
+  <Border x:Name="CardRoot" Margin="14" Background="{StaticResource Panel}" CornerRadius="20" Width="380"
           BorderBrush="#5922D3EE" BorderThickness="1.5">
     <Border.Effect>
       <DropShadowEffect Color="#22D3EE" BlurRadius="26" ShadowDepth="0" Opacity="0.35" />
@@ -16,6 +17,10 @@
         <DockPanel>
           <Button x:Name="CollapseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
                   Click="OnCollapse" />
+          <!-- Faqat texnik rejimda ko'rinadi: kartani butunlay yashiradi (admin ishiga xalal bermasligi uchun) -->
+          <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
+                  Margin="0,0,6,0" Visibility="Collapsed" Click="OnHideCard"
+                  BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
           <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
         </DockPanel>
       </Border>
@@ -156,4 +161,14 @@
       </StackPanel>
     </StackPanel>
   </Border>
+  <!-- Texnik rejimda karta yashirilganda qoladigan kichik "Ko'rsatish" tugmasi (o'ng tepada) -->
+  <Border x:Name="TechPill" Margin="14" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+          Background="{StaticResource Panel}" CornerRadius="14" BorderBrush="#5922D3EE" BorderThickness="1.5">
+    <Border.Effect>
+      <DropShadowEffect Color="#22D3EE" BlurRadius="20" ShadowDepth="0" Opacity="0.35" />
+    </Border.Effect>
+    <Button x:Name="ShowButton" Style="{StaticResource ChipButton}" Padding="12,8" Click="OnShowCard"
+            BorderBrush="{StaticResource Accent}" Foreground="{StaticResource Accent}" FontWeight="Bold" />
+  </Border>
+  </Grid>
 </Window>

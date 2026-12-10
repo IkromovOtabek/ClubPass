@@ -79,6 +79,8 @@ internal static class Texts
         ["panel.exit"] = "Chiqish",
         ["panel.collapse"] = "Yig'ish",
         ["panel.expand"] = "Ochish",
+        ["panel.hide"] = "Yashirish",
+        ["panel.show"] = "Panelni ko'rsatish",
         ["panel.unlimited"] = "Chiqquncha",
         ["panel.settings"] = "Sozlamalar",
 
@@ -232,6 +234,8 @@ internal static class Texts
         ["panel.exit"] = "Выход",
         ["panel.collapse"] = "Свернуть",
         ["panel.expand"] = "Развернуть",
+        ["panel.hide"] = "Скрыть",
+        ["panel.show"] = "Показать панель",
         ["panel.unlimited"] = "До выхода",
         ["panel.settings"] = "Настройки",
 
