@@ -10,6 +10,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);CA2007</NoWarn>
+    <!-- WPF matn kiritish klaviatura tili (masalan ruscha 1049) CultureInfo'sini talab qiladi;
+         invariant rejimda PasswordBox/TextBox fokusda crash beradi. Shell uchun ICU shart. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.6.0" />
