@@ -39,6 +39,9 @@ public partial class LauncherWindow : Window
         };
     }
 
+    /// <summary>O'yin muvaffaqiyatli ishga tushdi — panelni yashirish uchun (o'yin oynasi ochiq qolsin)</summary>
+    public event Action? GameLaunched;
+
     public void Render(ShellView v)
     {
         _view = v;
@@ -60,14 +63,26 @@ public partial class LauncherWindow : Window
         Rebuild();
     }
 
-    /// <summary>Ish stoli sifatida — boshqa oynalar ostida, butun ekranda</summary>
+    /// <summary>Pastki panel (taskbar) balandligi — ish stoli shunchaga qisqaradi</summary>
+    private const int TaskbarHeight = 48;
+
+    /// <summary>Ish stoli sifatida — boshqa oynalar ostida; pastda taskbar uchun joy qoldiradi</summary>
     public void Cover()
     {
         var area = SystemParameters.WorkArea;
         Left = area.Left;
         Top = area.Top;
         Width = area.Width;
-        Height = area.Height;
+        Height = Math.Max(0, area.Height - TaskbarHeight);
+    }
+
+    /// <summary>"Pusk" bosilganda: o'yinlar ish stolini boshqa oynalar ustiga chiqaradi</summary>
+    public void BringToFront()
+    {
+        if (!IsVisible) { Cover(); Show(); }
+        Topmost = true;
+        Activate();
+        Topmost = false;
     }
 
     /// <summary>Guruhlar katalog tartibida; guruhsizlar oxirida "Boshqa"</summary>
@@ -268,6 +283,7 @@ public partial class LauncherWindow : Window
                 WorkingDirectory = Path.GetDirectoryName(game.ExePath) ?? "",
             });
             LaunchMessage.Text = "▶ " + game.Name;
+            GameLaunched?.Invoke();
         }
         catch (Exception e)
         {

@@ -81,6 +81,7 @@ internal static class Texts
         ["panel.expand"] = "Ochish",
         ["panel.hide"] = "Yashirish",
         ["panel.show"] = "Panelni ko'rsatish",
+        ["taskbar.start"] = "O'yinlar",
         ["panel.unlimited"] = "Chiqquncha",
         ["panel.settings"] = "Sozlamalar",
 
@@ -236,6 +237,7 @@ internal static class Texts
         ["panel.expand"] = "Развернуть",
         ["panel.hide"] = "Скрыть",
         ["panel.show"] = "Показать панель",
+        ["taskbar.start"] = "Игры",
         ["panel.unlimited"] = "До выхода",
         ["panel.settings"] = "Настройки",
 
