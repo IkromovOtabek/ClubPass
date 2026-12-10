@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using ClubPass.Core.Ipc;
@@ -25,9 +26,13 @@ public partial class App : Application
     private PinWindow? _pin;
     private readonly TimeAlerts _alerts = new();
     private bool _wasUnlocked;
+    private bool _wasTechMode;
 
     /// <summary>Hook shu qiymatni o'qiydi (UI oqimidan tashqarida ham)</summary>
     private volatile bool _blockKeys = true;
+
+    /// <summary>Win+P texnik rejim PIN'ini ochadimi (qulf va sessiyada ha, texnik rejimda yo'q)</summary>
+    private volatile bool _techHotkeyActive = true;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -52,8 +57,11 @@ public partial class App : Application
         _session.ChatSendRequested += msg => _ = _link?.SendAsync(ShellMessage.ChatSend, msg);
         _launcher = new LauncherWindow();
 
-        // Qulf holatida Win+P — texnik rejim PIN oynasi (UI oqimiga o'tkazamiz)
-        _hook = new KeyboardHook(() => _blockKeys, () => Dispatcher.BeginInvoke(new Action(ShowPin)));
+        // Win+P — texnik rejim PIN oynasi (qulf va sessiyada; UI oqimiga o'tkazamiz)
+        _hook = new KeyboardHook(
+            () => _blockKeys,
+            () => Dispatcher.BeginInvoke(new Action(ShowPin)),
+            () => _techHotkeyActive);
 
         _link = new ServiceLink();
         _link.ViewReceived += v => Dispatcher.BeginInvoke(() => Render(v, _serviceConnected));
@@ -103,7 +111,10 @@ public partial class App : Application
         _serviceConnected = connected;
         // Xizmat bilan aloqa yo'q — har doim qulf (fail-closed)
         var locked = !connected || view.IsLocked;
+        var techMode = view.Mode == ShellMode.TechMode;
         _blockKeys = locked;
+        // Texnik rejimda Win+P ni o'chiramiz (allaqachon ichidamiz); qolgan hamma holatda yoqamiz
+        _techHotkeyActive = connected && !techMode;
 
         _lock!.Render(view, connected);
         _session!.Render(view);
@@ -113,6 +124,9 @@ public partial class App : Application
         // Sessiya tugadi (qulfga qaytdi) — mijoz o'zgartirgan Windows sozlamalari qaytariladi
         if (locked && _wasUnlocked) _session.ResetSettings();
         _wasUnlocked = !locked;
+        // Texnik rejimdan chiqildi — ochilgan Windows ish stolini (explorer) yopamiz
+        if (_wasTechMode && !techMode) KillExplorer();
+        _wasTechMode = techMode;
 
         if (locked)
         {
@@ -120,6 +134,17 @@ public partial class App : Application
             _launcher.Hide();
             if (!_lock.IsVisible) _lock.Show();
             _lock.BringToFront();
+        }
+        else if (techMode)
+        {
+            // Texnik rejim: haqiqiy Windows ish stoli. Qopqoqni yashiramiz, explorer'ni
+            // ishga tushiramiz (ClubPass.Shell shell bo'lgani uchun o'zi ochilmaydi).
+            _pin?.Close();
+            _lock.Hide();
+            _launcher.Hide();
+            EnsureExplorer();
+            if (!_session.IsVisible) _session.Show();
+            _session.PlaceInCorner();
         }
         else
         {
@@ -134,6 +159,30 @@ public partial class App : Application
             if (!_session.IsVisible) _session.Show();
             _session.PlaceInCorner();
         }
+    }
+
+    /// <summary>Texnik rejimda haqiqiy ish stoli bo'lishi uchun explorer'ni ishga tushiradi.</summary>
+    private static void EnsureExplorer()
+    {
+        try
+        {
+            if (Process.GetProcessesByName("explorer").Length == 0)
+                Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+        }
+        catch { /* e'tiborsiz */ }
+    }
+
+    /// <summary>Texnik rejimdan chiqishda explorer (taskbar/ish stoli)ni yopadi.</summary>
+    private static void KillExplorer()
+    {
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("explorer"))
+            {
+                try { p.Kill(); } catch { /* e'tiborsiz */ }
+            }
+        }
+        catch { /* e'tiborsiz */ }
     }
 
     private void ShowPin()

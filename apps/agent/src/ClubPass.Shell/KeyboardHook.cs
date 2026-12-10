@@ -21,14 +21,17 @@ internal sealed partial class KeyboardHook : IDisposable
     private readonly LowLevelKeyboardProc _proc; // GC yig'ib olmasligi uchun maydonda
     private readonly Func<bool> _shouldBlock;
     private readonly Action? _onUnlockHotkey;
+    private readonly Func<bool>? _hotkeyActive;
     private bool _winDown;
     private IntPtr _hook;
 
-    /// <param name="onUnlockHotkey">Qulf holatida Win+P bosilganda (texnik rejim PIN oynasi); UI oqimida chaqiriladi</param>
-    public KeyboardHook(Func<bool> shouldBlock, Action? onUnlockHotkey = null)
+    /// <param name="onUnlockHotkey">Win+P bosilganda (texnik rejim PIN oynasi); UI oqimida chaqiriladi</param>
+    /// <param name="hotkeyActive">Win+P qabul qilinadimi (qulf va sessiyada ha, texnik rejimda yo'q). null — faqat shouldBlock holatida</param>
+    public KeyboardHook(Func<bool> shouldBlock, Action? onUnlockHotkey = null, Func<bool>? hotkeyActive = null)
     {
         _shouldBlock = shouldBlock;
         _onUnlockHotkey = onUnlockHotkey;
+        _hotkeyActive = hotkeyActive;
         _proc = HookCallback;
         using var module = Process.GetCurrentProcess().MainModule!;
         _hook = SetWindowsHookEx(WhKeyboardLl, _proc, GetModuleHandle(module.ModuleName), 0);
@@ -63,14 +66,23 @@ internal sealed partial class KeyboardHook : IDisposable
                 else if (up) _winDown = false;
             }
 
+            // Win+P — texnik rejim PIN oynasini ochadi (qulf ham, sessiya ham; P yutiladi,
+            // Win ham bloklanadi, Windows proyeksiya menyusi chiqmaydi). Texnik rejimda o'chiq.
+            var hotkeyOn = _hotkeyActive?.Invoke() ?? _shouldBlock();
+            if (down && k.VkCode == VkP && _winDown && hotkeyOn)
+            {
+                _onUnlockHotkey?.Invoke();
+                return 1;
+            }
+            // Sessiya holatida Win+P ishlashi uchun Win tugmasining o'zini ham yutamiz
+            // (aks holda Windows proyeksiya oynasini ochib yuboradi)
+            if (hotkeyOn && k.VkCode is VkLWin or VkRWin)
+            {
+                return 1;
+            }
+
             if (_shouldBlock())
             {
-                // Win+P — texnik rejim PIN oynasini ochadi (P yutiladi, Windows ko'rmaydi)
-                if (down && k.VkCode == VkP && _winDown)
-                {
-                    _onUnlockHotkey?.Invoke();
-                    return 1;
-                }
                 var alt = (k.Flags & LlkhfAltDown) != 0;
                 var ctrl = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
                 var shift = (GetAsyncKeyState(VkShift) & 0x8000) != 0;
