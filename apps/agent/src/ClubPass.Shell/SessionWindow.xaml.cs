@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ClubPass.Core;
 using ClubPass.Core.Ipc;
 using ClubPass.Core.Protocol;
@@ -45,6 +46,7 @@ public partial class SessionWindow : Window
     private bool _sending;
     private bool _collapsed;
     private bool _techHidden;
+    private string? _catalogServerUrl;
     private Tab _tab;
     private SettingsSection _section;
     private double _brightness = 100;
@@ -121,6 +123,12 @@ public partial class SessionWindow : Window
             SetChatMessage("", "Muted");
         }
         _view = v;
+        // Server manzili endi ma'lum bo'ldi (yoki o'zgardi) — menyu rasmlarini qayta yechish uchun katalogni qayta chizamiz
+        if (_catalog is not null && v.ServerUrl != _catalogServerUrl)
+        {
+            _catalogServerUrl = v.ServerUrl;
+            SetCatalog(_catalog);
+        }
         var inSession = v.Mode == ShellMode.InSession;
         var cash = v.PayMode == PayMode.Cash;
 
@@ -531,6 +539,12 @@ public partial class SessionWindow : Window
     private Border ItemRow(CatalogMenuItem item)
     {
         var row = new DockPanel();
+
+        // Mahsulot rasmi — chapda (thumbnail)
+        var thumb = Thumb(item);
+        DockPanel.SetDock(thumb, Dock.Left);
+        row.Children.Add(thumb);
+
         var qty = new TextBlock
         {
             Width = 26,
@@ -545,13 +559,22 @@ public partial class SessionWindow : Window
         controls.Children.Add(SmallButton("+", () => Change(item.Id, +1)));
         DockPanel.SetDock(controls, Dock.Right);
         row.Children.Add(controls);
-        var label = new StackPanel();
-        label.Children.Add(new TextBlock { Text = item.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+
+        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        label.Children.Add(new TextBlock
+        {
+            Text = item.Name,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
         label.Children.Add(new TextBlock
         {
             Text = Money.FormatSum(Money.ParseTiyin(item.Price)),
             FontSize = 12,
-            Foreground = (Brush)FindResource("Muted"),
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("Accent"),
+            Margin = new Thickness(0, 1, 0, 0),
         });
         row.Children.Add(label);
         return new Border
@@ -559,9 +582,59 @@ public partial class SessionWindow : Window
             Child = row,
             Tag = (item.Id, qty),
             Background = (Brush)FindResource("Glass"),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+    }
+
+    /// <summary>Menyu mahsuloti rasmi (46×46): asset:/https — fon'da yuklanadi; yo'q yoki xato — nom harfi.</summary>
+    private Border Thumb(CatalogMenuItem item)
+    {
+        var grid = new Grid();
+        // Placeholder — mahsulot nomining birinchi harfi (rasm yuklanmaguncha / xatoda ko'rinadi)
+        var letter = string.IsNullOrWhiteSpace(item.Name) ? "•" : item.Name.Trim()[..1].ToUpperInvariant();
+        grid.Children.Add(new TextBlock
+        {
+            Text = letter,
+            FontSize = 18,
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)FindResource("Accent"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var uri = Backgrounds.ImageUri(item.PhotoUrl, _view.ServerUrl);
+        if (uri is not null)
+        {
+            try
+            {
+                // Standart (OnDemand) kesh — rasm fon'da yuklanadi, UI bloklanmaydi; xatoda bo'sh qoladi (harf ko'rinadi)
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = uri;
+                bmp.DecodePixelWidth = 96;
+                bmp.EndInit();
+                grid.Children.Add(new Image { Source = bmp, Stretch = Stretch.UniformToFill });
+            }
+            catch (Exception)
+            {
+                // xato — placeholder harf qoladi
+            }
+        }
+
+        return new Border
+        {
+            Width = 46,
+            Height = 46,
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(10, 6, 6, 6),
-            Margin = new Thickness(0, 0, 0, 6),
+            Background = (Brush)FindResource("Glass"),
+            BorderBrush = (Brush)FindResource("Line"),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 10, 0),
+            ClipToBounds = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = grid,
         };
     }
 
