@@ -81,7 +81,6 @@ internal static class Texts
         ["panel.expand"] = "Ochish",
         ["panel.hide"] = "Yashirish",
         ["panel.show"] = "Panelni ko'rsatish",
-        ["panel.games"] = "O'yinlar",
         ["panel.unlimited"] = "Chiqquncha",
         ["panel.settings"] = "Sozlamalar",
 
@@ -237,7 +236,6 @@ internal static class Texts
         ["panel.expand"] = "Развернуть",
         ["panel.hide"] = "Скрыть",
         ["panel.show"] = "Показать панель",
-        ["panel.games"] = "Игры",
         ["panel.unlimited"] = "До выхода",
         ["panel.settings"] = "Настройки",
 

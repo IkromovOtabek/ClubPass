@@ -37,19 +37,7 @@ public partial class LauncherWindow : Window
             Render(_view);
             Rebuild();
         };
-
-        // Sarlavha yonidagi yirik soat
-        UpdateClock();
-        var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        clock.Tick += (_, _) => UpdateClock();
-        clock.Start();
     }
-
-    private void UpdateClock() =>
-        ClockText.Text = DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>O'yin muvaffaqiyatli ishga tushdi — panelni yashirish uchun (o'yin oynasi ochiq qolsin)</summary>
-    public event Action? GameLaunched;
 
     public void Render(ShellView v)
     {
@@ -72,7 +60,7 @@ public partial class LauncherWindow : Window
         Rebuild();
     }
 
-    /// <summary>O'yinlar ro'yxati ish maydonida (WorkArea — Windows taskbarini to'smaydi)</summary>
+    /// <summary>Ish stoli sifatida — boshqa oynalar ostida, butun ekranda</summary>
     public void Cover()
     {
         var area = SystemParameters.WorkArea;
@@ -80,15 +68,6 @@ public partial class LauncherWindow : Window
         Top = area.Top;
         Width = area.Width;
         Height = area.Height;
-    }
-
-    /// <summary>"Pusk" bosilganda: o'yinlar ish stolini boshqa oynalar ustiga chiqaradi</summary>
-    public void BringToFront()
-    {
-        if (!IsVisible) { Cover(); Show(); }
-        Topmost = true;
-        Activate();
-        Topmost = false;
     }
 
     /// <summary>Guruhlar katalog tartibida; guruhsizlar oxirida "Boshqa"</summary>
@@ -140,10 +119,6 @@ public partial class LauncherWindow : Window
         {
             Content = label,
             Style = (Style)FindResource("ChipButton"),
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(20, 9, 20, 9),
-            Margin = new Thickness(5, 0, 5, 0),
             Background = active ? new SolidColorBrush(Cyan) : Brushes.Transparent,
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
@@ -293,7 +268,6 @@ public partial class LauncherWindow : Window
                 WorkingDirectory = Path.GetDirectoryName(game.ExePath) ?? "",
             });
             LaunchMessage.Text = "▶ " + game.Name;
-            GameLaunched?.Invoke();
         }
         catch (Exception e)
         {

@@ -16,15 +16,10 @@
       <ContentControl x:Name="HudHost" Grid.Row="0" />
       <StackPanel Grid.Row="1" Margin="0,10,0,0">
         <TextBlock x:Name="ClubText" FontSize="18" Foreground="#B322D3EE" />
-        <DockPanel LastChildFill="True">
-          <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="60" FontWeight="Black"
-                     Foreground="{StaticResource Accent}" Effect="{StaticResource CyanGlow}"
-                     VerticalAlignment="Center" Margin="16,0,0,0" />
-          <TextBlock x:Name="TitleText" FontSize="60" FontWeight="Black" Foreground="{StaticResource Accent}"
-                     Effect="{StaticResource CyanGlow}" Margin="0,-4,0,0" />
-        </DockPanel>
+        <TextBlock x:Name="TitleText" FontSize="60" FontWeight="Black" Foreground="{StaticResource Accent}"
+                   Effect="{StaticResource CyanGlow}" Margin="0,-4,0,0" />
       </StackPanel>
-      <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,18,0,4" HorizontalAlignment="Center" />
+      <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,18,0,4" />
       <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
         <StackPanel x:Name="Sections" Margin="0,0,0,24" />
       </ScrollViewer>

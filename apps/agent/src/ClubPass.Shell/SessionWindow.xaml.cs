@@ -46,7 +46,6 @@ public partial class SessionWindow : Window
     private bool _sending;
     private bool _collapsed;
     private bool _techHidden;
-    private bool? _lastTech;
     private string? _catalogServerUrl;
     private Tab _tab;
     private SettingsSection _section;
@@ -81,9 +80,6 @@ public partial class SessionWindow : Window
 
     public event Action? EndRequested;
     public event Action? TechExitRequested;
-
-    /// <summary>"O'yinlar" tugmasi — o'yinlar ro'yxatini (launcher) ochadi/yopadi</summary>
-    public event Action? GamesRequested;
     public event Action<OrderRequestData>? OrderRequested;
 
     /// <summary>Suhbat tabi ochildi (true) yoki yopildi (false) — xizmat tarixni yuklaydi / o'qilganlarni hisoblaydi</summary>
@@ -112,9 +108,6 @@ public partial class SessionWindow : Window
         ChatSendButton.ToolTip = Texts.Get("chat.send");
         CollapseButton.Content = Ico.Bound(_collapsed ? "" : "", 13, CollapseButton);
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
-        HideButton.Content = Texts.Get("panel.hide");
-        ShowButton.Content = Texts.Get("panel.show");
-        GamesButton.Content = "🎮  " + Texts.Get("panel.games");
     }
 
     public void Render(ShellView v)
@@ -200,18 +193,13 @@ public partial class SessionWindow : Window
         ActionButton.Visibility = v.Mode is ShellMode.InSession or ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
         ActionButton.Content = v.Mode == ShellMode.TechMode ? Texts.Get("session.techExit") : Texts.Get("panel.exit");
         TabsGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
-        GamesButton.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
 
         // "Yashirish" faqat texnik rejimda (admin). Texnik rejimdan chiqilsa — holat tiklanadi.
-        // Faqat rejim o'zgarganda qo'llaymiz — har Render'da emas (karta miltillamasin).
         var tech = v.Mode == ShellMode.TechMode;
-        if (_lastTech != tech)
-        {
-            _lastTech = tech;
-            HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
-            if (!tech) _techHidden = false;
-            ApplyTechHidden();
-        }
+        HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
+        HideButton.Content = Texts.Get("panel.hide");
+        if (!tech) _techHidden = false;
+        ApplyTechHidden();
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
         UpdateTabs();
@@ -323,8 +311,6 @@ public partial class SessionWindow : Window
     public void PlaceInCorner()
     {
         var area = SystemParameters.WorkArea;
-        // Karta hech qachon ekrandan baland bo'lmasin (tepadan/pastdan kesilmasin)
-        MaxHeight = Math.Max(240, area.Height - 8);
         Left = area.Right - ActualWidth - 4;
         Top = area.Top + 4;
     }
@@ -534,10 +520,9 @@ public partial class SessionWindow : Window
     {
         CardRoot.Visibility = _techHidden ? Visibility.Collapsed : Visibility.Visible;
         TechPill.Visibility = _techHidden ? Visibility.Visible : Visibility.Collapsed;
-        PlaceInCorner();
+        ShowButton.Content = Texts.Get("panel.show");
+        Dispatcher.BeginInvoke(PlaceInCorner);
     }
-
-    private void OnGames(object sender, RoutedEventArgs e) => GamesRequested?.Invoke();
 
     private void OnCollapse(object sender, RoutedEventArgs e) => SetCollapsed(!_collapsed);
 

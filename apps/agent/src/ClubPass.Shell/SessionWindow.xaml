@@ -155,10 +155,7 @@
             </DockPanel>
           </StackPanel>
 
-          <Button x:Name="GamesButton" Style="{StaticResource ActionButton}" Padding="14,11" Margin="0,12,0,0"
-                  Background="{StaticResource Accent}" Foreground="Black" FontWeight="Bold" Click="OnGames" />
-
-          <Button x:Name="ActionButton" Style="{StaticResource ChipButton}" Padding="14,9" Margin="0,10,0,0"
+          <Button x:Name="ActionButton" Style="{StaticResource ChipButton}" Padding="14,9" Margin="0,12,0,0"
                   BorderBrush="{StaticResource Danger}" Foreground="{StaticResource Danger}" Click="OnAction" />
         </StackPanel>
       </StackPanel>
