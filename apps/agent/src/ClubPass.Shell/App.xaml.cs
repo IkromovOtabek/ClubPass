@@ -52,7 +52,8 @@ public partial class App : Application
         _session.ChatSendRequested += msg => _ = _link?.SendAsync(ShellMessage.ChatSend, msg);
         _launcher = new LauncherWindow();
 
-        _hook = new KeyboardHook(() => _blockKeys);
+        // Qulf holatida Win+P — texnik rejim PIN oynasi (UI oqimiga o'tkazamiz)
+        _hook = new KeyboardHook(() => _blockKeys, () => Dispatcher.BeginInvoke(new Action(ShowPin)));
 
         _link = new ServiceLink();
         _link.ViewReceived += v => Dispatcher.BeginInvoke(() => Render(v, _serviceConnected));

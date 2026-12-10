@@ -7,21 +7,28 @@ namespace ClubPass.Shell;
 /// Past darajadagi klaviatura hook'i (WH_KEYBOARD_LL): qulf holatida Win, Alt+Tab, Alt+Esc,
 /// Ctrl+Esc, Alt+F4, Ctrl+Shift+Esc bloklanadi. Ctrl+Alt+Del'ni dastur bloklay olmaydi —
 /// uning menyusidagi xavfli bandlar xizmat tomonidan siyosat orqali o'chiriladi.
+/// Qulf holatida Win+P — texnik rejim PIN oynasini ochadi (Windows'ning proyeksiya menyusi
+/// chiqmaydi: Win baribir bloklangan). PIN to'g'ri bo'lmaguncha ish stoliga o'tilmaydi.
 /// </summary>
 internal sealed partial class KeyboardHook : IDisposable
 {
     private const int WhKeyboardLl = 13;
     private const int VkTab = 0x09, VkEscape = 0x1B, VkF4 = 0x73, VkLWin = 0x5B, VkRWin = 0x5C;
-    private const int VkControl = 0x11, VkShift = 0x10, VkApps = 0x5D;
+    private const int VkControl = 0x11, VkShift = 0x10, VkApps = 0x5D, VkP = 0x50;
     private const uint LlkhfAltDown = 0x20;
+    private const int WmKeyDown = 0x0100, WmSysKeyDown = 0x0104, WmKeyUp = 0x0101, WmSysKeyUp = 0x0105;
 
     private readonly LowLevelKeyboardProc _proc; // GC yig'ib olmasligi uchun maydonda
     private readonly Func<bool> _shouldBlock;
+    private readonly Action? _onUnlockHotkey;
+    private bool _winDown;
     private IntPtr _hook;
 
-    public KeyboardHook(Func<bool> shouldBlock)
+    /// <param name="onUnlockHotkey">Qulf holatida Win+P bosilganda (texnik rejim PIN oynasi); UI oqimida chaqiriladi</param>
+    public KeyboardHook(Func<bool> shouldBlock, Action? onUnlockHotkey = null)
     {
         _shouldBlock = shouldBlock;
+        _onUnlockHotkey = onUnlockHotkey;
         _proc = HookCallback;
         using var module = Process.GetCurrentProcess().MainModule!;
         _hook = SetWindowsHookEx(WhKeyboardLl, _proc, GetModuleHandle(module.ModuleName), 0);
@@ -42,18 +49,38 @@ internal sealed partial class KeyboardHook : IDisposable
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && _shouldBlock())
+        if (nCode >= 0)
         {
             var k = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
-            var alt = (k.Flags & LlkhfAltDown) != 0;
-            var ctrl = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
-            var shift = (GetAsyncKeyState(VkShift) & 0x8000) != 0;
-            var block =
-                k.VkCode is VkLWin or VkRWin or VkApps ||
-                (alt && k.VkCode is VkTab or VkEscape or VkF4) ||
-                (ctrl && k.VkCode == VkEscape) ||
-                (ctrl && shift && k.VkCode == VkEscape);
-            if (block) return 1;
+            var msg = (long)wParam;
+            var down = msg is WmKeyDown or WmSysKeyDown;
+            var up = msg is WmKeyUp or WmSysKeyUp;
+
+            // Win tugma holatini o'zimiz kuzatamiz (hook bloklaganda GetAsyncKeyState ishonchsiz)
+            if (k.VkCode is VkLWin or VkRWin)
+            {
+                if (down) _winDown = true;
+                else if (up) _winDown = false;
+            }
+
+            if (_shouldBlock())
+            {
+                // Win+P — texnik rejim PIN oynasini ochadi (P yutiladi, Windows ko'rmaydi)
+                if (down && k.VkCode == VkP && _winDown)
+                {
+                    _onUnlockHotkey?.Invoke();
+                    return 1;
+                }
+                var alt = (k.Flags & LlkhfAltDown) != 0;
+                var ctrl = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
+                var shift = (GetAsyncKeyState(VkShift) & 0x8000) != 0;
+                var block =
+                    k.VkCode is VkLWin or VkRWin or VkApps ||
+                    (alt && k.VkCode is VkTab or VkEscape or VkF4) ||
+                    (ctrl && k.VkCode == VkEscape) ||
+                    (ctrl && shift && k.VkCode == VkEscape);
+                if (block) return 1;
+            }
         }
         return CallNextHookEx(_hook, nCode, wParam, lParam);
     }
