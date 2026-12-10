@@ -161,8 +161,9 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Texnik rejimda haqiqiy ish stoli bo'lishi uchun explorer'ni ishga tushiradi.</summary>
-    private static void EnsureExplorer()
+    /// <summary>Texnik rejimda haqiqiy ish stoli bo'lishi uchun explorer'ni ishga tushiradi.
+    /// Fonda — UI oqimini band qilmaslik uchun (klaviatura hook'i o'z oqimida bo'lsa ham).</summary>
+    private static void EnsureExplorer() => Task.Run(() =>
     {
         try
         {
@@ -170,10 +171,10 @@ public partial class App : Application
                 Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
         }
         catch { /* e'tiborsiz */ }
-    }
+    });
 
-    /// <summary>Texnik rejimdan chiqishda explorer (taskbar/ish stoli)ni yopadi.</summary>
-    private static void KillExplorer()
+    /// <summary>Texnik rejimdan chiqishda explorer (taskbar/ish stoli)ni yopadi (fonda).</summary>
+    private static void KillExplorer() => Task.Run(() =>
     {
         try
         {
@@ -183,7 +184,7 @@ public partial class App : Application
             }
         }
         catch { /* e'tiborsiz */ }
-    }
+    });
 
     private void ShowPin()
     {
