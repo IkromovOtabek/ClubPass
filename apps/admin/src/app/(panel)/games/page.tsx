@@ -386,53 +386,51 @@ function GameDialog({
         <Field label={t('games.args')}>
           <Input value={args} maxLength={500} onChange={(e) => setArgs(e.target.value)} />
         </Field>
-        <Field label={t('games.icon')} hint={t('games.iconHint')}>
+        <Field label={t('games.icon')} hint={game ? t('games.iconHint') : undefined}>
           <div className="flex items-center gap-3">
-            {iconPreview && (
+            {iconPreview ? (
               <img
                 src={iconPreview}
                 alt=""
-                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                className="h-14 w-14 shrink-0 rounded-lg object-cover"
               />
+            ) : (
+              <div className="bg-muted text-muted-foreground flex h-14 w-14 shrink-0 items-center justify-center rounded-lg text-2xl">
+                🎮
+              </div>
             )}
-            <Input
-              value={iconUrl}
-              placeholder="https://..."
-              maxLength={500}
-              onChange={(e) => setIconUrl(e.target.value)}
-            />
-          </div>
-          {game ? (
-            <div className="mt-2 flex items-center gap-2">
-              <input
-                id="game-icon-file"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) uploadIcon.mutate(f);
-                  e.target.value = '';
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                loading={uploadIcon.isPending}
-                onClick={() => document.getElementById('game-icon-file')?.click()}
-              >
-                {t('games.iconUpload')}
-              </Button>
-              {iconUrl && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setIconUrl('')}>
-                  {t('games.iconClear')}
+            {game ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="game-icon-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) uploadIcon.mutate(f);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={uploadIcon.isPending}
+                  onClick={() => document.getElementById('game-icon-file')?.click()}
+                >
+                  {t('games.iconUpload')}
                 </Button>
-              )}
-            </div>
-          ) : (
-            <p className="text-muted-foreground mt-1 text-xs">{t('games.iconUploadHint')}</p>
-          )}
+                {iconUrl && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setIconUrl('')}>
+                    {t('games.iconClear')}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-xs">{t('games.iconUploadHint')}</p>
+            )}
+          </div>
         </Field>
         <Field label={t('common.order')}>
           <Input

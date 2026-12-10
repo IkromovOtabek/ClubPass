@@ -261,8 +261,7 @@ export const uz = {
   'games.noGroup': 'Boshqa',
   'games.args': 'Parametrlar',
   'games.icon': 'Rasm (ikonka)',
-  'games.iconHint':
-    'Tashqi havola (https://...) yoki fayl yuklang. PC launcher ekranida ko‘rinadi.',
+  'games.iconHint': 'Rasm faylini yuklang (JPG/PNG/WEBP). PC launcher ekranida ko‘rinadi.',
   'games.iconUpload': 'Rasm yuklash',
   'games.iconUploaded': 'Rasm yuklandi',
   'games.iconUploadHint': 'Fayl yuklash uchun avval o‘yinni saqlang, so‘ng tahrirlashda yuklang.',

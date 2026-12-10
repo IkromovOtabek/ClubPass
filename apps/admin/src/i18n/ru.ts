@@ -263,7 +263,7 @@ export const ru: Dictionary = {
   'games.noGroup': 'Другое',
   'games.args': 'Параметры',
   'games.icon': 'Изображение (иконка)',
-  'games.iconHint': 'Внешняя ссылка (https://...) или загрузите файл. Показывается на экране ПК.',
+  'games.iconHint': 'Загрузите файл изображения (JPG/PNG/WEBP). Показывается на экране ПК.',
   'games.iconUpload': 'Загрузить изображение',
   'games.iconUploaded': 'Изображение загружено',
   'games.iconUploadHint':
