@@ -19,8 +19,23 @@ internal static class GameScanner
         "unins", "uninstall", "setup", "vcredist", "vc_redist", "dxsetup", "dxwebsetup",
         "directx", "dotnet", "crashhandler", "crashreport", "crashpad", "redist",
         "cefprocess", "subprocess", "notification_helper", "touchup", "handler",
-        "updater", "report", "diagnostic", "benchmark",
+        "updater", "update", "report", "diagnostic", "benchmark",
+        "worldedit", "crack", "keygen", "activation", "activator", "patch", "cleanup",
+        "config", "settings", "editor", "server", "dedicated", "install",
     };
+
+    private static bool IsNoise(string exePath)
+    {
+        var name = Path.GetFileNameWithoutExtension(exePath).ToLowerInvariant();
+        return Array.Exists(ExeNoise, n => name.Contains(n, StringComparison.Ordinal));
+    }
+
+    /// <summary>Windows/tizim papkasidagi exe — o'yin emas (yorliq skanerida tashlanadi)</summary>
+    private static bool IsSystemPath(string exePath)
+    {
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        return !string.IsNullOrEmpty(win) && exePath.StartsWith(win, StringComparison.OrdinalIgnoreCase);
+    }
 
     public static IReadOnlyList<ScannedGame> Scan(ILogger log)
     {
@@ -28,6 +43,8 @@ internal static class GameScanner
         TryAdd(log, "Steam", () => ScanSteam(log), found);
         TryAdd(log, "Epic", () => ScanEpic(log), found);
         TryAdd(log, "Riot", () => ScanRiot(), found);
+        TryAdd(log, "Papka", () => ScanFolders(log), found);
+        TryAdd(log, "Yorliq", () => ScanShortcuts(log), found);
 
         // Dedup — exe yo'li bo'yicha (katta/kichik harf farqsiz)
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -109,20 +126,49 @@ internal static class GameScanner
     }
 
     /// <summary>Katalogdagi eng katta (yordamchi bo'lmagan) .exe — odatda o'yin exe'si</summary>
-    private static string? BestExe(string dir)
+    private static string? BestExe(string dir) => BestExeForGame(dir, null, maxDepth: 3);
+
+    /// <summary>
+    /// O'yin exe'sini tanlaydi: avval nomi papka nomiga mos kelgani (eng ishonchli), bo'lmasa
+    /// yordamchi bo'lmaganlaridan eng kattasi; hech biri yordamchi bo'lmasa — umuman eng kattasi.
+    /// </summary>
+    private static string? BestExeForGame(string dir, string? gameName, int maxDepth = 2)
     {
-        string? best = null;
-        long bestSize = -1;
-        foreach (var exe in EnumerateExes(dir, maxDepth: 3))
+        var all = new List<(string Path, long Size)>();
+        foreach (var exe in EnumerateExes(dir, maxDepth))
         {
-            var name = Path.GetFileNameWithoutExtension(exe).ToLowerInvariant();
-            if (Array.Exists(ExeNoise, n => name.Contains(n))) continue;
             long size;
             try { size = new FileInfo(exe).Length; }
             catch { continue; }
-            if (size > bestSize) { bestSize = size; best = exe; }
+            all.Add((exe, size));
         }
-        return best;
+        if (all.Count == 0) return null;
+
+        var clean = all.Where(e => !IsNoise(e.Path)).ToList();
+        var pool = clean.Count > 0 ? clean : all;
+
+        if (!string.IsNullOrWhiteSpace(gameName))
+        {
+            var want = NormalizeName(gameName);
+            var match = pool
+                .Where(e =>
+                {
+                    var n = NormalizeName(Path.GetFileNameWithoutExtension(e.Path));
+                    return n.Length >= 3 && (n == want || want.Contains(n, StringComparison.Ordinal) || n.Contains(want, StringComparison.Ordinal));
+                })
+                .OrderByDescending(e => e.Size)
+                .FirstOrDefault();
+            if (match.Path is not null) return match.Path;
+        }
+
+        return pool.OrderByDescending(e => e.Size).First().Path;
+    }
+
+    /// <summary>Taqqoslash uchun — faqat harf/raqam, kichik harf</summary>
+    private static string NormalizeName(string s)
+    {
+        var chars = s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray();
+        return new string(chars);
     }
 
     private static IEnumerable<string> EnumerateExes(string root, int maxDepth)
@@ -199,6 +245,101 @@ internal static class GameScanner
             var hit = Array.Find(paths, File.Exists);
             if (hit is not null) yield return new ScannedGame(name, hit, "Riot");
         }
+    }
+
+    // ---------------- Disklardagi o'yin papkalari ----------------
+
+    /// <summary>Barcha qattiq disklardagi keng tarqalgan o'yin papkalari (D:\game, D:\games, C:\Games ...).
+    /// Har ichki papka — bitta o'yin; exe nomi papka nomiga qarab tanlanadi.</summary>
+    private static IEnumerable<ScannedGame> ScanFolders(ILogger log)
+    {
+        // Windows yo'llari katta/kichik harfga befarq: "game" — Game/GAME ni ham qamraydi
+        string[] folderNames = { "game", "games", "igri", "oyinlar" };
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            if (drive.DriveType != DriveType.Fixed) continue;
+            string root;
+            try { if (!drive.IsReady) continue; root = drive.RootDirectory.FullName; }
+            catch { continue; }
+
+            foreach (var folder in folderNames)
+            {
+                var dir = Path.Combine(root, folder);
+                if (!Directory.Exists(dir)) continue;
+                string[] subs;
+                try { subs = Directory.GetDirectories(dir); }
+                catch { continue; }
+                foreach (var sub in subs)
+                {
+                    ScannedGame? game = TryFolderGame(sub, log);
+                    if (game is not null) yield return game;
+                }
+            }
+        }
+    }
+
+    private static ScannedGame? TryFolderGame(string dir, ILogger log)
+    {
+        try
+        {
+            var name = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            var exe = BestExeForGame(dir, name, maxDepth: 3);
+            return exe is null ? null : new ScannedGame(name, exe, "Papka");
+        }
+        catch (Exception e) { log.LogDebug("Papka {Dir}: {Message}", dir, e.Message); return null; }
+    }
+
+    // ---------------- Start Menu / Desktop yorliqlari (.lnk) ----------------
+
+    /// <summary>Umumiy va foydalanuvchi Start Menu + Desktop'dagi .lnk yorliqlarining .exe nishonini topadi.</summary>
+    private static IEnumerable<ScannedGame> ScanShortcuts(ILogger log)
+    {
+        var roots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        };
+
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null) yield break;
+        dynamic? shell;
+        try { shell = Activator.CreateInstance(shellType); }
+        catch { yield break; }
+        if (shell is null) yield break;
+
+        var seenLnk = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+            string[] lnks;
+            try { lnks = Directory.GetFiles(root, "*.lnk", SearchOption.AllDirectories); }
+            catch { continue; }
+            foreach (var lnk in lnks)
+            {
+                if (!seenLnk.Add(Path.GetFileName(lnk))) continue;
+                var game = ResolveShortcut(shell, lnk, log);
+                if (game is not null) yield return game;
+            }
+        }
+    }
+
+    private static ScannedGame? ResolveShortcut(dynamic shell, string lnk, ILogger log)
+    {
+        try
+        {
+            dynamic sc = shell.CreateShortcut(lnk);
+            string target = sc.TargetPath as string ?? "";
+            if (string.IsNullOrWhiteSpace(target)) return null;
+            if (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!File.Exists(target) || IsNoise(target) || IsSystemPath(target)) return null;
+            var name = Path.GetFileNameWithoutExtension(lnk);
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            return new ScannedGame(name, target, "Yorliq");
+        }
+        catch (Exception e) { log.LogDebug("Yorliq {Lnk}: {Message}", lnk, e.Message); return null; }
     }
 
     // ---------------- Yordamchilar ----------------
