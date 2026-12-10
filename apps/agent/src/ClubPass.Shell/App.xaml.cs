@@ -21,14 +21,12 @@ public partial class App : Application
     private LockWindow? _lock;
     private SessionWindow? _session;
     private LauncherWindow? _launcher;
-    private TaskbarWindow? _taskbar;
     private ShellView _view = new();
     private bool _serviceConnected;
     private PinWindow? _pin;
     private readonly TimeAlerts _alerts = new();
     private bool _wasUnlocked;
-    private bool _wasTechMode;
-    /// <summary>Sessiyada o'yinlar paneli (launcher) ochiqmi — default yashirin, "Pusk" bilan ochiladi</summary>
+    /// <summary>Sessiyada o'yinlar paneli (launcher) ochiqmi — default yashirin, "O'yinlar" bilan ochiladi</summary>
     private bool _launcherOpen;
 
     /// <summary>Hook shu qiymatni o'qiydi (UI oqimidan tashqarida ham)</summary>
@@ -61,9 +59,8 @@ public partial class App : Application
         _launcher = new LauncherWindow();
         // O'yin tanlanganda panel yashirinadi — o'yin oynasi to'liq ochiq qoladi
         _launcher.GameLaunched += () => { _launcherOpen = false; ApplyLauncher(); };
-        // Sessiya pastki paneli (Windows taskbar'i kabi): "Pusk" o'yinlar ro'yxatini ochadi/yopadi
-        _taskbar = new TaskbarWindow();
-        _taskbar.StartClicked += () => { _launcherOpen = !_launcherOpen; ApplyLauncher(); };
+        // Sessiya panelidagi "O'yinlar" tugmasi — o'yinlar ro'yxatini ochadi/yopadi
+        _session.GamesRequested += () => { _launcherOpen = !_launcherOpen; ApplyLauncher(); };
 
         // Win+P — texnik rejim PIN oynasi (qulf va sessiyada; UI oqimiga o'tkazamiz)
         _hook = new KeyboardHook(
@@ -131,42 +128,31 @@ public partial class App : Application
 
         // Sessiya tugadi (qulfga qaytdi) — mijoz o'zgartirgan Windows sozlamalari qaytariladi
         if (locked && _wasUnlocked) _session.ResetSettings();
+        // Qulfga qaytilganda haqiqiy Windows ish stolini (explorer/taskbar) yopamiz
+        if (locked && _wasUnlocked) KillExplorer();
         _wasUnlocked = !locked;
-        // Texnik rejimdan chiqildi — ochilgan Windows ish stolini (explorer) yopamiz
-        if (_wasTechMode && !techMode) KillExplorer();
-        _wasTechMode = techMode;
 
         if (locked)
         {
-            _taskbar!.Activate(false);
             _launcherOpen = false;
             _session.Hide();
             _launcher.Hide();
             if (!_lock.IsVisible) _lock.Show();
             _lock.BringToFront();
         }
-        else if (techMode)
+        else
         {
-            _taskbar!.Activate(false);
-            _launcherOpen = false;
-            // Texnik rejim: haqiqiy Windows ish stoli. Qopqoqni yashiramiz, explorer'ni
-            // ishga tushiramiz (ClubPass.Shell shell bo'lgani uchun o'zi ochilmaydi).
+            // Ochiq holat (sessiya yoki texnik rejim): haqiqiy Windows ish stoli va taskbari
+            // ko'rinishi uchun explorer'ni ishga tushiramiz (Shell shell bo'lgani uchun o'zi ochilmaydi).
+            // Kiosk nazorati saqlanadi: klaviatura hook'i (Win bloklanadi) va xizmatdagi
+            // BlockedApps/AppGuard/SystemPolicy sessiyada faol qoladi.
             _pin?.Close();
             _lock.Hide();
-            _launcher.Hide();
             EnsureExplorer();
             if (!_session.IsVisible) _session.Show();
             _session.PlaceInCorner();
-        }
-        else
-        {
-            _pin?.Close();
-            _lock.Hide();
-            // Ish stoli o'rnida: boshqa oynalar (o'yinlar) ustiga chiqmaydi
-            if (!_session.IsVisible) _session.Show();
-            _session.PlaceInCorner();
-            _taskbar!.Activate(true);
-            // Launcher default yashirin — foydalanuvchi "Pusk" bilan ochadi/yopadi
+            // O'yinlar ro'yxati (launcher) default yashirin — "O'yinlar" tugmasi bilan ochiladi;
+            // o'yin tanlanganda avtomatik yashirinadi. Windows taskbari ochilgan o'yinlarni ko'rsatadi.
             ApplyLauncher();
         }
     }

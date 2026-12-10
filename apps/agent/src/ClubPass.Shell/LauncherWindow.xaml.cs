@@ -37,7 +37,16 @@ public partial class LauncherWindow : Window
             Render(_view);
             Rebuild();
         };
+
+        // Sarlavha yonidagi yirik soat
+        UpdateClock();
+        var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        clock.Tick += (_, _) => UpdateClock();
+        clock.Start();
     }
+
+    private void UpdateClock() =>
+        ClockText.Text = DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>O'yin muvaffaqiyatli ishga tushdi — panelni yashirish uchun (o'yin oynasi ochiq qolsin)</summary>
     public event Action? GameLaunched;
@@ -63,17 +72,14 @@ public partial class LauncherWindow : Window
         Rebuild();
     }
 
-    /// <summary>Pastki panel (taskbar) balandligi — ish stoli shunchaga qisqaradi</summary>
-    private const int TaskbarHeight = 48;
-
-    /// <summary>Ish stoli sifatida — boshqa oynalar ostida; pastda taskbar uchun joy qoldiradi</summary>
+    /// <summary>O'yinlar ro'yxati ish maydonida (WorkArea — Windows taskbarini to'smaydi)</summary>
     public void Cover()
     {
         var area = SystemParameters.WorkArea;
         Left = area.Left;
         Top = area.Top;
         Width = area.Width;
-        Height = Math.Max(0, area.Height - TaskbarHeight);
+        Height = area.Height;
     }
 
     /// <summary>"Pusk" bosilganda: o'yinlar ish stolini boshqa oynalar ustiga chiqaradi</summary>
@@ -134,6 +140,10 @@ public partial class LauncherWindow : Window
         {
             Content = label,
             Style = (Style)FindResource("ChipButton"),
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(20, 9, 20, 9),
+            Margin = new Thickness(5, 0, 5, 0),
             Background = active ? new SolidColorBrush(Cyan) : Brushes.Transparent,
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
