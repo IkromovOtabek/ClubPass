@@ -72,7 +72,7 @@ function start(): void {
   setupPermissions();
   setupIpc();
   setupMenu();
-  createWindow();
+  createWindow(!startedHidden());
   createTray();
 
   const updateUrl = cfg.updateUrl || process.env.CLUBPASS_UPDATE_URL || __UPDATE_URL__;
@@ -86,7 +86,7 @@ function startedHidden(): boolean {
   return isMac && app.getLoginItemSettings().wasOpenedAtLogin === true;
 }
 
-function createWindow(): void {
+function createWindow(show: boolean): void {
   const b = cfg.bounds;
   const visible = b && screen.getAllDisplays().some((d) => rectInside(b, d.workArea));
   win = new BrowserWindow({
@@ -113,7 +113,16 @@ function createWindow(): void {
   if (b?.maximized) win.maximize();
 
   win.once('ready-to-show', () => {
-    if (!startedHidden()) win?.show();
+    if (show) win?.show();
+  });
+
+  // Sahifa `window.close()` chaqirsa oyna 'close'siz yo'q bo'ladi — oynasiz qolsak WS va
+  // bildirishnomalar to'xtaydi, shuning uchun yashirin holda qayta yaratamiz
+  win.on('closed', () => {
+    win = null;
+    if (quitting) return;
+    log('[window] kutilmaganda yopildi — qayta yaratildi');
+    createWindow(false);
   });
 
   win.on('close', (e) => {
@@ -213,7 +222,10 @@ function stopOfflineRetry(): void {
 }
 
 function showWindow(): void {
-  if (!win) return;
+  if (!win) {
+    createWindow(true);
+    return;
+  }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
