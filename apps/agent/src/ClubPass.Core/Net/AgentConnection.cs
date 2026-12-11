@@ -75,7 +75,13 @@ public sealed class AgentConnection
             _client = client;
             try
             {
-                await client.ConnectAsync(ct).ConfigureAwait(false);
+                // SocketIOClient ConnectAsync token'ga `tcs.SetCanceled()` callback'ini qo'yadi va olib tashlamaydi:
+                // xizmat to'xtaganda u tugagan task'da otilib jarayonni yiqitardi. Ulanishdan keyin yopiladigan
+                // bog'langan token — callback ro'yxatdan chiqadi (har qayta ulanishda yig'ilib ham qolmaydi).
+                using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
+                }
                 _log.LogInformation("Serverga ulandi: {Url}", _serverUrl);
                 backoff = TimeSpan.FromSeconds(1);
                 await client.EmitAsync(AgentToServer.Hello, new AgentHelloPayload(_version, Environment.MachineName))
