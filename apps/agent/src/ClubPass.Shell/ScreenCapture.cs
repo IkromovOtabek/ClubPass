@@ -11,6 +11,7 @@ namespace ClubPass.Shell;
 /// <summary>
 /// Asosiy monitor ekranini JPEG qilib oladi (admin so'rovi bilan, faqat xotirada). Hajm IPC chegarasiga
 /// (<see cref="ShellIpc.MaxScreenshotBase64"/>) sig'maguncha avval sifat, keyin o'lcham kamaytiriladi.
+/// Kadr <see cref="DesktopDuplication"/> (to'liq ekranli o'yinlar ham), bo'lmasa GDI BitBlt bilan olinadi.
 /// Foydalanuvchi sessiyasida ishlaydi — SYSTEM xizmati (session 0) mijoz ekranini ko'ra olmaydi.
 /// </summary>
 internal static partial class ScreenCapture
@@ -29,7 +30,8 @@ internal static partial class ScreenCapture
     {
         try
         {
-            var source = CaptureScreen();
+            // Avval GPU kadri (o'yin ham ko'rinadi), bo'lmasa GDI
+            var source = DesktopDuplication.TryCapture() ?? CaptureScreen();
             foreach (var (maxWidth, quality) in Steps)
             {
                 var image = Encode(source, maxWidth, quality, out var w, out var h);
