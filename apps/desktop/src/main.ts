@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, normalizeServerUrl, saveConfig, type DesktopConfig } from './config';
 import { texts } from './i18n';
+import { log } from './log';
 import { Updater } from './updater';
 
 declare const __UPDATE_URL__: string;
@@ -76,6 +77,7 @@ function start(): void {
 
   const updateUrl = cfg.updateUrl || process.env.CLUBPASS_UPDATE_URL || __UPDATE_URL__;
   updater = new Updater(updateUrl, t, notify, () => rebuildTrayMenu());
+  log('[start]', `v${app.getVersion()}`, process.platform, serverOrigin() ?? '(server yo‘q)');
   updater.start();
 }
 
@@ -137,12 +139,16 @@ function createWindow(): void {
     e.preventDefault();
     openExternal(url);
   });
-  wc.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
+  wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     // -3 = ABORTED (navigatsiya almashdi) — xato emas
     if (!isMainFrame || code === -3 || url.startsWith('file:')) return;
+    log('[load] xato', code, desc, url);
     showSetup(true);
   });
-  wc.on('render-process-gone', () => setTimeout(() => loadPanel(), 1000));
+  wc.on('render-process-gone', (_e, d) => {
+    log('[renderer] to‘xtadi', d.reason);
+    setTimeout(() => loadPanel(), 1000);
+  });
   wc.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     const mod = isMac ? input.meta : input.control;
@@ -290,7 +296,7 @@ function setupIpc(): void {
 }
 
 function notify(title: string, body: string): void {
-  if (!app.isPackaged) console.log('[notify]', title, '—', body);
+  log('[notify]', title, '—', body);
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, silent: true }); // ovozni panel o'zi chaladi
   n.on('click', () => showWindow());

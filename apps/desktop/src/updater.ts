@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import type { DesktopTexts } from './i18n';
+import { log } from './log';
 
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 
@@ -26,6 +27,12 @@ export class Updater {
 
   start(): void {
     if (!this.enabled) return;
+    autoUpdater.logger = {
+      info: (m?: unknown) => log('[update]', m),
+      warn: (m?: unknown) => log('[update] warn', m),
+      error: (m?: unknown) => log('[update] error', m),
+      debug: () => undefined,
+    };
     autoUpdater.setFeedURL({ provider: 'generic', url: this.url });
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;

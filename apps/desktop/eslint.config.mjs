@@ -9,7 +9,7 @@ export default [
     languageOptions: { globals: { ...globals.browser } },
   },
   {
-    files: ['scripts/**/*.cjs'],
+    files: ['scripts/**/*.cjs', '*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 ];

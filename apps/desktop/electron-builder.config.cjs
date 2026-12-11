@@ -1,6 +1,11 @@
-// electron-builder sozlamasi. Yangilanish manzili: DESKTOP_UPDATE_URL (latest.yml shu yerga joylanadi).
-// Imzolash: Windows — CSC_LINK/CSC_KEY_PASSWORD, macOS — Developer ID (README'ga qarang).
-const updateUrl = process.env.DESKTOP_UPDATE_URL || 'https://updates.invalid/clubpass-desktop';
+// electron-builder sozlamasi. Yangilanish manzili: DESKTOP_UPDATE_URL yoki package.json `clubpass.updateUrl`.
+// Imzolash (sertifikat bo'lsa avtomatik, README'ga qarang):
+//   Windows — CSC_LINK (.pfx) + CSC_KEY_PASSWORD; macOS — Developer ID (Keychain yoki CSC_LINK),
+//   notarizatsiya — APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID.
+const pkg = require('./package.json');
+const updateUrl = process.env.DESKTOP_UPDATE_URL || pkg.clubpass.updateUrl;
+const macSigned = Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
+const notarize = macSigned && Boolean(process.env.APPLE_TEAM_ID);
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
@@ -33,7 +38,11 @@ module.exports = {
     category: 'public.app-category.business',
     icon: 'build/icon.png',
     artifactName: 'ClubPass-Admin-${version}-${arch}.${ext}',
-    // Imzo bo'lmasa (CSC_LINK/Keychain'da Developer ID yo'q) imzosiz yig'iladi
-    identity: process.env.CSC_LINK || process.env.CSC_NAME ? undefined : null,
+    // Imzo bo'lmasa (CSC_LINK/CSC_NAME yo'q) imzosiz yig'iladi — macOS avtoyangilanishi faqat imzo bilan
+    identity: macSigned ? undefined : null,
+    hardenedRuntime: macSigned,
+    entitlements: 'build/entitlements.mac.plist',
+    entitlementsInherit: 'build/entitlements.mac.plist',
+    notarize,
   },
 };

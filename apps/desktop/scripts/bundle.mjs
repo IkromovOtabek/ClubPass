@@ -1,12 +1,13 @@
 // main/preload/sozlash sahifasini dist/ ga yig'adi. Bog'liqliklar (electron-updater) bundle ichiga
 // kiradi — electron-builder node_modules'ni (pnpm symlinklari bilan) yig'ishi shart bo'lmaydi.
 import { build } from 'esbuild';
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
@@ -15,8 +16,9 @@ const common = {
   sourcemap: false,
   logLevel: 'warning',
   define: {
-    // Avtomatik yangilanish manzili (yig'ish paytida); bo'sh bo'lsa sozlamadan/muhitdan olinadi
-    __UPDATE_URL__: JSON.stringify(process.env.DESKTOP_UPDATE_URL ?? ''),
+    // Avtomatik yangilanish manzili: DESKTOP_UPDATE_URL yoki package.json `clubpass.updateUrl`
+    // (GitHub `desktop-latest` relizi). Ishga tushganda config.json `updateUrl` ustun.
+    __UPDATE_URL__: JSON.stringify(process.env.DESKTOP_UPDATE_URL || pkg.clubpass.updateUrl),
   },
 };
 
