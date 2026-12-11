@@ -33,34 +33,66 @@ Dev rejimida chiqqan bildirishnomalar terminalga `[notify] …` bo'lib ham yozil
 Sozlamalar (`config.json`) joyi: Windows `%APPDATA%\ClubPass Admin`, macOS `~/Library/Application Support/ClubPass Admin`.
 Qobiq tili standart o'zbekcha; ruscha uchun `config.json`ga `"locale": "ru"`.
 
-## Avtomatik yangilanishni yoqish
+## Yuklab olish va reliz
 
-1. `.env`da (yoki yig'ish muhitida) `DESKTOP_UPDATE_URL=https://download.clubpass.uz/desktop` — statik
-   papka (nginx/S3). Manzil yig'ish paytida ilovaga yoziladi (`CLUBPASS_UPDATE_URL` muhit o'zgaruvchisi
-   yoki `config.json`dagi `updateUrl` uni almashtiradi).
-2. `package.json`dagi `version`ni oshiring va yig'ing.
-3. `release/`dagi `latest.yml` + `ClubPass-Admin-Setup-<v>.exe` (+ `.blockmap`) ni (macOS uchun
-   `latest-mac.yml` + `.zip`) shu papkaga yuklang. O'rnatilgan ilovalar keyingi tekshiruvda yangilanadi.
+Joriy o'rnatuvchilar — GitHub'dagi doimiy **`desktop-latest`** relizi (prerelease, repo'ning «Latest»
+relizini egallamaydi): https://github.com/IkromovOtabek/ClubPass/releases/tag/desktop-latest
+(Windows: `ClubPass-Admin-Setup-<v>.exe`, macOS: `ClubPass-Admin-<v>-arm64.dmg`).
 
-macOS'da avtomatik yangilanish faqat **imzolangan** ilovada ishlaydi.
+Yangi versiya chiqarish (`gh auth login` qilingan bo'lishi kerak):
 
-## Imzolash (prod reliz uchun — bu sizning qadamingiz)
+```bash
+pnpm --filter @clubpass/desktop release -- --bump patch   # yoki minor | major | 1.2.3; --no-mac, --dry-run
+```
 
-Imzo — o'rnatuvchi siz tomondan chiqarilganini tasdiqlovchi raqamli sertifikat. Imzosiz ilova ham ishlaydi,
-lekin ogohlantirish chiqadi.
+Skript versiyani oshiradi, `.exe` va `.dmg/.zip`ni yig'adi, relizga yuklaydi (`latest*.yml` — eng oxirida)
+va oxirgi 2 versiyadan eskisini o'chiradi. So'ng `package.json`dagi versiyani commit qiling.
 
-- **Windows:** imzosiz `.exe`da SmartScreen «Noma'lum nashriyotchi» deydi («Batafsil → Baribir ishga
-  tushirish»). Kod imzolash sertifikati (OV/EV) olib, yig'ishda `CSC_LINK=<.pfx yo'li>`,
-  `CSC_KEY_PASSWORD=<parol>` bering.
-- **macOS:** Apple Developer ID sertifikati Keychain'da bo'lsa (yoki `CSC_LINK`/`CSC_NAME`)
-  avtomatik imzolanadi; notarizatsiya uchun `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
-  va `mac.notarize` sozlamasi kerak. Imzosiz `.dmg` — o'ng tugma → «Open».
+Avtomatik yangilanish: o'rnatilgan ilova ishga tushganda va har 4 soatda
+`…/releases/download/desktop-latest/latest.yml`ni tekshiradi, yangisini fonda yuklaydi, bildirishnoma
+beradi va ilova yopilganda (yoki tray → «Yangilash va qayta ishga tushirish») jim o'rnatadi; sozlamalar
+va kirish saqlanadi. Manzilni almashtirish: yig'ishda `DESKTOP_UPDATE_URL`, ishga tushganda
+`CLUBPASS_UPDATE_URL` yoki `config.json`dagi `updateUrl` (statik papka — nginx/S3 ham bo'ladi).
+GitHub ko'p diapazonli so'rovni qo'llamaydi — differensial yuklash o'rniga to'liq yuklanadi (~120 MB).
+
+macOS'da avtomatik yangilanish faqat **imzolangan** ilovada ishlaydi (hozircha `.dmg`ni qo'lda o'rnatish).
+
+## Jurnal
+
+`<config papkasi>/logs/desktop.log` (1 MB dan keyin `desktop.old.log`): ishga tushish, bildirishnomalar,
+yangilanish va sahifa yuklash xatolari. Token/parol yozilmaydi. Muammo bo'lsa shu faylni so'rang.
+
+## Sinov holati (11.12.2026)
+
+- macOS (dev va yig'ilgan `.app`): sozlash, kirish, qayta ochilganda avtomatik kirish, haqiqiy
+  «admin chaqirish» hodisasidan bildirishnoma.
+- Windows 10 x64 (klub kompyuteri, SSH orqali): jim o'rnatish, sozlash oynasi, panel, sessiya saqlanishi,
+  WS orqali bildirishnoma, avtoyuklash yozuvi (`--hidden`), 0.1.0 → 0.1.1 → 0.1.2 avtomatik yangilanish
+  (ilova yopilganda jim o'rnatildi), GitHub'dan yuklab o'rnatish, o'chirishda tozalanish.
+- Tekshirilmagan: Windows'da bildirishnoma banneri va tray belgisining **ko'rinishi** (sinov SSH
+  sessiyasida, ekransiz bo'ldi), macOS avtoyangilanishi (imzo kerak).
+
+## Imzolash (prod reliz uchun — sertifikat sizda bo'lishi kerak)
+
+Imzo — o'rnatuvchi siz tomondan chiqarilganini tasdiqlovchi raqamli sertifikat. Imzosiz ilova ishlaydi,
+lekin ogohlantirish chiqadi. Sertifikat bo'lsa, yuqoridagi `release` buyrug'i o'zi imzolaydi.
+
+- **Windows:** imzosiz `.exe`da SmartScreen «Noma'lum nashriyotchi» deydi («Подробнее / Batafsil →
+  Baribir ishga tushirish»). Kod imzolash sertifikati (OV yoki EV, kompaniya nomiga) olinadi;
+  `.pfx` fayl bo'lsa: `CSC_LINK=<.pfx yo'li> CSC_KEY_PASSWORD=<parol> pnpm … release`. Hozirgi
+  sertifikatlar ko'pincha USB-token/bulutda beriladi — unda `win.signtoolOptions.sign` bilan
+  sotuvchining imzolash vositasi ulanadi.
+- **macOS:** Apple Developer Program (yillik obuna) → «Developer ID Application» sertifikati Keychain'ga.
+  Notarizatsiya uchun `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` — shular berilsa
+  hardened runtime va notarizatsiya avtomatik yoqiladi (`electron-builder.config.cjs`). Imzosiz `.dmg`:
+  o'ng tugma → «Open».
 
 ## Tuzilma
 
 - `src/main.ts` — oyna, navigatsiya cheklovi, IPC, tray, avtoyuklash, menyu
 - `src/preload.ts` — `window.clubpassDesktop` (panel) va `window.clubpassSetup` (sozlash sahifasi)
 - `src/setup/` — server manzili sahifasi (lokal fayl, CSP bilan)
-- `src/updater.ts` — avtomatik yangilanish; `src/config.ts` — `config.json`; `src/i18n.ts` — uz/ru matnlar
+- `src/updater.ts` — avtomatik yangilanish; `src/log.ts` — jurnal; `src/config.ts` — `config.json`; `src/i18n.ts` — uz/ru matnlar
 - `scripts/bundle.mjs` — esbuild bilan `dist/`ga yig'ish (bog'liqliklar bundle ichida, `node_modules` qadoqlanmaydi)
-- `electron-builder.config.cjs` — o'rnatuvchilar sozlamasi
+- `scripts/release.mjs` — reliz (yig'ish + GitHub `desktop-latest`)
+- `electron-builder.config.cjs` — o'rnatuvchilar sozlamasi; `build/installer.nsh` — o'chirishda avtoyuklash yozuvini tozalash
