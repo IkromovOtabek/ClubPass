@@ -173,7 +173,7 @@ public partial class LauncherWindow : Window
         var color = pink ? Pink : Cyan;
         var content = new Grid();
 
-        if (Uri.TryCreate(game.IconUrl, UriKind.Absolute, out var iconUri) && iconUri.Scheme == Uri.UriSchemeHttps)
+        if (Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl) is { } iconUri)
         {
             try
             {
