@@ -40,6 +40,7 @@ internal static class GameScanner
     public static IReadOnlyList<ScannedGame> Scan(ILogger log)
     {
         var found = new List<ScannedGame>();
+        TryAdd(log, "Internet", () => ScanInternetApps(), found);
         TryAdd(log, "Steam", () => ScanSteam(log), found);
         TryAdd(log, "Epic", () => ScanEpic(log), found);
         TryAdd(log, "Riot", () => ScanRiot(), found);
@@ -64,6 +65,65 @@ internal static class GameScanner
     {
         try { into.AddRange(scan()); }
         catch (Exception e) { log.LogWarning("{Source} o'yin skaneri: {Message}", source, e.Message); }
+    }
+
+    // ---------------- Internet dasturlari ----------------
+
+    /// <summary>
+    /// Brauzerlar, launcherlar va messenjerlar ma'lum o'rnatish joylaridan (source "Internet").
+    /// Admin import qilganda guruhni `suggestGameGroup` (shared) "Internet" qiladi.
+    /// </summary>
+    private static IEnumerable<ScannedGame> ScanInternetApps()
+    {
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        var candidates = new (string Name, string[] Paths)[]
+        {
+            ("Google Chrome", [Path.Combine(pf, @"Google\Chrome\Application\chrome.exe"),
+                               Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
+                               Path.Combine(local, @"Google\Chrome\Application\chrome.exe")]),
+            ("Microsoft Edge", [Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
+                                Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe")]),
+            ("Mozilla Firefox", [Path.Combine(pf, @"Mozilla Firefox\firefox.exe"),
+                                 Path.Combine(pf86, @"Mozilla Firefox\firefox.exe")]),
+            ("Opera", [Path.Combine(local, @"Programs\Opera\opera.exe")]),
+            ("Opera GX", [Path.Combine(local, @"Programs\Opera GX\opera.exe")]),
+            ("Yandex Browser", [Path.Combine(local, @"Yandex\YandexBrowser\Application\browser.exe")]),
+            ("Brave", [Path.Combine(pf, @"BraveSoftware\Brave-Browser\Application\brave.exe")]),
+            ("Steam", SteamPath() is { } steam ? [Path.Combine(steam, "steam.exe")] : []),
+            ("Epic Games Launcher", [Path.Combine(pf86, @"Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"),
+                                     Path.Combine(pf86, @"Epic Games\Launcher\Portal\Binaries\Win32\EpicGamesLauncher.exe")]),
+            ("Battle.net", [Path.Combine(pf86, @"Battle.net\Battle.net Launcher.exe")]),
+            ("Riot Client", [@"C:\Riot Games\Riot Client\RiotClientServices.exe"]),
+            ("EA app", [Path.Combine(pf, @"Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe")]),
+            ("Ubisoft Connect", [Path.Combine(pf86, @"Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe")]),
+            ("Discord", DiscordExe(local)),
+            ("Telegram", [Path.Combine(roaming, @"Telegram Desktop\Telegram.exe")]),
+        };
+
+        foreach (var (name, paths) in candidates)
+        {
+            var hit = paths.FirstOrDefault(File.Exists);
+            if (hit is not null) yield return new ScannedGame(name, hit, "Internet");
+        }
+    }
+
+    /// <summary>Discord: %LOCALAPPDATA%\Discord\app-x.y.z\Discord.exe (eng yangi versiya)</summary>
+    private static string[] DiscordExe(string local)
+    {
+        var root = Path.Combine(local, "Discord");
+        if (!Directory.Exists(root)) return [];
+        try
+        {
+            return Directory.GetDirectories(root, "app-*")
+                .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
+                .Select(d => Path.Combine(d, "Discord.exe"))
+                .ToArray();
+        }
+        catch { return []; }
     }
 
     // ---------------- Steam ----------------

@@ -157,6 +157,13 @@ async function main(): Promise<void> {
       'MOBA',
     ],
     ['Bloknot (sinov)', 'C:\\Windows\\System32\\notepad.exe', 'Dasturlar'],
+    ['Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'Internet'],
+    ['Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe', 'Internet'],
+    [
+      'Microsoft Edge',
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'Internet',
+    ],
   ];
   for (const [i, [name, exePath, groupName]] of games.entries()) {
     await prisma.game.upsert({

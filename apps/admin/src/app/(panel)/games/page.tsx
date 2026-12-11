@@ -10,6 +10,7 @@ import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
+import { suggestGameGroup } from '@clubpass/shared';
 
 /** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
 type ScannedGame = { name: string; exePath: string; source?: string | null };
@@ -181,7 +182,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
             exePath: g.exePath.trim(),
             args: null,
             iconUrl: null,
-            groupName: null,
+            groupName: suggestGameGroup(g.exePath),
             sortOrder: order++,
           },
         });
@@ -273,6 +274,9 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
                     <span className="flex items-center gap-2 font-medium">
                       {g.name}
                       {g.source && <Badge tone="neutral">{g.source}</Badge>}
+                      {suggestGameGroup(g.exePath) && (
+                        <Badge tone="blue">{suggestGameGroup(g.exePath)}</Badge>
+                      )}
                       {exists && <Badge tone="amber">{t('games.scanExists')}</Badge>}
                     </span>
                     <span className="text-muted-foreground block truncate font-mono text-xs">
