@@ -415,7 +415,7 @@ const menuItemFields = z.object({
     .trim()
     .max(500)
     .refine((v) => v.startsWith('asset:') || /^https?:\/\//i.test(v), {
-      message: "Rasm havolasi http(s):// bilan boshlanishi kerak yoki rasmni fayldan yuklang",
+      message: 'Rasm havolasi http(s):// bilan boshlanishi kerak yoki rasmni fayldan yuklang',
     })
     .nullable()
     .optional(),

@@ -152,7 +152,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <Field
           label={t('security.confirmNewPassword')}
-          error={confirm.length > 0 && confirm !== newPassword ? t('security.passwordMismatch') : null}
+          error={
+            confirm.length > 0 && confirm !== newPassword ? t('security.passwordMismatch') : null
+          }
         >
           <Input
             type="password"

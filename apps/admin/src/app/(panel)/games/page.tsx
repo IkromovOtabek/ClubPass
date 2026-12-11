@@ -210,7 +210,11 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
             {t('common.close')}
           </Button>
           {found && found.length > 0 && (
-            <Button disabled={pickedCount === 0} loading={add.isPending} onClick={() => add.mutate()}>
+            <Button
+              disabled={pickedCount === 0}
+              loading={add.isPending}
+              onClick={() => add.mutate()}
+            >
               {t('games.scanAdd').replace('{n}', String(pickedCount))}
             </Button>
           )}
@@ -245,7 +249,8 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
                 setFound(null);
                 scan.mutate(pcId);
               }}
-             variant="sky">
+              variant="sky"
+            >
               <Search className="h-4 w-4" />
               {t('games.scanRun')}
             </Button>

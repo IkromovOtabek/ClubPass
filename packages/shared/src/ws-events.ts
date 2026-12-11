@@ -439,10 +439,31 @@ export const INTERNET_GAME_GROUP = 'Internet';
 
 /** Brauzerlar, launcherlar, messenjerlar — skanerdan qo'shilganda "Internet" guruhiga tushadi (normallashgan exe nomi) */
 export const INTERNET_APP_EXES: ReadonlySet<string> = new Set([
-  'chrome', 'msedge', 'firefox', 'opera', 'opera_gx', 'browser', 'brave', 'vivaldi', 'yandex',
-  'steam', 'epicgameslauncher', 'battle.net', 'battle.net launcher', 'riotclientservices', 'eadesktop',
-  'origin', 'ubisoftconnect', 'upc', 'galaxyclient', 'discord', 'telegram', 'whatsapp', 'skype',
-  'zoom', 'spotify',
+  'chrome',
+  'msedge',
+  'firefox',
+  'opera',
+  'opera_gx',
+  'browser',
+  'brave',
+  'vivaldi',
+  'yandex',
+  'steam',
+  'epicgameslauncher',
+  'battle.net',
+  'battle.net launcher',
+  'riotclientservices',
+  'eadesktop',
+  'origin',
+  'ubisoftconnect',
+  'upc',
+  'galaxyclient',
+  'discord',
+  'telegram',
+  'whatsapp',
+  'skype',
+  'zoom',
+  'spotify',
 ]);
 
 /** Skaner topgan dastur uchun tavsiya etilgan guruh (internet dasturi bo'lsa — "Internet") */

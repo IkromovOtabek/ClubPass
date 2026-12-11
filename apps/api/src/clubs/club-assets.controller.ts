@@ -78,7 +78,13 @@ export class ClubAssetsController {
 
     const club = await this.prisma.$transaction(async (tx) => {
       const asset = await tx.clubAsset.create({
-        data: { clubId, kind: 'BACKGROUND', mime, size: file.size, data: new Uint8Array(file.buffer) },
+        data: {
+          clubId,
+          kind: 'BACKGROUND',
+          mime,
+          size: file.size,
+          data: new Uint8Array(file.buffer),
+        },
         select: { id: true },
       });
       // Faqat eski fonlarni o'chiramiz — o'yin rasmlari (GAME_ICON) saqlanadi

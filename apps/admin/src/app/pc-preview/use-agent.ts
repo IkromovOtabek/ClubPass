@@ -198,7 +198,9 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         error: 'Brauzerdagi sinov agentida ekran rasmi yo‘q (faqat Windows agent)',
       });
     });
-    socket.on(ServerToAgentEvent.PcUnlock, () => patch({ freeUnlock: true, maintenance: false, paused: false }));
+    socket.on(ServerToAgentEvent.PcUnlock, () =>
+      patch({ freeUnlock: true, maintenance: false, paused: false }),
+    );
     socket.on(ServerToAgentEvent.PcLock, (raw: unknown) => {
       const p = pcLockSchema.parse(raw);
       // Eski QR bekor qilingan: PC bo'shasa server yangisini yuboradi (pauzada — QR'siz qulf)

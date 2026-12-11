@@ -5,7 +5,11 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { ServerToAgentEvent, type GamesScanResultPayload, type ScannedGame } from '@clubpass/shared';
+import {
+  ServerToAgentEvent,
+  type GamesScanResultPayload,
+  type ScannedGame,
+} from '@clubpass/shared';
 import { RealtimeService } from '../realtime/realtime.service';
 
 /** Agent javobini kutish (o'yin skaneri diskni aylanadi — ekran rasmidan uzunroq) */
