@@ -77,21 +77,24 @@ internal static class GameScanner
     {
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        // Xizmat SYSTEM nomidan ishlaydi — uning AppData'si emas, mijoz profillari kerak
+        var locals = UserDataDirs(@"AppData\Local", Environment.SpecialFolder.LocalApplicationData);
+        var roamings = UserDataDirs(@"AppData\Roaming", Environment.SpecialFolder.ApplicationData);
+        string[] InLocal(string rel) => locals.Select(d => Path.Combine(d, rel)).ToArray();
+        string[] InRoaming(string rel) => roamings.Select(d => Path.Combine(d, rel)).ToArray();
 
         var candidates = new (string Name, string[] Paths)[]
         {
             ("Google Chrome", [Path.Combine(pf, @"Google\Chrome\Application\chrome.exe"),
                                Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
-                               Path.Combine(local, @"Google\Chrome\Application\chrome.exe")]),
+                               .. InLocal(@"Google\Chrome\Application\chrome.exe")]),
             ("Microsoft Edge", [Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
                                 Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe")]),
             ("Mozilla Firefox", [Path.Combine(pf, @"Mozilla Firefox\firefox.exe"),
                                  Path.Combine(pf86, @"Mozilla Firefox\firefox.exe")]),
-            ("Opera", [Path.Combine(local, @"Programs\Opera\opera.exe")]),
-            ("Opera GX", [Path.Combine(local, @"Programs\Opera GX\opera.exe")]),
-            ("Yandex Browser", [Path.Combine(local, @"Yandex\YandexBrowser\Application\browser.exe")]),
+            ("Opera", InLocal(@"Programs\Opera\opera.exe")),
+            ("Opera GX", InLocal(@"Programs\Opera GX\opera.exe")),
+            ("Yandex Browser", InLocal(@"Yandex\YandexBrowser\Application\browser.exe")),
             ("Brave", [Path.Combine(pf, @"BraveSoftware\Brave-Browser\Application\brave.exe")]),
             ("Steam", SteamPath() is { } steam ? [Path.Combine(steam, "steam.exe")] : []),
             ("Epic Games Launcher", [Path.Combine(pf86, @"Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"),
@@ -100,8 +103,8 @@ internal static class GameScanner
             ("Riot Client", [@"C:\Riot Games\Riot Client\RiotClientServices.exe"]),
             ("EA app", [Path.Combine(pf, @"Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe")]),
             ("Ubisoft Connect", [Path.Combine(pf86, @"Ubisoft\Ubisoft Game Launcher\UbisoftConnect.exe")]),
-            ("Discord", DiscordExe(local)),
-            ("Telegram", [Path.Combine(roaming, @"Telegram Desktop\Telegram.exe")]),
+            ("Discord", locals.SelectMany(DiscordExe).ToArray()),
+            ("Telegram", InRoaming(@"Telegram Desktop\Telegram.exe")),
         };
 
         foreach (var (name, paths) in candidates)
@@ -109,6 +112,35 @@ internal static class GameScanner
             var hit = paths.FirstOrDefault(File.Exists);
             if (hit is not null) yield return new ScannedGame(name, hit, "Internet");
         }
+    }
+
+    /// <summary>
+    /// Barcha mijoz profillaridagi `{profil}\{rel}` papkalari (Public/Default tashlanadi) + joriy jarayonniki.
+    /// Profillar ildizi — ProfileList\ProfilesDirectory (odatda C:\Users).
+    /// </summary>
+    private static List<string> UserDataDirs(string rel, Environment.SpecialFolder own)
+    {
+        var dirs = new List<string>();
+        var mine = Environment.GetFolderPath(own);
+        if (!string.IsNullOrEmpty(mine)) dirs.Add(mine);
+
+        var root = RegString(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList", "ProfilesDirectory");
+        root = root is null
+            ? Path.Combine(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\", "Users")
+            : Environment.ExpandEnvironmentVariables(root);
+        if (!Directory.Exists(root)) return dirs;
+        try
+        {
+            foreach (var profile in Directory.GetDirectories(root))
+            {
+                var name = Path.GetFileName(profile);
+                if (name is "Public" or "Default" or "Default User" or "All Users") continue;
+                var dir = Path.Combine(profile, rel);
+                if (Directory.Exists(dir) && !dirs.Contains(dir, StringComparer.OrdinalIgnoreCase)) dirs.Add(dir);
+            }
+        }
+        catch { /* profil papkasini o'qib bo'lmadi — faqat joriy jarayonniki */ }
+        return dirs;
     }
 
     /// <summary>Discord: %LOCALAPPDATA%\Discord\app-x.y.z\Discord.exe (eng yangi versiya)</summary>
