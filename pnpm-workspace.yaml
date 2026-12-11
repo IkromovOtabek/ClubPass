@@ -9,6 +9,10 @@ allowBuilds:
   '@swc/core': true
   esbuild: true
   prisma: true
+  # Desktop ilova: Electron binarini yuklab oladi
+  electron: true
+  # electron-builder'ning Squirrel qismi — NSIS ishlatamiz, kerak emas
+  electron-winstaller: false
   # swagger-ui-dist telemetriyasi — o'chirilgan
   '@scarf/scarf': false
   # BullMQ: ixtiyoriy native tezlatkich, prebuilt binar yetarli

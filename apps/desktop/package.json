@@ -1,0 +1,29 @@
+{
+  "name": "@clubpass/desktop",
+  "productName": "ClubPass Admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ClubPass admin paneli uchun desktop ilova (Electron qobig'i)",
+  "author": "ClubPass",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "start": "node scripts/bundle.mjs && electron .",
+    "icons": "electron scripts/render-icons.cjs",
+    "dist:mac": "node scripts/bundle.mjs && electron-builder --config electron-builder.config.cjs --mac --publish never",
+    "dist:win": "node scripts/bundle.mjs && electron-builder --config electron-builder.config.cjs --win --x64 --publish never",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@clubpass/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^16.5.0",
+    "typescript": "~5.9.3"
+  }
+}

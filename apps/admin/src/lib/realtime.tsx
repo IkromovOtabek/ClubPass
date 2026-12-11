@@ -13,6 +13,7 @@ import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
 import { announceEvent } from './speech';
+import { desktopNotify } from './desktop';
 import { clubKey, useClub } from './club';
 import type { ChatUpdatedPayload } from '@clubpass/shared';
 import type {
@@ -125,6 +126,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         if (n !== undefined) {
           const text = t(kind === 'self' ? 'voice.selfEnded' : 'voice.timeOver', { n });
           toast(text, 'info');
+          desktopNotify(text);
           if (soundRef.current) {
             announceEvent(clubId, kind === 'self' ? 'selfEnded' : 'timeOver', n, text);
           }
@@ -157,6 +159,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (o.status === 'NEW' && !seenOrders.current.has(o.id)) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
+        desktopNotify(t('orders.newAlert', { n: o.pcNumber }));
         if (soundRef.current) {
           announceEvent(clubId, 'order', o.pcNumber, t('voice.newOrder', { n: o.pcNumber }));
         }
@@ -172,6 +175,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         const n = c.pcNumber ?? undefined;
         const text = n ? t('voice.callPc', { n }) : t('voice.call');
         toast(n ? text : t('chat.callAlert'), 'info');
+        desktopNotify(n ? text : t('chat.callAlert'));
         if (soundRef.current) announceEvent(clubId, 'call', n, text);
       }
     });

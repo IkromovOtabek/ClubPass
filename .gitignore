@@ -15,6 +15,9 @@ apps/agent/**/obj/
 apps/agent/publish/
 apps/agent/installer/Output/
 
+# Desktop ilova o'rnatuvchilari
+apps/desktop/release/
+
 # Next.js admin
 apps/admin/.next/
 apps/admin/next-env.d.ts

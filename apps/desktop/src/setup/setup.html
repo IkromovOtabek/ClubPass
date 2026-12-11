@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'"
+    />
+    <title>ClubPass Admin</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          'Segoe UI',
+          -apple-system,
+          system-ui,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(1200px 600px at 20% 0%, #1b2a5a 0%, #0b1020 60%);
+        color: #e6ecff;
+      }
+      .card {
+        width: min(480px, 90vw);
+        padding: 32px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .brand img {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      p {
+        color: #a9b4d6;
+        line-height: 1.5;
+        font-size: 14px;
+        margin: 0 0 16px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 6px;
+        color: #c6cfee;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 11px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(0, 0, 0, 0.3);
+        color: inherit;
+        font-size: 15px;
+        outline: none;
+      }
+      input:focus {
+        border-color: #3b6bff;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+      button {
+        padding: 10px 16px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: transparent;
+        color: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: linear-gradient(135deg, #00d4ff, #3b6bff 55%, #7c3aed);
+        border: none;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .msg {
+        min-height: 20px;
+        margin-top: 14px;
+        font-size: 13px;
+      }
+      .msg.ok {
+        color: #4ade80;
+      }
+      .msg.err {
+        color: #f87171;
+      }
+      .msg.warn {
+        color: #fbbf24;
+      }
+      .banner {
+        display: none;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(248, 113, 113, 0.12);
+        color: #fca5a5;
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+      .ver {
+        margin-top: 18px;
+        font-size: 12px;
+        color: #6b7699;
+      }
+    </style>
+  </head>
+  <body>
+    <form class="card" id="form">
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <h1 id="title"></h1>
+      </div>
+      <div class="banner" id="offline"></div>
+      <p id="intro"></p>
+      <label for="url" id="label"></label>
+      <input id="url" type="text" spellcheck="false" autocomplete="off" placeholder="https://" />
+      <div class="row">
+        <button type="submit" class="primary" id="save"></button>
+        <button type="button" id="test"></button>
+        <button type="button" id="retry" style="display: none"></button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="ver" id="ver"></div>
+    </form>
+    <script src="setup.js"></script>
+  </body>
+</html>
