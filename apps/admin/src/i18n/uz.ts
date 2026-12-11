@@ -522,6 +522,10 @@ export const uz = {
   'guide.s11.summary': 'Eng ko‘p uchraydigan holatlar va yechimi',
   'guide.s11.body':
     "Kompyuter «Oflayn»: internetni, server manzilini va antivirus/firewall'ni tekshiring; administrator PowerShell'da: Get-Service ClubPass.\nQR chiqmayapti: agent qayta ishga tushsin (Restart-Service ClubPass) yoki kompyuterni qayta yuklang.\n«Yoqish» ishlamadi: BIOS sozlamasi, kompyuter shu tarmoqda ekani va kamida bitta yoniq kompyuter borligini tekshiring.\nAgentni qayta o'rnatish: install.ps1 -Uninstall, keyin yangi ulanish kodi bilan o'rnating.\nKompyuterdagi nosozliklar (disk, harorat, sichqoncha) Zal sahifasida qizil yozuv bilan ko'rinadi.",
+  'guide.s12.title': "ClubPass'ni kompyuterdan o'chirish",
+  'guide.s12.summary': 'Kompyuter sotilsa yoki ClubPass kerak bo‘lmasa — butunlay olib tashlash',
+  'guide.s12.body':
+    "Admin panel: Zal → kompyuter «⋮» → «Ro'yxatdan o'chirish». Kompyuter kaliti bekor bo'ladi va u boshqa serverga ulana olmaydi.\nKompyuterda ClubPass ekranidan texnik rejimga klub PIN'i bilan kiring. Kompyuter «ClubPass» mijoz akkauntiga o'zi kirsa — undan chiqing (Sign out) va Windows administrator akkauntiga kiring.\nInstaller (setup.exe) bilan o'rnatilgan bo'lsa: Sozlamalar → Ilovalar → «ClubPass Agent» → O'chirish. Xizmat to'xtaydi, Windows cheklovlari olib tashlanadi, fayllar o'chadi.\ninstall.ps1 bilan o'rnatilgan bo'lsa — administrator PowerShell'da pastdagi buyruq (avtomatik kirish ham o'chadi).\nMijoz akkaunti (-ClientUser) o'zi o'chmaydi: pastdagi Remove-LocalUser buyrug'i bilan o'chiring, so'ng kompyuterni qayta yoqing.\nInstaller bilan o'rnatib, mijoz akkauntini install.ps1 -ClientUser bilan sozlagan bo'lsangiz — avtomatik kirishni o'chirish uchun ham install.ps1 -Uninstall ishlating.",
   'layout.edit': 'Joylashuvni sozlash',
   'layout.done': 'Tayyor',
   'layout.reset': 'Standartga qaytarish',

@@ -85,6 +85,13 @@ export function useGuideSteps() {
     { n: 9, done: null },
     { n: 10, done: null, minutes: 10, link: { href: '/cash', label: 'nav.cash' } },
     { n: 11, done: null },
+    // ClubPass'ni kompyuterdan butunlay olib tashlash (sotish yoki voz kechish)
+    {
+      n: 12,
+      done: null,
+      link: { href: '/hall', label: 'nav.hall' },
+      code: "# install.ps1 bilan o'rnatilgan bo'lsa (agent papkasida):\npowershell -ExecutionPolicy Bypass -File .\\install.ps1 -Uninstall\n# Mijoz akkaunti yaratilgan bo'lsa:\nRemove-LocalUser ClubPass\nRemove-Item C:\\Users\\ClubPass -Recurse -Force",
+    },
   ];
   const auto = steps.filter((s) => s.done !== null);
   const doneCount = auto.filter((s) => s.done).length;
