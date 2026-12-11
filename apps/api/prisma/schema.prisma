@@ -418,7 +418,10 @@ model Session {
   prepaidAmount   BigInt?
   /// Naqd sessiya qaysi kassa smenasiga tegishli
   shiftId         String?        @db.Uuid
-  tariffId        String         @db.Uuid
+  /// Bepul sessiyada tarif bo'lmasligi mumkin (zonada tarif yo'q)
+  tariffId        String?        @db.Uuid
+  /// Bepul (cheksiz) sessiya: har daqiqa 0 so'm, xodim yopguncha
+  isFree          Boolean        @default(false)
   /// Paket bilan ochilgan bo'lsa: paket va uning nomi/narxi nusxasi
   packageId       String?        @db.Uuid
   packageName     String?
@@ -454,7 +457,7 @@ model Session {
   user     User?      @relation(fields: [userId], references: [id])
   openedBy User?      @relation("SessionOpenedBy", fields: [openedById], references: [id])
   shift    CashShift? @relation(fields: [shiftId], references: [id])
-  tariff   Tariff     @relation(fields: [tariffId], references: [id])
+  tariff   Tariff?    @relation(fields: [tariffId], references: [id], onDelete: Restrict)
   package  Package?   @relation(fields: [packageId], references: [id])
   club     Club       @relation(fields: [clubId], references: [id])
   orders   Order[]

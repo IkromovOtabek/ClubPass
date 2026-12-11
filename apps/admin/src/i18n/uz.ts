@@ -75,6 +75,12 @@ export const uz = {
   'hall.pcsInZone': '{n} ta PC',
   'hall.noPcs': "Kompyuterlar qo'shilmagan. «Kompyuter qo'shish» sahifasida agentni o'rnating",
   'hall.cash': 'Naqd',
+  'hall.free': 'Bepul',
+  'hall.openFree': 'Bepul ochish',
+  'hall.openFreeConfirm':
+    'PC #{n} bepul ochiladi: vaqt cheklanmaydi, pul olinmaydi, siz yopguningizcha ishlaydi. Sababni yozing.',
+  'hall.freeOpened': 'PC #{n} bepul ochildi',
+  'hall.freeSession': 'Bepul sessiya · yopguncha',
   'hall.wallet': 'Hamyon',
   'hall.toPay': "To'lanadi",
   'hall.charged': 'Yechildi',

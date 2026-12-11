@@ -235,10 +235,13 @@ export interface AdminSession {
   pausedMs: number;
   /** Xodim bergan bepul daqiqalar */
   freeMinutes: number;
+  /** Bepul (cheksiz) sessiya — har daqiqa 0 so'm */
+  isFree: boolean;
   /** Qo'shimcha to'lovlar (jarima), tiyin */
   penaltyTotal: string;
   pc: { id: string; number: number };
-  tariff: { name: string };
+  /** Bepul sessiya tarifsiz zonada ochilgan bo'lsa — null */
+  tariff: { name: string } | null;
   user: { id: string; firstName: string | null; phone: string | null } | null;
   openedBy: string | null;
   orderCount: number;

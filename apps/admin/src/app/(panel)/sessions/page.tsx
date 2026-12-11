@@ -104,7 +104,11 @@ export default function SessionsPage() {
                       : t('sessions.cashCustomer', { by: s.openedBy ?? '—' })}
                   </td>
                   <td className="px-4 py-2">
-                    {s.payMode === 'CASH' ? t('hall.cash') : t('hall.wallet')}
+                    {s.isFree
+                      ? t('hall.free')
+                      : s.payMode === 'CASH'
+                        ? t('hall.cash')
+                        : t('hall.wallet')}
                   </td>
                   <td className="px-4 py-2">{formatDateTime(s.startedAt)}</td>
                   <td className="px-4 py-2">

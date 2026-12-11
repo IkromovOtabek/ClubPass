@@ -315,9 +315,12 @@ export class SessionsService {
       prepaidAmount?: bigint;
       packageId?: string;
       bookingId?: string;
+      /** Bepul (cheksiz): har daqiqa 0 so'm, tarif shart emas */
+      free?: boolean;
     } = {},
   ) {
     const ctx = await this.loadStartContext(pcId);
+    const free = prepaid.free === true;
     const reservation = await this.checkReservation(
       pcId,
       { bookingId: prepaid.bookingId },
@@ -326,10 +329,12 @@ export class SessionsService {
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
       throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
     }
-    if (!ctx.tariff) throw new ConflictException("Bu zonada hozir amal qiladigan tarif yo'q");
+    if (!ctx.tariff && !free) {
+      throw new ConflictException("Bu zonada hozir amal qiladigan tarif yo'q");
+    }
     const tariff = ctx.tariff;
     const now = this.clock.now();
-    let prepaidMinutes = prepaid.prepaidMinutes ?? null;
+    let prepaidMinutes = free ? null : (prepaid.prepaidMinutes ?? null);
     if (prepaid.prepaidAmount !== undefined) {
       const minutes = prepaid.prepaidAmount / ctx.perMinute;
       if (minutes < 1n) throw new BadRequestException('Summa bir daqiqaga ham yetmaydi');
@@ -337,9 +342,10 @@ export class SessionsService {
       prepaidMinutes = Number(minutes);
     }
     // Paket: narxi naqd olinadi (smenaga), paket tugagach qulf
-    const pkg = prepaid.packageId ? this.pickPackage(ctx, prepaid.packageId) : null;
+    const pkg = prepaid.packageId && !free ? this.pickPackage(ctx, prepaid.packageId) : null;
     if (pkg) prepaidMinutes = pkg.minutes;
-    const firstCharge = pkg ? pkg.price : ctx.perMinute;
+    const perMinute = free ? 0n : ctx.perMinute;
+    const firstCharge = pkg ? pkg.price : perMinute;
     const firstMinutes = pkg ? pkg.minutes : 1;
 
     const session = await this.prisma.$transaction(async (tx) => {
@@ -355,11 +361,12 @@ export class SessionsService {
           openedById: staffUserId,
           shiftId,
           prepaidMinutes,
-          prepaidAmount: pkg ? pkg.price : (prepaid.prepaidAmount ?? null),
-          tariffId: tariff.id,
+          prepaidAmount: pkg ? pkg.price : free ? null : (prepaid.prepaidAmount ?? null),
+          tariffId: tariff?.id ?? null,
+          isFree: free,
           clubId: ctx.pc.clubId,
           startedAt: now,
-          pricePerMinute: ctx.perMinute,
+          pricePerMinute: perMinute,
           chargedMinutes: firstMinutes,
           totalCharged: firstCharge,
           paidUntil: new Date(now.getTime() + firstMinutes * MINUTE_MS),
@@ -690,14 +697,17 @@ export class SessionsService {
             zone: { select: { tariffs: { where: { isActive: true } } } },
           },
         });
-        const tariff = selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
+        // Bepul (cheksiz) sessiya tarifga bog'liq emas — narx doim 0
+        const tariff = s.isFree
+          ? null
+          : selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
         // Chegirma tarif narxiga qo'llanadi (s.pricePerMinute allaqachon chegirmali)
         const tariffPrice = tariff
           ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
           : s.pricePerMinute;
         const tariffId = tariff?.id ?? s.tariffId;
         // Xodim bergan bepul daqiqa — 0 so'm (narx ko'rsatkichi tarifniki bo'lib qoladi)
-        const free = s.freeMinutesLeft > 0;
+        const free = s.freeMinutesLeft > 0 || s.isFree;
         const price = free ? 0n : tariffPrice;
         let balance = 0n;
         if (s.payMode === SessionPayMode.CASH) {
@@ -732,7 +742,7 @@ export class SessionsService {
             totalCharged: { increment: price },
             pricePerMinute: tariffPrice,
             tariffId,
-            ...(free && { freeMinutesLeft: { decrement: 1 } }),
+            ...(s.freeMinutesLeft > 0 && { freeMinutesLeft: { decrement: 1 } }),
           },
         });
         return {

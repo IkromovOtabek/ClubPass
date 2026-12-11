@@ -24,10 +24,12 @@ import {
   SessionEndReason,
   createPcSchema,
   openCashSessionSchema,
+  openFreeSessionSchema,
   pcCommandSchema,
   updatePcSchema,
   type CreatePcInput,
   type OpenCashSessionInput,
+  type OpenFreeSessionInput,
   type PcCommandInput,
   type PcLockPayload,
   type UpdatePcInput,
@@ -257,6 +259,24 @@ export class PcsController {
       });
     }
     return this.sessions.startCash(pcId, admin.userId, shift.id, body);
+  }
+
+  /**
+   * Bepul (cheksiz) sessiya: daqiqalar 0 so'mdan, xodim yopguncha. Faqat egasi/administrator,
+   * sabab majburiy (audit'da shubhali). Tarif shart emas; ochiq smena kerak (jarima/bar naqd).
+   */
+  @Post(':pcId/free-session')
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(openFreeSessionSchema)
+  async openFreeSession(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(openFreeSessionSchema)) _body: OpenFreeSessionInput,
+  ) {
+    await this.scope.pc(clubId, pcId);
+    const shift = await this.shifts.requireOpen(clubId);
+    return this.sessions.startCash(pcId, admin.userId, shift.id, { free: true });
   }
 
   /** PC'dagi faol sessiyani yopish (naqdda javobdagi totalCharged — olinadigan summa). */

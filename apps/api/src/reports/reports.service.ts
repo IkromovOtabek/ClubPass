@@ -80,6 +80,7 @@ export class ReportsService {
         pausedAt: true,
         pausedMs: true,
         freeMinutes: true,
+        isFree: true,
         penaltyTotal: true,
         pc: { select: { id: true, number: true } },
         tariff: { select: { name: true } },

@@ -76,10 +76,12 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     await app?.close();
   });
 
-  async function setup() {
+  async function setup(opts: { tariff?: boolean } = {}) {
     const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
     const zone = await prisma.zone.create({ data: { clubId: club.id, name: 'Standart' } });
-    await prisma.tariff.create({ data: { zoneId: zone.id, name: 'Kun', pricePerHour: 6_000n } });
+    if (opts.tariff !== false) {
+      await prisma.tariff.create({ data: { zoneId: zone.id, name: 'Kun', pricePerHour: 6_000n } });
+    }
     const agentKey = 'test-agent-' + randomUUID();
     const pc = await prisma.pc.create({
       data: { clubId: club.id, zoneId: zone.id, number: 7, agentKeyHash: hashAgentKey(agentKey) },
@@ -285,6 +287,74 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       where: { clubId: club.id, action: 'pcs.freeTime' },
     });
     expect(entry).toMatchObject({ suspicious: true, reason: 'Kompyuter qotib qoldi' });
+  });
+
+  it("bepul sessiya: tarifsiz zonada ochiladi, har daqiqa 0 so'm, faqat MANAGERS va sabab bilan", async () => {
+    const { club, pc, auth, cashier, agent, base, pcPath } = await setup({ tariff: false });
+    // Tarifsiz zonada naqd sessiya ochilmaydi
+    await http
+      .post(pcPath + '/cash-session')
+      .set(cashier)
+      .send({})
+      .expect(409);
+    await http
+      .post(pcPath + '/free-session')
+      .set(cashier)
+      .send({ reason: "Turnir g'olibi" })
+      .expect(403);
+    await http
+      .post(pcPath + '/free-session')
+      .set(auth)
+      .send({})
+      .expect(400);
+
+    const unlocked = waitFor<SessionStartPayload>(agent, 'unlocked');
+    const opened = await http
+      .post(pcPath + '/free-session')
+      .set(auth)
+      .send({ reason: "Turnir g'olibi" })
+      .expect(201);
+    expect(opened.body).toMatchObject({
+      isFree: true,
+      payMode: 'CASH',
+      tariffId: null,
+      prepaidMinutes: null,
+      totalCharged: '0',
+      pricePerMinute: '0',
+    });
+    await unlocked;
+
+    for (let i = 0; i < 3; i++) await nextMinute();
+    const s = await prisma.session.findUniqueOrThrow({ where: { id: opened.body.id as string } });
+    expect(s).toMatchObject({ status: 'ACTIVE', chargedMinutes: 4, freeMinutesLeft: 0 });
+    expect(s.totalCharged).toBe(0n);
+
+    const entry = await prisma.auditLog.findFirstOrThrow({
+      where: { clubId: club.id, action: 'pcs.openFreeSession' },
+    });
+    expect(entry).toMatchObject({ suspicious: true, reason: "Turnir g'olibi" });
+
+    // Ochiq bepul sessiya bilan smena yopilmaydi; yopilgach kassaga 0 so'm
+    const shift = await http
+      .get(base + '/shifts/current')
+      .set(auth)
+      .expect(200);
+    await http
+      .post(base + '/shifts/' + shift.body.id + '/close')
+      .set(auth)
+      .send({ countedCash: '0' })
+      .expect(409);
+    const ended = await http
+      .post(pcPath + '/session/end')
+      .set(auth)
+      .expect(200);
+    expect(ended.body.totalCharged).toBe('0');
+    await http
+      .post(base + '/shifts/' + shift.body.id + '/close')
+      .set(auth)
+      .send({ countedCash: '0' })
+      .expect(200);
+    expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IDLE');
   });
 
   it("jarima: sabab majburiy, naqd sessiya summasiga qo'shiladi, yopilgan sessiyaga yo'q", async () => {

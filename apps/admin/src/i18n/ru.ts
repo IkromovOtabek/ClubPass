@@ -77,6 +77,12 @@ export const ru: Dictionary = {
   'hall.pcsInZone': '{n} ПК',
   'hall.noPcs': 'Компьютеры не добавлены. Установите агент на странице «Добавить компьютер»',
   'hall.cash': 'Наличные',
+  'hall.free': 'Бесплатно',
+  'hall.openFree': 'Открыть бесплатно',
+  'hall.openFreeConfirm':
+    'ПК #{n} откроется бесплатно: без ограничения времени и оплаты, до закрытия вами. Укажите причину.',
+  'hall.freeOpened': 'ПК #{n} открыт бесплатно',
+  'hall.freeSession': 'Бесплатный сеанс · до закрытия',
   'hall.wallet': 'Кошелёк',
   'hall.toPay': 'К оплате',
   'hall.charged': 'Списано',

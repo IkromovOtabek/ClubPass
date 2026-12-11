@@ -252,6 +252,10 @@ export const openCashSessionSchema = z
   );
 export type OpenCashSessionInput = z.infer<typeof openCashSessionSchema>;
 
+/** Bepul (cheksiz) sessiya: har daqiqa 0 so'm, xodim yopguncha — sabab majburiy */
+export const openFreeSessionSchema = z.object({ reason: actionReason });
+export type OpenFreeSessionInput = z.infer<typeof openFreeSessionSchema>;
+
 // --- Faol sessiya amallari (xodim) ---
 /** Naqd sessiyaga vaqt qo'shish: daqiqa yoki mijoz bergan summa (tarif bo'yicha daqiqaga) */
 export const sessionAddTimeSchema = z

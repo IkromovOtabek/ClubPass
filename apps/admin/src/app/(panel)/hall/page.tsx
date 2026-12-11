@@ -541,6 +541,10 @@ function PcCard({
     onSuccess: (s) => onEnded(s),
   });
 
+  const freeSession = useClubMutation<string>(
+    (reason) => ({ path: `/pcs/${pc.id}/free-session`, body: { reason } }),
+    { invalidate: ['pcs', 'activeSessions', 'sessions'], success: t('hall.freeOpened', { n }) },
+  );
   const pauseResume = useClubMutation<'pause' | 'resume'>(
     (op) => ({ path: `/pcs/${pc.id}/session/${op}` }),
     { invalidate: ['pcs', 'activeSessions', 'sessions'], success: t('hall.done') },
@@ -558,6 +562,7 @@ function PcCard({
     maintenance.isPending ||
     end.isPending ||
     pauseResume.isPending ||
+    freeSession.isPending ||
     remove.isPending;
 
   const actions: {
@@ -592,6 +597,19 @@ function PcCard({
       color: 'sky',
       run: onOpenCash,
       show: offlineWithMac,
+    },
+    {
+      // Bepul (cheksiz): 0 so'm, xodim yopguncha; tarifsiz zonada ham ishlaydi
+      label: t('hall.openFree'),
+      icon: Gift,
+      color: 'pink',
+      run: () =>
+        onConfirm({
+          text: t('hall.openFreeConfirm', { n }),
+          reason: true,
+          run: (reason) => freeSession.mutate(reason ?? ''),
+        }),
+      show: isManager && pc.status === 'IDLE',
     },
     {
       label: t('hall.endSession'),
@@ -802,9 +820,11 @@ function PcCard({
         <div className="flex flex-col gap-1 text-sm">
           <div className="flex items-center justify-between">
             <span className="truncate font-medium">
-              {session.payMode === 'CASH'
-                ? t('hall.cash')
-                : (session.user?.firstName ?? session.user?.phone ?? t('hall.wallet'))}
+              {session.isFree
+                ? t('hall.free')
+                : session.payMode === 'CASH'
+                  ? t('hall.cash')
+                  : (session.user?.firstName ?? session.user?.phone ?? t('hall.wallet'))}
             </span>
             <span className="tabular text-muted-foreground flex items-center gap-1.5">
               {paused && <Badge tone="amber">{t('hall.paused')}</Badge>}
@@ -825,7 +845,11 @@ function PcCard({
                 t('hall.penaltyGiven', { sum: formatSum(session.penaltyTotal) })}
             </div>
           )}
-          {session.packageName ? (
+          {session.isFree ? (
+            <div className="text-xs font-medium text-pink-600 dark:text-pink-400">
+              {t('hall.freeSession')}
+            </div>
+          ) : session.packageName ? (
             <div className="text-xs font-medium text-violet-600 dark:text-violet-400">
               {t('hall.packageSession', { name: session.packageName })}
             </div>

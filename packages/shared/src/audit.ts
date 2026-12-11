@@ -19,6 +19,7 @@ export const SUSPICIOUS_AUDIT_ACTIONS: readonly string[] = [
   'staff.remove',
   'clubs.update',
   'pcs.freeTime',
+  'pcs.openFreeSession',
   'pcs.penalty',
   'shifts.withdraw',
   'customers.adjust',
