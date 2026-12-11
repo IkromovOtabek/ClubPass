@@ -37,7 +37,14 @@ public partial class LauncherWindow : Window
             Render(_view);
             Rebuild();
         };
+        UpdateClock();
+        var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        clock.Tick += (_, _) => UpdateClock();
+        clock.Start();
     }
+
+    private void UpdateClock() =>
+        ClockText.Text = DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     public void Render(ShellView v)
     {
@@ -119,6 +126,9 @@ public partial class LauncherWindow : Window
         {
             Content = label,
             Style = (Style)FindResource("ChipButton"),
+            FontSize = 17,
+            FontWeight = FontWeights.SemiBold,
+            Padding = new Thickness(20, 9, 20, 9),
             Background = active ? new SolidColorBrush(Cyan) : Brushes.Transparent,
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
