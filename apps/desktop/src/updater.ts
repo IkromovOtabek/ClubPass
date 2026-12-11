@@ -36,6 +36,7 @@ export class Updater {
     autoUpdater.setFeedURL({ provider: 'generic', url: this.url });
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.disableWebInstaller = true;
     autoUpdater.on('update-downloaded', () => {
       this.downloaded = true;
       this.notify(this.t.updateReadyTitle, this.t.updateReadyBody);
