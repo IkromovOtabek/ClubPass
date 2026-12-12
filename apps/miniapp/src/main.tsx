@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ApiError } from './lib/api';
-import { parsePcStartParam } from './lib/start-param';
+import { parseClubStartParam, parsePcStartParam } from './lib/start-param';
 import { getWebApp } from './lib/telegram';
 import type { Route } from './lib/router';
 import '@fontsource-variable/manrope';
@@ -19,12 +19,16 @@ wa?.setBackgroundColor('secondary_bg_color');
 const startParam =
   wa?.initDataUnsafe.start_param ?? new URLSearchParams(location.search).get('startapp');
 const token = parsePcStartParam(startParam);
+// Kassadagi rozilik QR'i: ?startapp=club_<clubId>
+const allowClubId = parseClubStartParam(startParam);
 // To'lovdan qaytish: ?startapp=wallet
 const initial: Route[] = token
   ? [{ name: 'home' }, { name: 'start', token }]
-  : startParam === 'wallet'
-    ? [{ name: 'home' }, { name: 'wallet' }]
-    : [{ name: 'home' }];
+  : allowClubId
+    ? [{ name: 'home' }, { name: 'wallet', allowClubId }]
+    : startParam === 'wallet'
+      ? [{ name: 'home' }, { name: 'wallet' }]
+      : [{ name: 'home' }];
 
 const queryClient = new QueryClient({
   defaultOptions: {

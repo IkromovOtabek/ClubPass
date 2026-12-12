@@ -40,7 +40,7 @@ function ScreenRoute() {
     case 'start':
       return <StartPage key={route.token} token={route.token} />;
     case 'wallet':
-      return <WalletPage />;
+      return <WalletPage allowClubId={route.allowClubId} />;
     case 'history':
       return <HistoryPage />;
     case 'bookings':

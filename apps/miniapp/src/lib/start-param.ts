@@ -20,3 +20,12 @@ export function tokenFromQrText(text: string): string | null {
     return parsePcStartParam(text.trim());
   }
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Kassadagi rozilik QR'i: `club_<clubId>` → clubId; boshqa ko'rinishda null. */
+export function parseClubStartParam(value: string | null | undefined): string | null {
+  if (!value?.startsWith('club_')) return null;
+  const id = value.slice(5);
+  return UUID_RE.test(id) ? id.toLowerCase() : null;
+}

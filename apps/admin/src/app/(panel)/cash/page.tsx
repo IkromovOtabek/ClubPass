@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Wallet, History, UserPlus } from 'lucide-react';
+import QRCode from 'qrcode';
+import { QrCode, Search, Wallet, History, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin } from '@/lib/money';
@@ -260,6 +261,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
   const [amount, setAmount] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
+  const [consentQr, setConsentQr] = useState(false);
   // Bitta to'ldirish uchun bitta ID: takroriy bosish ikkinchi marta pul qo'shmaydi
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
@@ -309,11 +311,26 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
           <Button type="submit" variant="sky" aria-label={t('topup.search')}>
             <Search className="h-4 w-4" />
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={t('topup.consentQr')}
+            title={t('topup.consentQr')}
+            onClick={() => setConsentQr(true)}
+          >
+            <QrCode className="h-4 w-4" />
+          </Button>
         </form>
         {results.isFetching && <Spinner className="py-4" />}
         {results.isError && <ErrorBox error={results.error} />}
         {results.isSuccess && !selected && results.data.length === 0 && (
-          <Empty>{t('topup.notFound')}</Empty>
+          <div className="flex flex-col items-center gap-2">
+            <Empty>{t('topup.notFound')}</Empty>
+            <Button variant="outline" onClick={() => setConsentQr(true)}>
+              <QrCode className="h-4 w-4" />
+              {t('topup.consentQr')}
+            </Button>
+          </div>
         )}
         {!selected && results.data && results.data.length > 0 && (
           <ul className="border-border divide-border divide-y rounded-md border">
@@ -414,7 +431,54 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
           </p>
         )}
       </Dialog>
+      {consentQr && (
+        <ConsentQrDialog
+          onClose={() => {
+            setConsentQr(false);
+            // Mijoz ruxsat bergan bo'lsa, shu qidiruv endi uni topadi
+            if (search.length >= 2) void results.refetch();
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/** Mijoz telefonida skanerlaydi → Mini App shu klubga ruxsat berish oynasini ochadi. */
+function ConsentQrDialog({ onClose }: { onClose: () => void }) {
+  const { club, base } = useClub();
+  const [qr, setQr] = useState<string | null>(null);
+  const link = useQuery({
+    queryKey: clubKey(club.id, 'customers', 'consent-link'),
+    queryFn: () => api<{ url: string }>(base + '/customers/consent-link'),
+    staleTime: Infinity,
+  });
+  const url = link.data?.url;
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    void QRCode.toDataURL(url, { margin: 1, width: 360 }).then((d) => alive && setQr(d));
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('topup.consentQr')}
+      footer={<Button onClick={onClose}>{t('common.close')}</Button>}
+    >
+      <div className="flex flex-col items-center gap-3">
+        <p className="text-muted-foreground text-sm">{t('topup.consentHint')}</p>
+        {link.isError && <ErrorBox error={link.error} />}
+        {qr ? (
+          <img src={qr} alt={t('topup.consentQr')} className="h-60 w-60 rounded bg-white p-2" />
+        ) : (
+          !link.isError && <Spinner className="py-10" />
+        )}
+      </div>
+    </Dialog>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import type { User } from '@prisma/client';
 import {
@@ -33,13 +34,17 @@ import {
 } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import type { Env } from '../config/env';
 import { CustomersService } from './customers.service';
 
 /** Kassir: mijozni telefon/Telegram ID/ism bo'yicha topish va naqd balans to'ldirish. */
 @ApiTags('customers')
 @Controller('clubs/:clubId/customers')
 export class CustomersController {
-  constructor(private readonly customers: CustomersService) {}
+  constructor(
+    private readonly customers: CustomersService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   @Get()
   @AdminAuth(...ANY_STAFF)
@@ -49,6 +54,18 @@ export class CustomersController {
     @Query(new ZodValidationPipe(customerSearchQuerySchema)) query: CustomerSearchQuery,
   ) {
     return this.customers.search(clubId, query.q);
+  }
+
+  /**
+   * Mijoz rozilik QR'i: skanerlansa Mini App shu klubga ruxsat berish oynasini ochadi
+   * (`startapp=club_<clubId>`). Ruxsatni faqat mijozning o'zi beradi.
+   */
+  @Get('consent-link')
+  @AdminAuth(...ANY_STAFF)
+  consentLink(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    const bot = this.config.get('TELEGRAM_BOT_USERNAME', { infer: true });
+    const app = this.config.get('TELEGRAM_MINIAPP_NAME', { infer: true });
+    return { url: `https://t.me/${bot}/${app}?startapp=club_${clubId}` };
   }
 
   /** Naqd to'ldirish joriy ochiq kassa smenasiga yoziladi (smena yopilganda kutilgan naqdga kiradi). */

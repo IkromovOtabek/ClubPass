@@ -205,6 +205,22 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
       ).toEqual([]);
     });
 
+    it('rozilik QR havolasi: Mini App klub ruxsati oynasiga olib boradi', async () => {
+      const { auth, base, club } = await login('CASHIER');
+      const res = await http
+        .get(base + '/customers/consent-link')
+        .set(auth)
+        .expect(200);
+      expect(res.body.url).toMatch(/^https:\/\/t\.me\/[^/]+\/[^?]+\?startapp=club_/);
+      expect(res.body.url.endsWith('club_' + club.id)).toBe(true);
+      await http.get(base + '/customers/consent-link').expect(401);
+      const other = await login('OWNER');
+      await http
+        .get(base + '/customers/consent-link')
+        .set(other.auth)
+        .expect(403);
+    });
+
     it('naqd to‘ldirish: smena shart, takroriy so‘rov ikki marta qo‘shmaydi, smena jamiga kiradi', async () => {
       const { auth, base, club } = await login('CASHIER');
       const c = await customer();

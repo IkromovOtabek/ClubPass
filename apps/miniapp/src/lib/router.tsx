@@ -12,7 +12,7 @@ import { getWebApp } from './telegram';
 export type Route =
   | { name: 'home' }
   | { name: 'start'; token: string }
-  | { name: 'wallet' }
+  | { name: 'wallet'; allowClubId?: string }
   | { name: 'history' }
   | { name: 'bookings' }
   | { name: 'book' }

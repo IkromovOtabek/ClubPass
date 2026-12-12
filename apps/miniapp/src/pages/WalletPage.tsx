@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
 import { TopUp } from '../components/TopUp';
@@ -9,7 +9,7 @@ import { formatDateTime, formatSum } from '../lib/format';
 import { qk, useMe } from '../lib/queries';
 import { tg } from '../lib/telegram';
 
-export function WalletPage() {
+export function WalletPage({ allowClubId }: { allowClubId?: string }) {
   const me = useMe();
   const qc = useQueryClient();
   const [info, setInfo] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function WalletPage() {
       {info && <p className="muted center-text">{info}</p>}
       {sharePhone.isError && <ErrorBox error={sharePhone.error} />}
 
-      <WalletClubPermissions />
+      <WalletClubPermissions focusClubId={allowClubId} />
       <PromoCard />
       {!me.data.birthDate && <BirthDateCard />}
 
@@ -119,22 +119,31 @@ export function WalletPage() {
   );
 }
 
-function WalletClubPermissions() {
+/** `focusClubId` — kassadagi rozilik QR'idan kelganda shu klub tanlangan va ochiq bo'ladi. */
+function WalletClubPermissions({ focusClubId }: { focusClubId?: string }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [clubId, setClubId] = useState('');
+  const [open, setOpen] = useState(Boolean(focusClubId));
+  const [clubId, setClubId] = useState(focusClubId ?? '');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusClubId) ref.current?.scrollIntoView({ block: 'center' });
+  }, [focusClubId]);
   const queryKey = ['me', 'wallet', 'clubs'];
   const clubs = useQuery({ queryKey, queryFn: endpoints.walletClubs, enabled: open });
   const selected = clubs.data?.find((club) => club.id === clubId);
   const change = useMutation({
     mutationFn: ({ id, allowed }: { id: string; allowed: boolean }) =>
       endpoints.setWalletClub(id, allowed),
-    onSuccess: () => qc.invalidateQueries({ queryKey }),
+    onSuccess: () => {
+      tg.haptic('success');
+      return qc.invalidateQueries({ queryKey });
+    },
   });
 
   return (
     <Card>
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <div ref={ref} />
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>{t('wallet.clubAccess')}</summary>
         <p className="muted small">{t('wallet.clubAccessHint')}</p>
         {clubs.isPending && open && <Loading />}
