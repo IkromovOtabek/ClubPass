@@ -204,6 +204,9 @@ export const uz = {
   'topup.search': 'Telefon, Telegram ID yoki ism',
   'topup.notFound':
     'Mijoz ClubPass ilovasidagi “Hamyon” bo‘limidan shu klubga ruxsat berishi kerak.',
+  'topup.consentQr': "Ruxsat QR'i",
+  'topup.consentHint':
+    "Mijoz QR'ni telefon kamerasi yoki Telegram bilan skanerlaydi va ochilgan oynada «Ruxsat berish»ni bosadi. Keyin qayta qidiring.",
   'topup.balance': 'Balans: {sum}',
   'topup.amount': "Summa (so'm)",
   'topup.submit': "To'ldirish",
@@ -659,6 +662,11 @@ export const uz = {
   'platform.suspendConfirm':
     "{name} to'xtatilsinmi? Panel, kompyuterlar va yangi sessiyalar darhol bloklanadi.",
   'platform.updated': 'Klub yangilandi',
+  'platform.addClub': "Mijoz qo'shish",
+  'platform.addClubSubmit': "Qo'shish",
+  'platform.ownerName': 'Egasining ismi',
+  'platform.trialDays': 'Sinov muddati, kun',
+  'platform.created': "{name} qo'shildi — egasi o'z login va paroli bilan kiradi",
   'platform.forbidden': "Bu bo'lim faqat platforma super admini uchun",
   'platform.registered': "Ro'yxatdan o'tgan: {date}",
 

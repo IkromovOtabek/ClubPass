@@ -286,4 +286,56 @@ describe("Platforma: ro'yxatdan o'tish, super admin, filiallar (e2e)", () => {
     const third = await http.post('/clubs').set(auth).send({ name: 'Uchinchi' }).expect(201);
     expect(third.body).toMatchObject({ status: 'ACTIVE', accessState: 'ACTIVE' });
   });
+
+  it("super admin klub egasini qo'shadi: ACTIVE yoki TRIAL, login band — 409", async () => {
+    const sa = await superAdmin();
+    const login = 'new-' + randomUUID().slice(0, 8);
+    const body = {
+      clubName: 'Qo‘lda qo‘shilgan',
+      firstName: 'Vali',
+      phone: '+998901112233',
+      login,
+      password: 'parol-12345',
+      status: 'ACTIVE',
+    };
+    const res = await http.post('/platform/clubs').set(sa).send(body).expect(201);
+    expect(res.body).toMatchObject({
+      status: 'ACTIVE',
+      accessState: 'ACTIVE',
+      trialEndsAt: null,
+      owner: { login, firstName: 'Vali' },
+    });
+    const clubId = res.body.id as string;
+
+    // Egasi kira oladi va klub unga OWNER sifatida ko'rinadi
+    const tok = await http
+      .post('/auth/admin/login')
+      .send({ login, password: 'parol-12345' })
+      .expect(200);
+    const clubs = await http.get('/clubs').set(bearer(tok.body.accessToken as string)).expect(200);
+    expect(clubs.body).toEqual([expect.objectContaining({ id: clubId, role: 'OWNER' })]);
+    expect(
+      await prisma.auditLog.count({ where: { clubId, action: 'platform.createClub' } }),
+    ).toBe(1);
+
+    await http.post('/platform/clubs').set(sa).send(body).expect(409);
+
+    const trial = await http
+      .post('/platform/clubs')
+      .set(sa)
+      .send({ ...body, login: login + 't', status: 'TRIAL', trialDays: 14 })
+      .expect(201);
+    expect(new Date(trial.body.trialEndsAt as string).getTime()).toBe(
+      clock.now().getTime() + 14 * DAY,
+    );
+
+    // Validatsiya va huquq
+    await http.post('/platform/clubs').set(sa).send({ ...body, login: 'x' }).expect(400);
+    const { auth } = await register();
+    await http
+      .post('/platform/clubs')
+      .set(auth)
+      .send({ ...body, login: login + 'o' })
+      .expect(403);
+  });
 });

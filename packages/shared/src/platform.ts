@@ -57,6 +57,14 @@ export const registerClubSchema = z.object({
 });
 export type RegisterClubInput = z.infer<typeof registerClubSchema>;
 
+/** Super admin klub egasini (login/parol) va uning klubini qo'lda qo'shadi */
+export const createPlatformClubSchema = registerClubSchema.extend({
+  status: z.enum(['TRIAL', 'ACTIVE']),
+  /** Faqat TRIAL uchun: sinov necha kun (1–365) */
+  trialDays: z.number().int().min(1).max(365).optional(),
+});
+export type CreatePlatformClubInput = z.infer<typeof createPlatformClubSchema>;
+
 /** Egasi yangi filial qo'shadi */
 export const createBranchSchema = z.object({
   name: z.string().trim().min(2).max(120),

@@ -205,6 +205,9 @@ export const ru: Dictionary = {
   'topup.search': 'Телефон, Telegram ID или имя',
   'topup.notFound':
     'Клиент должен разрешить доступ этому клубу в разделе «Кошелёк» приложения ClubPass.',
+  'topup.consentQr': 'QR для разрешения',
+  'topup.consentHint':
+    'Клиент сканирует QR камерой телефона или в Telegram и нажимает «Разрешить» в открывшемся окне. Затем повторите поиск.',
   'topup.balance': 'Баланс: {sum}',
   'topup.amount': 'Сумма (сум)',
   'topup.submit': 'Пополнить',
@@ -658,6 +661,11 @@ export const ru: Dictionary = {
   'platform.suspendConfirm':
     'Приостановить {name}? Панель, компьютеры и новые сеансы будут сразу заблокированы.',
   'platform.updated': 'Клуб обновлён',
+  'platform.addClub': 'Добавить клиента',
+  'platform.addClubSubmit': 'Добавить',
+  'platform.ownerName': 'Имя владельца',
+  'platform.trialDays': 'Пробный период, дней',
+  'platform.created': '{name} добавлен — владелец входит со своим логином и паролем',
   'platform.forbidden': 'Этот раздел только для супер-админа платформы',
   'platform.registered': 'Зарегистрирован: {date}',
 

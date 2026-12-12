@@ -2,21 +2,26 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpStatus,
   NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
-import { ClubStatus, Prisma } from '@prisma/client';
+import { ClubStatus, Prisma, StaffRole } from '@prisma/client';
 import {
   clubAccessState,
   actionReason,
+  createPlatformClubSchema,
   platformClubsQuerySchema,
   positiveTiyinSchema,
   updatePlatformClubSchema,
+  type CreatePlatformClubInput,
   type PlatformClubsQuery,
   type UpdatePlatformClubInput,
 } from '@clubpass/shared';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import type { AdminPrincipal } from '../auth/auth.types';
+import type { Env } from '../config/env';
 import { CurrentAdmin, SuperAdminAuth } from '../auth/decorators';
+import { hashPassword } from '../auth/password';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -65,6 +70,7 @@ export class PlatformController {
     private readonly clock: ClockService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   @Get('clubs')
@@ -141,6 +147,55 @@ export class PlatformController {
       revenue: revenue.toString(),
       commission: commission.toString(),
     };
+  }
+
+  /**
+   * Yangi klub egasi (login/parol) va uning klubi: TRIAL (sinov kunlari bilan) yoki darhol ACTIVE.
+   * Egasi keyin o'zi kiradi va parolini almashtiradi.
+   */
+  @Post('clubs')
+  @ApiZodBody(createPlatformClubSchema)
+  async create(
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(createPlatformClubSchema)) body: CreatePlatformClubInput,
+  ) {
+    const passwordHash = await hashPassword(body.password);
+    const now = this.clock.now();
+    const trialDays = body.trialDays ?? this.config.getOrThrow('CLUB_TRIAL_DAYS', { infer: true });
+    try {
+      const club = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { login: body.login, passwordHash, firstName: body.firstName },
+        });
+        const created = await tx.club.create({
+          data: {
+            name: body.clubName,
+            address: body.address || null,
+            ownerId: user.id,
+            status: body.status as ClubStatus,
+            trialEndsAt:
+              body.status === 'TRIAL' ? new Date(now.getTime() + trialDays * DAY_MS) : null,
+            contactPhone: body.phone,
+          },
+          select: platformClubSelect,
+        });
+        await tx.staff.create({
+          data: { clubId: created.id, userId: user.id, role: StaffRole.OWNER },
+        });
+        await this.audit.record({
+          clubId: created.id, actorId: admin.userId, action: 'platform.createClub',
+          targetType: 'club', targetId: created.id,
+          data: { login: body.login, status: body.status },
+        }, tx);
+        return created;
+      });
+      return { ...club, accessState: clubAccessState(club, now) };
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Bu login band');
+      }
+      throw err;
+    }
   }
 
   @Patch('clubs/:clubId')

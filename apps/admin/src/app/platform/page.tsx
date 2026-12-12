@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Activity, Building2, Monitor, Percent, Search, Settings2, TrendingUp } from 'lucide-react';
+import { Activity, Building2, Monitor, Percent, Plus, Search, Settings2, TrendingUp } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '@/lib/api';
 import { accessTone } from '@/lib/access';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { WalletFinance } from './wallet-finance';
+import { CreateClubDialog } from './create-club';
 import {
   Badge,
   Button,
@@ -50,6 +51,7 @@ export default function PlatformPage() {
   const [status, setStatus] = useState<ClubAccessState | ''>('');
   const [edit, setEdit] = useState<PlatformClub | null>(null);
   const [confirm, setConfirm] = useState<PlatformClub | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const stats = useQuery({
     queryKey: ['platform', 'stats'],
@@ -85,11 +87,17 @@ export default function PlatformPage() {
   const s = stats.data;
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold">{t('platform.title')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t('platform.subtitle', { days: s?.windowDays ?? 30 })}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold">{t('platform.title')}</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {t('platform.subtitle', { days: s?.windowDays ?? 30 })}
+          </p>
+        </div>
+        <Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          {t('platform.addClub')}
+        </Button>
       </div>
 
       {stats.isError ? (
@@ -309,6 +317,8 @@ export default function PlatformPage() {
       >
         <p className="text-sm">{confirm && t('platform.suspendConfirm', { name: confirm.name })}</p>
       </Dialog>
+
+      {creating && <CreateClubDialog onClose={() => setCreating(false)} />}
 
       {edit && (
         <EditDialog
