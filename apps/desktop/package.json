@@ -14,6 +14,7 @@
     "dist:win": "node scripts/bundle.mjs && electron-builder --config electron-builder.config.cjs --win --x64 --publish never",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/*.test.mjs",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {

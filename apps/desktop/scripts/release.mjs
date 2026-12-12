@@ -4,11 +4,12 @@
 //   pnpm --filter @clubpass/desktop release -- [--bump patch|minor|major|x.y.z] [--no-mac] [--dry-run]
 //
 // `gh` CLI (gh auth login) kerak. latest.yml eng oxirida yuklanadi — mijozlar o'rnatuvchi hali
-// yuklanmagan versiyani ko'rmaydi. Oxirgi 2 versiya fayllari qoladi (differensial yangilanish uchun).
+// yuklanmagan versiyani ko'rmaydi. Har platformaning joriy va oxirgi 2 versiya fayllari qoladi.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { macInstallers, manifestVersion, staleReleaseAssets } from './release-assets.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -68,17 +69,15 @@ if (flag('dry-run')) {
 }
 
 // 4) Reliz (yo'q bo'lsa yaratiladi; prerelease — repo'ning «Latest» relizini egallamaydi)
-const notes = (assets) =>
+const notes = (assets, macVersion) =>
   [
     `ClubPass admin paneli uchun desktop ilova — joriy versiya **v${v}**.`,
     '',
     `- Windows: [${winExe}](https://github.com/IkromovOtabek/ClubPass/releases/download/${tag}/${winExe})`,
-    ...assets
-      .filter((a) => a.endsWith('.dmg') && a.includes(v))
-      .map(
-        (a) =>
-          `- macOS: [${a}](https://github.com/IkromovOtabek/ClubPass/releases/download/${tag}/${a})`,
-      ),
+    ...macInstallers(assets, macVersion).map(
+      (a) =>
+        `- macOS: [${a}](https://github.com/IkromovOtabek/ClubPass/releases/download/${tag}/${a})`,
+    ),
     '',
     'O‘rnatilgan ilovalar shu relizdan avtomatik yangilanadi (`latest.yml`). Qo‘lda o‘zgartirmang —',
     '`pnpm --filter @clubpass/desktop release` bilan yangilanadi.',
@@ -98,7 +97,7 @@ if (!exists) {
     '--title',
     'ClubPass Admin (desktop)',
     '--notes',
-    notes(binaries),
+    notes(binaries, withMac ? v : null),
     '--prerelease',
   ]);
 }
@@ -106,24 +105,25 @@ if (!exists) {
 run('gh', ['release', 'upload', tag, '--clobber', ...binaries.map(rel)]);
 run('gh', ['release', 'upload', tag, '--clobber', ...manifests.map(rel)]);
 
-// 5) Eski versiyalar: joriy va bitta oldingisi qoladi
+// 5) Faqat o'z platformasining eski fayllarini tozalaymiz; amaldagi manifest doim ustun.
 const assets = JSON.parse(out('gh', ['release', 'view', tag, '--json', 'assets'])).assets.map(
   (a) => a.name,
 );
-const versionOf = (name) => name.match(/-(\d+\.\d+\.\d+)[-.]/)?.[1];
-const cmp = (a, b) => {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
-  return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
-};
-const versions = [...new Set(assets.map(versionOf).filter(Boolean))].sort(cmp).reverse();
-const keep = new Set(versions.slice(0, 2));
-for (const a of assets) {
-  const av = versionOf(a);
-  if (av && !keep.has(av)) {
-    console.log('o‘chirilmoqda:', a);
-    run('gh', ['release', 'delete-asset', tag, a, '--yes']);
+function readManifest(name) {
+  if (!assets.includes(name)) return null;
+  try {
+    return manifestVersion(
+      out('gh', ['release', 'download', tag, '--pattern', name, '--output', '-']),
+    );
+  } catch {
+    console.warn(`${name} o‘qilmadi, shu platforma fayllari saqlanadi.`);
+    return null;
   }
 }
-run('gh', ['release', 'edit', tag, '--notes', notes(assets)]);
+const versions = { windows: readManifest('latest.yml'), mac: readManifest('latest-mac.yml') };
+for (const a of staleReleaseAssets(assets, versions)) {
+  console.log('o‘chirilmoqda:', a);
+  run('gh', ['release', 'delete-asset', tag, a, '--yes']);
+}
+run('gh', ['release', 'edit', tag, '--notes', notes(assets, versions.mac)]);
 console.log(`\nTayyor: v${v} → https://github.com/IkromovOtabek/ClubPass/releases/tag/${tag}`);

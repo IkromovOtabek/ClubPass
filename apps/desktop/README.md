@@ -46,7 +46,8 @@ pnpm --filter @clubpass/desktop release -- --bump patch   # yoki minor | major |
 ```
 
 Skript versiyani oshiradi, `.exe` va `.dmg/.zip`ni yig'adi, relizga yuklaydi (`latest*.yml` — eng oxirida)
-va oxirgi 2 versiyadan eskisini o'chiradi. So'ng `package.json`dagi versiyani commit qiling.
+va har bir platforma uchun amaldagi manifest versiyasi bilan eng yangi 2 versiyani saqlaydi. So'ng
+`package.json`dagi versiyani commit qiling.
 
 Avtomatik yangilanish: o'rnatilgan ilova ishga tushganda va har 4 soatda
 `…/releases/download/desktop-latest/latest.yml`ni tekshiradi, yangisini fonda yuklaydi, bildirishnoma
