@@ -213,10 +213,26 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         }
     }
 
-    /// <summary>O'chirishda (uninstall): yuklangan barcha profillardan siyosat va ish stoli almashtirishni olib tashlash.</summary>
+    /// <summary>O'chirishda ClubPass Shell o'rnatilgan profillarni, shu jumladan tizimdan chiqqanlarni tiklaydi.</summary>
     public static void RemoveAllUserPolicies()
     {
-        foreach (var sid in Registry.Users.GetSubKeyNames()) RemoveForSid(sid);
+        using (var profiles = Registry.LocalMachine.OpenSubKey(ProfileListKey.TrimEnd('\\')))
+        {
+            foreach (var sid in profiles?.GetSubKeyNames() ?? [])
+            {
+                if (!sid.StartsWith("S-1-5-21-", StringComparison.Ordinal)
+                    && !sid.StartsWith("S-1-12-1-", StringComparison.Ordinal)) continue;
+                if (sid.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    RestoreProfile(sid);
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"ClubPass: {sid} profili tekshirilmadi: {e.Message}");
+                }
+            }
+        }
         try
         {
             WriteValues(Registry.LocalMachine, "", MachineValues, null);
@@ -227,25 +243,64 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         }
     }
 
-    private static void RemoveForSid(string sid)
+    private static void RestoreProfile(string sid)
     {
-        try
+        using (var loaded = Registry.Users.OpenSubKey(sid))
         {
-            WriteValues(Registry.Users, sid + "\\", UserValues, null);
-            using var winlogon = Registry.Users.OpenSubKey(sid + "\\" + WinlogonKey, writable: true);
-            if (winlogon?.GetValue("Shell") is string shell
-                && shell.EndsWith("ClubPass.Shell.exe", StringComparison.OrdinalIgnoreCase))
+            if (loaded is not null)
             {
-                winlogon.DeleteValue("Shell", throwOnMissingValue: false);
+                RestoreMountedProfile(sid);
+                return;
             }
         }
-        catch (UnauthorizedAccessException)
+
+        var profile = ProfileDir(sid);
+        if (profile is null || !Path.IsPathFullyQualified(profile)) return;
+        var hive = Path.Combine(profile, "NTUSER.DAT");
+        if (!File.Exists(hive)) return;
+        var mount = "ClubPassCleanup_" + Guid.NewGuid().ToString("N");
+        if (!RunRegistryCommand("load", @"HKU\" + mount, hive))
         {
-            // tizim profillari
+            // Profil shu orada Windows tomonidan yuklangan bo'lishi mumkin.
+            using var loaded = Registry.Users.OpenSubKey(sid);
+            if (loaded is not null) RestoreMountedProfile(sid);
+            else Console.Error.WriteLine($"ClubPass: {sid} profili yuklanmadi");
+            return;
         }
-        catch (System.Security.SecurityException)
+
+        try
         {
+            RestoreMountedProfile(mount);
         }
+        finally
+        {
+            if (!RunRegistryCommand("unload", @"HKU\" + mount))
+                Console.Error.WriteLine($"ClubPass: {sid} profilini registrdan ajratib bo'lmadi");
+        }
+    }
+
+    private static void RestoreMountedProfile(string mount)
+    {
+        using var winlogon = Registry.Users.OpenSubKey(mount + "\\" + WinlogonKey, writable: true);
+        if (winlogon?.GetValue("Shell") is not string shell
+            || !string.Equals(Path.GetFileName(shell.Trim('"')), "ClubPass.Shell.exe", StringComparison.OrdinalIgnoreCase)) return;
+
+        winlogon.DeleteValue("Shell", throwOnMissingValue: false);
+        WriteValues(Registry.Users, mount + "\\", UserValues, null);
+    }
+
+    private static bool RunRegistryCommand(params string[] arguments)
+    {
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "reg.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start);
+        if (process is null) return false;
+        process.WaitForExit();
+        return process.ExitCode == 0;
     }
 
     /// <summary>Sessiya tugadi: foydalanuvchi sessiyasidagi ruxsat etilmagan jarayonlar yopiladi.</summary>

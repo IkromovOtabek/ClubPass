@@ -75,10 +75,7 @@ internal sealed class AgentWorker(
             switch (effect)
             {
                 case AgentEffect.SessionEnded:
-                    // Qulf ekrani chiqishi uchun biroz kutib, keyin jarayonlarni yopamiz
-                    _ = Task.Delay(TimeSpan.FromSeconds(2), ct).ContinueWith(
-                        _ => policy.KillUserProcesses(watchdog.ActiveSessionId, settings.KeepProcesses),
-                        TaskScheduler.Default);
+                    _ = CleanupAfterLockAsync(core, watchdog.ActiveSessionId, settings.KeepProcesses, ct);
                     break;
                 case AgentEffect.Reboot:
                     policy.Reboot();
@@ -120,6 +117,29 @@ internal sealed class AgentWorker(
         var ticker = TickAsync(core, ct);
         var apps = AppMonitorAsync(core, connection, settings.KeepProcesses, ct);
         await Task.WhenAll(connection.RunAsync(ct), ticker, apps, background);
+    }
+
+    private async Task CleanupAfterLockAsync(
+        AgentCore core, int userSessionId, IReadOnlyList<string>? keepProcesses, CancellationToken ct)
+    {
+        if (userSessionId <= 0) return;
+        try
+        {
+            // Qulf ekrani chiqqach, faqat o'sha Windows sessiyasidagi jarayonlar yopiladi.
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            core.CleanupIfLocked(() =>
+            {
+                if (!ct.IsCancellationRequested && watchdog.ActiveSessionId == userSessionId)
+                    policy.KillUserProcesses(userSessionId, keepProcesses);
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            log.LogWarning("Sessiyadan keyingi tozalash bajarilmadi: {Message}", e.Message);
+        }
     }
 
     private async Task<AgentSettings?> LoadSettingsAsync(CancellationToken ct)

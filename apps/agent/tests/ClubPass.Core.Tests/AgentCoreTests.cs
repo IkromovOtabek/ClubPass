@@ -83,6 +83,7 @@ public class AgentCoreTests
         Wait(TimeSpan.FromSeconds(61));
         Assert.Equal(ShellMode.Locked, _core.View.Mode);
         Assert.Equal(EndReason.PaidTimeOver, _core.View.LastEndReason);
+        Assert.Empty(_effects);
 
         // Server kechikib uzaytirdi (imzo to'g'ri, paidUntil oldinda) — sessiya qayta ochiladi
         _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromSeconds(60), 1_400));
@@ -91,6 +92,29 @@ public class AgentCoreTests
         Assert.Equal(FakeServer.SessionId, v.SessionId);
         Assert.Equal(1_400, v.BalanceTiyin);
         Assert.Null(v.LastEndReason);
+        Wait(TimeSpan.FromSeconds(15));
+        Assert.Empty(_effects);
+    }
+
+    [Fact]
+    public void sessiya_uzaymasa_imtiyozli_vaqtdan_keyin_yoki_server_yopganda_tozalanadi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromSeconds(60)));
+        Wait(TimeSpan.FromSeconds(60));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Wait(TimeSpan.FromSeconds(14));
+        Assert.Empty(_effects);
+        Wait(TimeSpan.FromSeconds(1));
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.NoBalance));
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+
+        _effects.Clear();
+        _core.OnSessionStart(_server.Start(TimeSpan.FromSeconds(60)));
+        Wait(TimeSpan.FromSeconds(60));
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.NoBalance));
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
     }
 
     [Fact]
@@ -252,7 +276,13 @@ public class AgentCoreTests
         Assert.Equal(ShellMode.Paused, _core.View.Mode);
         Assert.True(_core.View.IsLocked);
         Assert.Null(_core.View.LastEndReason);
-        Assert.Equal([AgentEffect.SessionEnded], _effects); // o'yinlar yopiladi
+        Assert.Equal(FakeServer.SessionId, _core.View.SessionId);
+        Assert.Null(_core.SessionToEnd());
+        Wait(TimeSpan.FromMinutes(1));
+        _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromMinutes(1), 0));
+        _core.OnReady(FakeServer.Ready(PcStatus.InUse));
+        Assert.Equal(ShellMode.Paused, _core.View.Mode);
+        Assert.Empty(_effects);
 
         // Davom ettirish — server session.start qayta yuboradi
         _core.OnSessionStart(_server.StartCash(prepaidMinutes: 30));
@@ -262,6 +292,25 @@ public class AgentCoreTests
         _core.OnPcLock(new PcLockPayload(Maintenance: false));
         Assert.Equal(ShellMode.Locked, _core.View.Mode);
         Assert.Equal(EndReason.Admin, _core.View.LastEndReason);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+    }
+
+    [Fact]
+    public void pauzadagi_sessiya_tugasa_tozalanadi_lekin_yangi_sessiyaga_tegilmaydi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(5)));
+        _core.OnPcLock(new PcLockPayload(Maintenance: false, Paused: true));
+        _core.CleanupIfLocked(() => Assert.Fail("Pauzadagi sessiyani tozalab bo'lmaydi"));
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.Admin));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal([AgentEffect.SessionEnded], _effects);
+
+        var cleaned = false;
+        _core.CleanupIfLocked(() => cleaned = true);
+        Assert.True(cleaned);
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(5)));
+        _core.CleanupIfLocked(() => Assert.Fail("Boshlangan sessiyani tozalab bo'lmaydi"));
     }
 
     [Fact]

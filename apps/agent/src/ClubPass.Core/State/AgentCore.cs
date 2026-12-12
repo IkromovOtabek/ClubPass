@@ -41,6 +41,7 @@ public sealed class AgentCore
     private bool _paused;
     private DateTimeOffset? _paidUntil;
     private DateTimeOffset? _startedAt;
+    private static readonly TimeSpan LeaseRenewalGrace = TimeSpan.FromSeconds(15);
     /// <summary>
     /// paidUntil o'tgani uchun lokal yopilgan sessiya: server kechikib (uzilish, kech tick) imzolangan
     /// yangi paidUntil yuborsa, sessiya shu nusxadan tiklanadi — aks holda PC qulf, pul esa yechilaverardi.
@@ -55,7 +56,8 @@ public sealed class AgentCore
         long? PricePerMinuteTiyin,
         long? TotalChargedTiyin,
         int? PrepaidMinutes,
-        long? PrepaidAmountTiyin);
+        long? PrepaidAmountTiyin,
+        DateTimeOffset? CleanupAfter);
 
     /// <summary>Texnik rejimdan chiqqanda qaytiladigan rejim aniqlanadi (sessiya/maintenance bo'yicha)</summary>
     private bool _techMode;
@@ -155,10 +157,12 @@ public sealed class AgentCore
         SetBlockedApps(p.Config.BlockedApps);
         SetSecurity(p.Config.PcSecurity);
         _maintenance = p.Status == PcStatus.Maintenance;
-        _paused = false; // pauza davom etsa server darhol pc.lock {paused} yuboradi
         // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
-        if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
-        if (p.Status != PcStatus.InUse) _expired = null;
+        if (p.Status != PcStatus.InUse)
+        {
+            if (_view.SessionId is not null || _paused || _expired is not null) CloseSessionLocally(null);
+            _expired = null;
+        }
         if (p.Status != PcStatus.Maintenance) _adminUnlocked = false;
         _view = _view with
         {
@@ -217,6 +221,7 @@ public sealed class AgentCore
     public void OnSessionTick(SessionTickPayload p) => Mutate(() =>
     {
         _clock.Sync(p.ServerTime);
+        if (_paused) return;
         if (_view.SessionId is null && _expired is { } exp && exp.SessionId == p.SessionId) RestoreExpired(p);
         if (p.SessionId != _view.SessionId || !Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
         _paidUntil = p.PaidUntil;
@@ -242,9 +247,10 @@ public sealed class AgentCore
 
     public void OnSessionEnd(SessionEndPayload p) => Mutate(() =>
     {
-        if (_view.SessionId is not null && p.SessionId != _view.SessionId) return;
-        _expired = null;
+        var currentId = _view.SessionId ?? _expired?.SessionId;
+        if (currentId is not null && p.SessionId != currentId) return;
         CloseSessionLocally(p.Reason);
+        _expired = null;
         Recompute();
     });
 
@@ -306,11 +312,18 @@ public sealed class AgentCore
     public void OnPcLock(PcLockPayload p) => Mutate(() =>
     {
         _maintenance = p.Maintenance;
-        _paused = p.Paused == true;
         _techMode = false;
-        // Pauzada sessiya yopilmagan — "admin yopdi" yozuvi chiqmasin
-        if (_view.SessionId is not null || _adminUnlocked) CloseSessionLocally(_paused ? null : EndReason.Admin);
-        if (_paused) _view = _view with { LastEndReason = null };
+        if (p.Paused == true)
+        {
+            _paused = true;
+            _view = _view with { LastEndReason = null };
+        }
+        else
+        {
+            if (_view.SessionId is not null || _adminUnlocked || _paused || _expired is not null)
+                CloseSessionLocally(EndReason.Admin);
+            _expired = null;
+        }
         _adminUnlocked = false;
         Recompute();
     });
@@ -394,11 +407,21 @@ public sealed class AgentCore
         if (!_techMode) return;
         _techMode = false;
         Recompute();
-        if (_view.IsLocked) _pendingEffect = AgentEffect.SessionEnded;
+        if (_view.IsLocked && !_paused) _pendingEffect = AgentEffect.SessionEnded;
     });
 
     /// <summary>Har soniyada: to'langan vaqt tugaganmi (offline holat ham).</summary>
     public void Tick() => Mutate(Recompute);
+
+    /// <summary>Sessiya qayta ochilmagan bo'lsa, holatni o'zgartirishdan oldin tozalashni bajaradi.</summary>
+    public void CleanupIfLocked(Action cleanup)
+    {
+        ArgumentNullException.ThrowIfNull(cleanup);
+        lock (_gate)
+        {
+            if (_view.IsLocked && !_paused && _expired?.CleanupAfter is null) cleanup();
+        }
+    }
 
     // ------------------------------------------------------------ Ichki
 
@@ -428,10 +451,11 @@ public sealed class AgentCore
         };
     }
 
-    private void CloseSessionLocally(string? reason)
+    private void CloseSessionLocally(string? reason, bool cleanupImmediately = true)
     {
-        var wasOpen = _view.Mode is ShellMode.InSession or ShellMode.AdminUnlocked;
+        var needsCleanup = _view.SessionId is not null || _adminUnlocked || _expired?.CleanupAfter is not null;
         if (_view.SessionId is not null) ResetChat();
+        _paused = false;
         _paidUntil = null;
         _startedAt = null;
         _view = _view with
@@ -450,7 +474,7 @@ public sealed class AgentCore
             PricePerMinuteTiyin = null,
             LastEndReason = reason ?? _view.LastEndReason,
         };
-        if (wasOpen && !_techMode) _pendingEffect = AgentEffect.SessionEnded;
+        if (needsCleanup && cleanupImmediately && !_techMode) _pendingEffect = AgentEffect.SessionEnded;
     }
 
     private AgentEffect? _pendingEffect;
@@ -459,7 +483,7 @@ public sealed class AgentCore
     {
         var now = _clock.Now;
         int? secondsLeft = null;
-        if (_view.SessionId is not null && _paidUntil is { } paid)
+        if (!_paused && _view.SessionId is not null && _paidUntil is { } paid)
         {
             if (now is { } n && paid > n)
             {
@@ -469,6 +493,7 @@ public sealed class AgentCore
             {
                 // To'langan vaqt tugadi (server javob bermayapti yoki soat sinxronlanmagan) — qulf.
                 // Server keyinroq shu sessiyani uzaytirsa (imzolangan tick) — tiklanadi.
+                var cleanupAfter = _view.Connected ? now?.Add(LeaseRenewalGrace) : null;
                 var expired = new ExpiredSession(
                     _view.SessionId!,
                     _startedAt,
@@ -477,23 +502,30 @@ public sealed class AgentCore
                     _view.PricePerMinuteTiyin,
                     _view.TotalChargedTiyin,
                     _view.PrepaidMinutes,
-                    _view.PrepaidAmountTiyin);
-                CloseSessionLocally(EndReason.PaidTimeOver);
+                    _view.PrepaidAmountTiyin,
+                    cleanupAfter);
+                CloseSessionLocally(EndReason.PaidTimeOver, cleanupImmediately: cleanupAfter is null);
                 _expired = expired;
             }
         }
 
+        if (!_paused && !_techMode && _expired?.CleanupAfter is { } deadline && now >= deadline)
+        {
+            _expired = _expired with { CleanupAfter = null };
+            _pendingEffect = AgentEffect.SessionEnded;
+        }
+
         ShellMode mode;
         if (_techMode) mode = ShellMode.TechMode;
+        else if (_paused) mode = ShellMode.Paused;
         else if (_view.SessionId is not null) mode = ShellMode.InSession;
         else if (_adminUnlocked) mode = ShellMode.AdminUnlocked;
         else if (_pc is null) mode = ShellMode.Connecting;
         else if (_maintenance) mode = ShellMode.Maintenance;
-        else if (_paused) mode = ShellMode.Paused;
         else mode = ShellMode.Locked;
 
-        int? usedSeconds = null;
-        if (_view.SessionId is not null && _startedAt is { } started && now is { } t)
+        int? usedSeconds = _paused ? _view.UsedSeconds : null;
+        if (!_paused && _view.SessionId is not null && _startedAt is { } started && now is { } t)
         {
             usedSeconds = Math.Max(0, (int)(t - started).TotalSeconds);
         }

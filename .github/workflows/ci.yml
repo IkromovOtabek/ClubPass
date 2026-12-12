@@ -42,3 +42,16 @@ jobs:
       - run: pnpm --filter @clubpass/api prisma:deploy
       - run: pnpm test
       - run: pnpm build
+
+  windows-agent:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: apps/agent/global.json
+      - run: dotnet test tests/ClubPass.Core.Tests --configuration Release --nologo
+      - run: dotnet build ClubPass.Agent.sln --configuration Release --nologo

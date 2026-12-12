@@ -122,8 +122,11 @@ public partial class App : Application
         _alerts.Observe(view);
 
         // Sessiya tugadi (qulfga qaytdi) — mijoz o'zgartirgan Windows sozlamalari qaytariladi
-        if (locked && _wasUnlocked) _session.ResetSettings();
-        _wasUnlocked = !locked;
+        if (!connected || view.Mode != ShellMode.Paused)
+        {
+            if (locked && _wasUnlocked) _session.ResetSettings();
+            _wasUnlocked = !locked;
+        }
         // Texnik rejimdan chiqildi — ochilgan Windows ish stolini (explorer) yopamiz
         if (_wasTechMode && !techMode) KillExplorer();
         _wasTechMode = techMode;
