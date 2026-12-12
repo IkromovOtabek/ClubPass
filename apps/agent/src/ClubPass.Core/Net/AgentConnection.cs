@@ -9,11 +9,12 @@ namespace ClubPass.Core.Net;
 
 /// <summary>
 /// Server bilan Socket.IO aloqasi: hodisalarni <see cref="AgentCore"/>ga uzatadi, heartbeat yuboradi,
-/// uzilsa o'zi qayta ulanadi (1 s → 30 s gacha oshib boruvchi kutish).
+/// uzilsa o'zi qayta ulanadi (1 s → 10 s gacha oshib boruvchi kutish, tasodifiy siljish bilan).
 /// </summary>
 public sealed class AgentConnection
 {
-    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+    // Server qisqa uzilishda sessiyani 3 daqiqa ochiq ushlaydi — agent tez qaytishi kerak
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(10);
 
     private readonly string _serverUrl;
     private readonly string _agentKey;
@@ -117,7 +118,9 @@ public sealed class AgentConnection
 
             try
             {
-                await Task.Delay(backoff, ct).ConfigureAwait(false);
+                // Jitter: server qayta ishga tushganda yuzlab PC bir vaqtda ulanmasin
+                var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(0, 1000));
+                await Task.Delay(backoff + jitter, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

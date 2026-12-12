@@ -49,7 +49,7 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
-  BILLING_TICK_SEC: z.coerce.number().int().min(1).max(60).default(5),
+  BILLING_TICK_SEC: z.coerce.number().int().min(1).max(10).default(5),
 
   // --- Onlayn to'ldirish (Click, Payme). Kalit berilmagan provayder o'chiq hisoblanadi. ---
   /** Bir martalik to'ldirish chegaralari, tiyinda */

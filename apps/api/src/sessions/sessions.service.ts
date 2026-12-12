@@ -48,10 +48,19 @@ import {
 } from './tariff-selection';
 
 const MINUTE_MS = 60_000;
-/** Navbatdagi daqiqa paidUntil'dan shuncha oldin yechiladi — agent yangi paidUntil'ni o'z vaqtida oladi. */
-export const CHARGE_LEAD_MS = 5_000;
-/** paidUntil'dan shuncha o'tib ketgan bo'lsa — agent allaqachon qulflangan, yechim qilinmaydi. */
-export const OFFLINE_GRACE_MS = 30_000;
+/**
+ * Navbatdagi daqiqa paidUntil'dan shuncha oldin yechiladi — agent yangi paidUntil'ni o'z vaqtida oladi
+ * (tick oralig'i, tarmoq kechikishi va qisqa uzilishlar uchun zaxira bilan).
+ */
+export const CHARGE_LEAD_MS = 15_000;
+/**
+ * Agent uzilgan bo'lsa yechim to'xtaydi (PC paidUntil'da o'zi qulflanadi), sessiya esa ochiq turadi:
+ * qisqa uzilish yoki router qayta yuklanishi mijoz vaqtini yo'qotmasin. paidUntil'dan shuncha
+ * o'tib ham qaytmasa — AGENT_OFFLINE.
+ */
+export const OFFLINE_END_MS = 3 * 60_000;
+/** API ishga tushgach agentlar qayta ulanib ulgurishi uchun — bu vaqt ichida AGENT_OFFLINE qilinmaydi. */
+export const BOOT_GRACE_MS = 90_000;
 
 export type ChargeResult = 'charged' | 'not_due' | 'ended' | 'skipped';
 
@@ -68,7 +77,12 @@ export class SessionsService {
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
     private readonly loyalty: LoyaltyService,
-  ) {}
+  ) {
+    this.bootedAt = this.clock.now().getTime();
+  }
+
+  /** Servis yaratilgan payt (BOOT_GRACE_MS uchun). */
+  private readonly bootedAt: number;
 
   /**
    * Bron tekshiruvi: PC ushlab turish oynasida bo'lsa — faqat bron egasi (Mini App bronida
@@ -682,10 +696,16 @@ export class SessionsService {
         if (s.pausedAt) return { kind: 'not_due' as const };
         const msToPaidUntil = s.paidUntil.getTime() - now.getTime();
         if (msToPaidUntil > CHARGE_LEAD_MS) return { kind: 'not_due' as const };
-        // Agent uzilgan yoki paidUntil ancha o'tib ketgan (server to'xtagan edi) — agent qulflangan
-        if (!this.realtime.isAgentOnline(s.pcId) || -msToPaidUntil > OFFLINE_GRACE_MS) {
-          return { kind: 'offline' as const };
+        if (!this.realtime.isAgentOnline(s.pcId)) {
+          // Agent uzilgan: yechilmaydi (PC paidUntil'da o'zi qulflanadi). Uzoq qaytmasa — yopiladi.
+          const overdue = -msToPaidUntil > OFFLINE_END_MS;
+          const booted = now.getTime() - this.bootedAt > BOOT_GRACE_MS;
+          return { kind: overdue && booted ? ('offline' as const) : ('not_due' as const) };
         }
+        // paidUntil o'tib ketgan (uzilish, server to'xtagani yoki kech tick) — agent o'sha paytdan beri
+        // qulf edi. Mijoz o'ynamagan oraliq uchun pul olinmaydi: keyingi daqiqa hozirdan boshlanadi.
+        const gapMs = Math.max(0, -msToPaidUntil);
+        const base = gapMs > 0 ? now : s.paidUntil;
 
         const minute = s.chargedMinutes + 1;
         // Daqiqa boshida (paidUntil) amal qiladigan tarif: kunduzgi ↔ tungi oyna sessiya o'rtasida
@@ -700,7 +720,7 @@ export class SessionsService {
         // Bepul (cheksiz) sessiya tarifga bog'liq emas — narx doim 0
         const tariff = s.isFree
           ? null
-          : selectTariff(pcInfo.zone.tariffs, s.paidUntil, pcInfo.club.timezone);
+          : selectTariff(pcInfo.zone.tariffs, base, pcInfo.club.timezone);
         // Chegirma tarif narxiga qo'llanadi (s.pricePerMinute allaqachon chegirmali)
         const tariffPrice = tariff
           ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
@@ -738,8 +758,10 @@ export class SessionsService {
           where: { id: s.id },
           data: {
             chargedMinutes: minute,
-            paidUntil: new Date(s.paidUntil.getTime() + MINUTE_MS),
+            paidUntil: new Date(base.getTime() + MINUTE_MS),
             totalCharged: { increment: price },
+            // Qulf turgan oraliq o'ynalgan vaqtga qo'shilmasin (agent: startedAt + pausedMs)
+            ...(gapMs > 0 && { pausedMs: { increment: gapMs } }),
             pricePerMinute: tariffPrice,
             tariffId,
             ...(s.freeMinutesLeft > 0 && { freeMinutesLeft: { decrement: 1 } }),

@@ -295,7 +295,7 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     expect(db.endReason).toBe('AGENT_REQUEST');
   });
 
-  it('agent uzilsa — keyingi daqiqada yechimsiz AGENT_OFFLINE, PC OFFLINE', async () => {
+  it('agent uzilsa — yechim to\'xtaydi, 3 daqiqadan keyin AGENT_OFFLINE, PC OFFLINE', async () => {
     const { pc, agentKey } = await setupPc();
     const agent = await connectAgent(agentKey);
     const c = await customer(PER_MIN * 30n);
@@ -305,10 +305,59 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     await new Promise((r) => setTimeout(r, 100));
     expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IN_USE');
 
-    expect((await nextMinute()).ended).toBe(1);
-    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    // Qisqa uzilish: sessiya ochiq qoladi, lekin pul yechilmaydi
+    expect((await nextMinute()).ended).toBe(0);
+    let db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db).toMatchObject({ status: 'ACTIVE', chargedMinutes: 1 });
+
+    // paidUntil'dan 3 daqiqadan ko'p o'tdi — yopiladi
+    clock.advance(3 * 60_000 + 1_000);
+    expect((await billing.processDue()).ended).toBe(1);
+    db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
     expect(db).toMatchObject({ endReason: 'AGENT_OFFLINE', chargedMinutes: 1 });
     expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('OFFLINE');
+  });
+
+  it('qisqa uzilishdan keyin qaytgan agent: sessiya davom etadi, oraliq uchun pul olinmaydi', async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+    agent.disconnect();
+    await new Promise((r) => setTimeout(r, 100));
+
+    // 2 daqiqa uzilish (paidUntil 1 daqiqa oldin o'tgan)
+    clock.advance(2 * 60_000);
+    expect((await billing.processDue()).ended).toBe(0);
+
+    const again = new FakeAgent({ serverUrl, agentKey, timers: false });
+    agents.push(again);
+    const unlocked = waitFor(again, 'unlocked');
+    await again.connect();
+    await unlocked;
+    expect(again.sessionId).toBe(session.id);
+
+    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db.status).toBe('ACTIVE');
+    expect(db.chargedMinutes).toBe(2);
+    expect(db.totalCharged).toBe(PER_MIN * 2n);
+    // Keyingi daqiqa hozirdan boshlanadi, qulf turgan 1 daqiqa o'ynalgan vaqtga kirmaydi
+    expect(db.paidUntil.getTime()).toBe(clock.now().getTime() + 60_000);
+    expect(db.pausedMs).toBe(60_000);
+  });
+
+  it('server kech qolgan tick (paidUntil o\'tgan, agent onlayn) — daqiqa hozirdan, sessiya yopilmaydi', async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+
+    clock.advance(2 * 60_000); // billing 2 daqiqa ishlamadi (Redis/server to'xtagan)
+    const r = await billing.processDue();
+    expect(r.ended).toBe(0);
+    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db).toMatchObject({ status: 'ACTIVE', chargedMinutes: 2 });
+    expect(db.paidUntil.getTime()).toBe(clock.now().getTime() + 60_000);
   });
 
   it('qayta ulangan agent joriy sessiyani oladi (resync)', async () => {

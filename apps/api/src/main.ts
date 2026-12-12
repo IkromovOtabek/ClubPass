@@ -6,6 +6,12 @@ import { AppModule } from './app.module';
 import type { Env } from './config/env';
 import { setupApp } from './setup-app';
 
+// Fondagi taymer yoki hodisa ichidagi kutilmagan rad etish (masalan, Postgres bir zumga uzilgan)
+// butun API'ni yiqitmasin — faqat jurnalga yoziladi.
+process.on('unhandledRejection', (reason) => {
+  Logger.error('Ushlanmagan rad etish: ' + String(reason), 'Process');
+});
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();

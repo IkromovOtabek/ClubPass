@@ -76,6 +76,43 @@ public class AgentCoreTests
     }
 
     [Fact]
+    public void kech_kelgan_tick_lokal_yopilgan_sessiyani_tiklaydi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromSeconds(60), balance: 1_500, perMinute: 100));
+        Wait(TimeSpan.FromSeconds(61));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        Assert.Equal(EndReason.PaidTimeOver, _core.View.LastEndReason);
+
+        // Server kechikib uzaytirdi (imzo to'g'ri, paidUntil oldinda) — sessiya qayta ochiladi
+        _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromSeconds(60), 1_400));
+        var v = _core.View;
+        Assert.Equal(ShellMode.InSession, v.Mode);
+        Assert.Equal(FakeServer.SessionId, v.SessionId);
+        Assert.Equal(1_400, v.BalanceTiyin);
+        Assert.Null(v.LastEndReason);
+    }
+
+    [Fact]
+    public void kech_tick_otgan_paidUntil_yoki_soxta_imzo_bilan_tiklamaydi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnSessionStart(_server.Start(TimeSpan.FromSeconds(60)));
+        Wait(TimeSpan.FromSeconds(61));
+
+        _core.OnSessionTick(_server.Tick(_server.Now - TimeSpan.FromSeconds(1), 1));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+        var forged = _server.Tick(_server.Now + TimeSpan.FromHours(1), 1) with { Signature = new string('c', 64) };
+        _core.OnSessionTick(forged);
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+
+        // Server sessiyani yopgan bo'lsa — keyingi tick ham tiklamaydi
+        _core.OnSessionEnd(new SessionEndPayload(FakeServer.SessionId, EndReason.NoBalance));
+        _core.OnSessionTick(_server.Tick(_server.Now + TimeSpan.FromSeconds(60), 1));
+        Assert.Equal(ShellMode.Locked, _core.View.Mode);
+    }
+
+    [Fact]
     public void imzosi_notogri_sessiya_ochmaydi_va_uzaytirmaydi()
     {
         _core.OnReady(FakeServer.Ready());

@@ -51,7 +51,7 @@ import { PcPowerService } from './pc-power.service';
 import { ChatService } from '../chat/chat.service';
 import { NewsService } from '../news/news.service';
 import { AccessCodesService } from './access-codes.service';
-import { SessionsService } from './sessions.service';
+import { CHARGE_LEAD_MS, SessionsService } from './sessions.service';
 
 interface AgentSocketData {
   pcId?: string;
@@ -166,16 +166,24 @@ export class AgentGateway
         // Pauzadagi sessiya: PC qulf qoladi (davom ettirilganda session.start yuboriladi)
         socket.emit(ServerToAgentEvent.PcLock, { maintenance: false, paused: true });
       } else if (active) {
-        // Qayta ulanish: agentga joriy sessiya holati (paidUntil o'tgan bo'lsa agent qulflanadi)
-        const wallet = active.userId
-          ? await this.prisma.wallet.findUnique({ where: { userId: active.userId } })
-          : null;
-        const resync = this.sessions.startPayload(
-          active,
-          (wallet?.balance ?? 0n) + (wallet?.bonusBalance ?? 0n),
-          pc.agentKeyHash,
-        );
-        socket.emit(ServerToAgentEvent.SessionStart, resync);
+        // Qayta ulanish: uzilish paytida paidUntil o'tgan (yoki yaqin) bo'lsa — avval keyingi daqiqa
+        // (hozirdan boshlab), keyin resync. Aks holda agent eski paidUntil bilan darhol qulflanardi.
+        let current = active;
+        if (current.paidUntil.getTime() - this.clock.now().getTime() <= CHARGE_LEAD_MS) {
+          await this.sessions.chargeNextMinute(current.id);
+          current = await this.prisma.session.findUniqueOrThrow({ where: { id: current.id } });
+        }
+        if (current.status === SessionStatus.ACTIVE) {
+          const wallet = current.userId
+            ? await this.prisma.wallet.findUnique({ where: { userId: current.userId } })
+            : null;
+          const resync = this.sessions.startPayload(
+            current,
+            (wallet?.balance ?? 0n) + (wallet?.bonusBalance ?? 0n),
+            pc.agentKeyHash,
+          );
+          socket.emit(ServerToAgentEvent.SessionStart, resync);
+        }
       } else if (status === PcStatus.IDLE) {
         await this.sessions.reissueQr(pc.id);
       }
@@ -197,7 +205,7 @@ export class AgentGateway
     // Nest bu metoddagi rad etilgan promise'ni ushlamaydi (masalan, server yopilayotganda
     // Prisma allaqachon uzilgan bo'ladi) — shuning uchun xatoni shu yerda ushlaymiz.
     try {
-      // Faol sessiya bo'lsa IN_USE qoladi: billing keyingi daqiqada AGENT_OFFLINE bilan yopadi
+      // Faol sessiya bo'lsa IN_USE qoladi: billing 3 daqiqa kutadi, qaytmasa AGENT_OFFLINE bilan yopadi
       const res = await this.prisma.pc.updateMany({
         where: { id: pcId, status: PcStatus.IDLE },
         data: { status: PcStatus.OFFLINE },
@@ -392,12 +400,17 @@ export class AgentGateway
   }
 
   private async rotateIdleQr(): Promise<void> {
-    const online = this.realtime.onlinePcIds();
-    if (online.length === 0) return;
-    const idle = await this.prisma.pc.findMany({
-      where: { id: { in: online }, status: PcStatus.IDLE },
-      select: { id: true },
-    });
-    for (const pc of idle) await this.sessions.reissueQr(pc.id);
+    try {
+      const online = this.realtime.onlinePcIds();
+      if (online.length === 0) return;
+      const idle = await this.prisma.pc.findMany({
+        where: { id: { in: online }, status: PcStatus.IDLE },
+        select: { id: true },
+      });
+      for (const pc of idle) await this.sessions.reissueQr(pc.id);
+    } catch (err) {
+      // Baza/Redis vaqtincha ishlamasa — keyingi aylanishda qayta urinadi
+      this.logger.warn("QR yangilanmadi: " + (err as Error).message);
+    }
   }
 }

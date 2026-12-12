@@ -41,6 +41,21 @@ public sealed class AgentCore
     private bool _paused;
     private DateTimeOffset? _paidUntil;
     private DateTimeOffset? _startedAt;
+    /// <summary>
+    /// paidUntil o'tgani uchun lokal yopilgan sessiya: server kechikib (uzilish, kech tick) imzolangan
+    /// yangi paidUntil yuborsa, sessiya shu nusxadan tiklanadi — aks holda PC qulf, pul esa yechilaverardi.
+    /// </summary>
+    private ExpiredSession? _expired;
+
+    private sealed record ExpiredSession(
+        string SessionId,
+        DateTimeOffset? StartedAt,
+        string? PayMode,
+        long? BalanceTiyin,
+        long? PricePerMinuteTiyin,
+        long? TotalChargedTiyin,
+        int? PrepaidMinutes,
+        long? PrepaidAmountTiyin);
 
     /// <summary>Texnik rejimdan chiqqanda qaytiladigan rejim aniqlanadi (sessiya/maintenance bo'yicha)</summary>
     private bool _techMode;
@@ -143,6 +158,7 @@ public sealed class AgentCore
         _paused = false; // pauza davom etsa server darhol pc.lock {paused} yuboradi
         // Server biladi: sessiya yo'q bo'lsa — lokal ochiq holat ham yopiladi (IN_USE'da session.start keladi)
         if (p.Status != PcStatus.InUse && _view.SessionId is not null) CloseSessionLocally(null);
+        if (p.Status != PcStatus.InUse) _expired = null;
         if (p.Status != PcStatus.Maintenance) _adminUnlocked = false;
         _view = _view with
         {
@@ -172,6 +188,7 @@ public sealed class AgentCore
     {
         _clock.Sync(p.ServerTime);
         if (!Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
+        _expired = null;
         _paidUntil = p.PaidUntil;
         _startedAt = p.StartedAt;
         _adminUnlocked = false;
@@ -200,6 +217,7 @@ public sealed class AgentCore
     public void OnSessionTick(SessionTickPayload p) => Mutate(() =>
     {
         _clock.Sync(p.ServerTime);
+        if (_view.SessionId is null && _expired is { } exp && exp.SessionId == p.SessionId) RestoreExpired(p);
         if (p.SessionId != _view.SessionId || !Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
         _paidUntil = p.PaidUntil;
         _view = _view with
@@ -225,6 +243,7 @@ public sealed class AgentCore
     public void OnSessionEnd(SessionEndPayload p) => Mutate(() =>
     {
         if (_view.SessionId is not null && p.SessionId != _view.SessionId) return;
+        _expired = null;
         CloseSessionLocally(p.Reason);
         Recompute();
     });
@@ -386,6 +405,29 @@ public sealed class AgentCore
     private bool Verify(string sessionId, DateTimeOffset paidUntil, string signature) =>
         _pc is not null && _signature.Verify(_pc.PcId, sessionId, paidUntil, signature);
 
+    /// <summary>Kech kelgan tick: imzo to'g'ri va paidUntil hali oldinda bo'lsa — sessiya qayta ochiladi.</summary>
+    private void RestoreExpired(SessionTickPayload p)
+    {
+        var exp = _expired!;
+        if (!Verify(p.SessionId, p.PaidUntil, p.Signature)) return;
+        if (_clock.Now is not { } now || p.PaidUntil <= now) return;
+        _expired = null;
+        _startedAt = exp.StartedAt;
+        _adminUnlocked = false;
+        _view = _view with
+        {
+            SessionId = exp.SessionId,
+            PayMode = exp.PayMode,
+            BalanceTiyin = exp.BalanceTiyin,
+            PricePerMinuteTiyin = exp.PricePerMinuteTiyin,
+            TotalChargedTiyin = exp.TotalChargedTiyin,
+            PrepaidMinutes = exp.PrepaidMinutes,
+            PrepaidAmountTiyin = exp.PrepaidAmountTiyin,
+            LastEndReason = null,
+            QrUrl = null,
+        };
+    }
+
     private void CloseSessionLocally(string? reason)
     {
         var wasOpen = _view.Mode is ShellMode.InSession or ShellMode.AdminUnlocked;
@@ -425,8 +467,19 @@ public sealed class AgentCore
             }
             else
             {
-                // To'langan vaqt tugadi (server javob bermayapti yoki soat sinxronlanmagan) — qulf
+                // To'langan vaqt tugadi (server javob bermayapti yoki soat sinxronlanmagan) — qulf.
+                // Server keyinroq shu sessiyani uzaytirsa (imzolangan tick) — tiklanadi.
+                var expired = new ExpiredSession(
+                    _view.SessionId!,
+                    _startedAt,
+                    _view.PayMode,
+                    _view.BalanceTiyin,
+                    _view.PricePerMinuteTiyin,
+                    _view.TotalChargedTiyin,
+                    _view.PrepaidMinutes,
+                    _view.PrepaidAmountTiyin);
                 CloseSessionLocally(EndReason.PaidTimeOver);
+                _expired = expired;
             }
         }
 
