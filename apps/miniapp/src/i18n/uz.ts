@@ -95,8 +95,15 @@ export const uz = {
     phoneSaved: 'Raqam saqlandi',
     phoneCancelled: 'Raqam ulashilmadi',
     phone: 'Telefon',
+    clubAccess: 'Kassada to‘ldirish uchun klubga ruxsat',
+    clubAccessHint:
+      'Tanlangan klub kassiri ismingiz, telefoningiz, Telegram ID va balansingizni ko‘radi hamda balansni to‘ldira oladi. Ruxsatni istalgan vaqtda bekor qiling.',
+    clubAccessEmpty: 'Hozircha faol klublar yo‘q',
+    clubAccessSelect: 'Klubni tanlang',
+    clubAccessAllow: 'Ruxsat berish',
+    clubAccessRevoke: 'Ruxsatni bekor qilish',
     topUpOffline:
-      'Onlayn to‘lov hozircha ulanmagan. Klub kassasida to‘ldiring — kassirga telefon raqamingizni ayting.',
+      'Onlayn to‘lov hozircha ulanmagan. Kassada to‘ldirishdan oldin klubga ruxsat bering.',
     topUpTitle: 'Hisobni to‘ldirish',
     method: 'To‘lov usuli',
     amount: 'Summa (so‘m)',
@@ -108,7 +115,7 @@ export const uz = {
     pending: 'To‘lov kutilmoqda… To‘lovni tugatgach shu yerga qayting.',
     paid: 'To‘lov qabul qilindi: +{sum}',
     cancelled: 'To‘lov bekor qilindi',
-    orCash: 'Kassada naqd ham to‘ldirish mumkin.',
+    orCash: 'Klubga ruxsat berib, kassada naqd ham to‘ldirish mumkin.',
     history: 'Amallar tarixi',
     empty: 'Hozircha amallar yo‘q',
     types: {

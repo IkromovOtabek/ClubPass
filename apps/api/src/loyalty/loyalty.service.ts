@@ -1,16 +1,15 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { LedgerAccount, LedgerType, Prisma } from '@prisma/client';
+import { ClubStatus, LedgerAccount, LedgerType, Prisma } from '@prisma/client';
 import {
   BIRTHDAY_ACTIVE_DAYS,
-  clubAccessState,
-  isClubUsable,
   type CreatePromoInput,
   type UpdatePromoInput,
 } from '@clubpass/shared';
 import { ClockService } from '../infra/infra.module';
+import { lockActiveClubWalletFunding, spendClubWalletFunding } from '../customers/club-wallet-funding';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { WalletService } from '../wallet/wallet.service';
+import { WalletService, type LedgerOp } from '../wallet/wallet.service';
 
 const DAY_MS = 86_400_000;
 /** Tug'ilgan kunlar shunchadan tez-tez tekshirilmaydi (billing tick har necha soniyada) */
@@ -64,13 +63,13 @@ export class LoyaltyService {
     if (!clubId) return 0n;
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },
-      select: { cashbackBps: true },
+      select: { cashbackBps: true, status: true },
     });
-    if (!club || club.cashbackBps <= 0) return 0n;
+    if (!club || club.status !== ClubStatus.ACTIVE || club.cashbackBps <= 0) return 0n;
     const spent = -charges.reduce((sum, c) => sum + c.amount, 0n);
     const amount = (spent * BigInt(club.cashbackBps)) / 10_000n;
     if (amount <= 0n) return 0n;
-    await this.wallets.credit({
+    return await this.creditBonus({
       walletId,
       amount,
       type: LedgerType.CASHBACK,
@@ -78,8 +77,19 @@ export class LoyaltyService {
       refId,
       clubId,
       idempotencyKey: 'cashback:' + kind + ':' + refId,
+    }) ? amount : 0n;
+  }
+
+  private async creditBonus(op: LedgerOp & { clubId: string; idempotencyKey: string }) {
+    return this.prisma.$transaction(async (tx) => {
+      const available = await lockActiveClubWalletFunding(tx, op.clubId);
+      if (available < op.amount || await tx.ledgerEntry.count({
+        where: { idempotencyKey: op.idempotencyKey },
+      })) return false;
+      await spendClubWalletFunding(tx, op.clubId, op.amount);
+      await this.wallets.credit(op, tx);
+      return true;
     });
-    return amount;
   }
 
   // ------------------------------------------------------------------ Promo-kod
@@ -89,7 +99,7 @@ export class LoyaltyService {
     const now = this.clock.now();
     const promo = await this.prisma.promoCode.findUnique({
       where: { code },
-      include: { club: { select: { status: true, trialEndsAt: true, name: true } } },
+      include: { club: { select: { status: true, name: true } } },
     });
     // Mavjud emas / nofaol / muddati — bir xil javob (kodlarni taxmin qilishni qiyinlashtiradi)
     const invalid = new NotFoundException("Promo-kod topilmadi yoki muddati o'tgan");
@@ -98,7 +108,7 @@ export class LoyaltyService {
       !promo.isActive ||
       (promo.validFrom && promo.validFrom > now) ||
       (promo.validTo && promo.validTo <= now) ||
-      !isClubUsable(clubAccessState(promo.club, now))
+      promo.club.status !== ClubStatus.ACTIVE
     ) {
       throw invalid;
     }
@@ -111,6 +121,8 @@ export class LoyaltyService {
           WHERE "id" = ${promo.id}::uuid AND ("maxUses" IS NULL OR "usedCount" < "maxUses")`;
         if (bumped !== 1) throw new ConflictException('Promo-kod limiti tugagan');
         await tx.promoRedemption.create({ data: { promoId: promo.id, userId } });
+        await lockActiveClubWalletFunding(tx, promo.clubId);
+        await spendClubWalletFunding(tx, promo.clubId, promo.amount);
         return this.wallets.credit(
           {
             walletId: wallet.id,
@@ -215,19 +227,16 @@ export class LoyaltyService {
     this.lastBirthdayCheck = nowMs;
     const now = new Date(nowMs);
     const clubs = await this.prisma.club.findMany({
-      where: { birthdayBonus: { gt: 0n } },
+      where: { birthdayBonus: { gt: 0n }, status: ClubStatus.ACTIVE },
       select: {
         id: true,
         name: true,
         timezone: true,
         birthdayBonus: true,
-        status: true,
-        trialEndsAt: true,
       },
     });
     let given = 0;
     for (const club of clubs) {
-      if (!isClubUsable(clubAccessState(club, now))) continue;
       const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: club.timezone })
         .format(now)
         .split('-')
@@ -245,10 +254,8 @@ export class LoyaltyService {
           )`;
       for (const u of users) {
         const key = 'birthday:' + club.id + ':' + u.id + ':' + y;
-        const exists = await this.prisma.ledgerEntry.count({ where: { idempotencyKey: key } });
-        if (exists) continue;
         try {
-          await this.wallets.credit({
+          const credited = await this.creditBonus({
             walletId: u.walletId,
             amount: club.birthdayBonus,
             type: LedgerType.BIRTHDAY_BONUS,
@@ -256,6 +263,7 @@ export class LoyaltyService {
             clubId: club.id,
             idempotencyKey: key,
           });
+          if (!credited) continue;
           given++;
           void this.notifications.birthday(u.id, club.name, club.birthdayBonus);
         } catch (err) {

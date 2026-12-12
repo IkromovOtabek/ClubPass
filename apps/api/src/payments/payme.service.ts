@@ -353,17 +353,17 @@ export class PaymeService {
     const reason = typeof p.reason === 'number' && Number.isInteger(p.reason) ? p.reason : null;
     const now = this.clock.now();
 
-    if (payment.providerState === State.Created) {
-      await this.prisma.payment.updateMany({
-        where: { id: payment.id, providerState: State.Created },
-        data: {
-          providerState: State.CancelledBeforePerform,
-          status: PaymentStatus.CANCELLED,
-          cancelledAt: now,
-          cancelReason: reason,
-        },
-      });
-    } else if (payment.providerState === State.Performed) {
+    const cancelled = await this.prisma.payment.updateMany({
+      where: { id: payment.id, providerState: State.Created, status: PaymentStatus.PENDING },
+      data: {
+        providerState: State.CancelledBeforePerform,
+        status: PaymentStatus.CANCELLED,
+        cancelledAt: now,
+        cancelReason: reason,
+      },
+    });
+    // Perform shu orada yakunlangan bo'lsa ham, qaytarish shartli va atomik bajariladi.
+    if (cancelled.count === 0) {
       try {
         await this.payments.reverse(
           payment.id,

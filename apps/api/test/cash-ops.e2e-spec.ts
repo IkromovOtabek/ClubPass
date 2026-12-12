@@ -47,6 +47,30 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
     return { club, owner, cashier, base: '/clubs/' + club.id };
   }
 
+  it('smena yopilishi va razmen birga kelganda hisobotdagi summa yozuvlarga mos', async () => {
+    const { cashier, base } = await setup();
+    const shift = await http
+      .post(base + '/shifts')
+      .set(cashier)
+      .send({ openingCash: '0' })
+      .expect(201);
+    const [closed, deposit] = await Promise.all([
+      http
+        .post(base + '/shifts/' + shift.body.id + '/close')
+        .set(cashier)
+        .send({ countedCash: '0', note: 'Naqd qoldiq sanaldi' }),
+      http
+        .post(base + '/shifts/current/deposit')
+        .set(cashier)
+        .send({ amount: '100000', reason: 'Razmen' }),
+    ]);
+    expect(closed.status).toBe(200);
+    expect([200, 201, 409]).toContain(deposit.status);
+    const saved = await prisma.cashShift.findUniqueOrThrow({ where: { id: shift.body.id } });
+    const moves = await prisma.cashMovement.findMany({ where: { shiftId: saved.id } });
+    expect(saved.expectedCash).toBe(moves.reduce((sum, m) => sum + m.amount, 0n));
+  });
+
   it("pul qo'shish/olish kutilgan naqdga kiradi, olish faqat egasi/admin va qoldiqdan oshmaydi", async () => {
     const { owner, cashier, base } = await setup();
     // Smenasiz — rad
@@ -132,7 +156,7 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
     ).rejects.toThrow();
   });
 
-  it("hamyonni tuzatish: faqat egasi/admin, sabab bilan, takroriy so'rov bir marta, manfiyda balans yetishi kerak", async () => {
+  it('hamyonga qo‘shimcha mablag‘: mijoz ruxsati, klub zaxirasi va bitta ledger yozuvi', async () => {
     const { club, owner, cashier, base } = await setup();
     const user = await prisma.user.create({
       data: {
@@ -145,6 +169,9 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
     await wallets.credit({ walletId: user.wallet!.id, amount: 100_000n, type: LedgerType.TOPUP });
     const path = base + '/customers/' + user.id + '/adjust';
     const requestId = randomUUID();
+    const tma = { Authorization: 'tma ' + buildInitData({ id: Number(user.telegramId) }) };
+    const consentPath = '/me/wallet/clubs/' + club.id;
+    const credit = { amount: '50000', reason: 'PC buzildi, qaytarildi', requestId };
 
     await http
       .post(path)
@@ -153,41 +180,36 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
       .expect(403);
     await http.post(path).set(owner).send({ amount: '50000', requestId }).expect(400);
     await http.post(path).set(owner).send({ amount: '0', reason: 'X yoq', requestId }).expect(400);
+    await http.post(path).set(owner).send(credit).expect(404);
+    await http.put(consentPath).set(tma).expect(204);
+    await http.post(path).set(owner).send(credit).expect(402);
+    await prisma.club.update({ where: { id: club.id }, data: { walletFundingBalance: 50_000n } });
 
-    const plus = await http
-      .post(path)
-      .set(owner)
-      .send({ amount: '50000', reason: 'PC buzildi, qaytarildi', requestId })
-      .expect(201);
+    const plus = await http.post(path).set(owner).send(credit).expect(201);
     expect(plus.body.customer.balance).toBe('150000');
     // Takroriy bosish — ikkinchi marta qo'shilmaydi
-    await http
-      .post(path)
-      .set(owner)
-      .send({ amount: '50000', reason: 'PC buzildi, qaytarildi', requestId })
-      .expect(201);
-    const minus = await http
-      .post(path)
-      .set(owner)
-      .send({ amount: '-30000', reason: "Noto'g'ri to'ldirish", requestId: randomUUID() })
-      .expect(201);
-    expect(minus.body.customer.balance).toBe('120000');
+    await http.post(path).set(owner).send(credit).expect(201);
     await http
       .post(path)
       .set(owner)
       .send({ amount: '-999999', reason: 'Ushlab qolish', requestId: randomUUID() })
-      .expect(402);
+      .expect(403);
+    await http.delete(consentPath).set(tma).expect(204);
+    await http.post(path).set(owner).send(credit).expect(404);
 
     const entries = await prisma.ledgerEntry.findMany({
       where: { walletId: user.wallet!.id, type: LedgerType.MANUAL },
       orderBy: { createdAt: 'asc' },
     });
-    expect(entries.map((e) => e.amount)).toEqual([50_000n, -30_000n]);
+    expect(entries.map((e) => e.amount)).toEqual([50_000n]);
     expect(entries.every((e) => e.clubId === club.id)).toBe(true);
+    expect(
+      (await prisma.club.findUniqueOrThrow({ where: { id: club.id } })).walletFundingBalance,
+    ).toBe(0n);
     const audit = await prisma.auditLog.count({
       where: { clubId: club.id, action: 'customers.adjust', suspicious: true },
     });
-    expect(audit).toBe(3);
+    expect(audit).toBe(2);
   });
 
   it("import: mijozlar va balanslar (faqat egasi, qayta yuborish bir marta); egasi Telegram orqali raqamini tasdiqlasa balans o'tadi", async () => {
@@ -214,6 +236,13 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
       .set(owner)
       .send({ ...body, rows: [body.rows[0], body.rows[0]] })
       .expect(400);
+    await http
+      .post(base + '/customers/import')
+      .set(owner)
+      .send(body)
+      .expect(402);
+    expect(await prisma.user.count({ where: { phone: { in: [phoneA, phoneB] } } })).toBe(0);
+    await prisma.club.update({ where: { id: club.id }, data: { walletFundingBalance: 500_000n } });
     const first = await http
       .post(base + '/customers/import')
       .set(owner)
@@ -221,8 +250,6 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
       .expect(201);
     expect(first.body).toEqual({
       total: 2,
-      created: 2,
-      existing: 0,
       credited: 1,
       totalCredited: '500000',
     });
@@ -232,7 +259,7 @@ describe("Kassa: pul olish/qo'shish, Z-hisobot, balansni tuzatish (e2e)", () => 
       .set(owner)
       .send(body)
       .expect(201);
-    expect(again.body).toMatchObject({ created: 0, existing: 2, credited: 0, totalCredited: '0' });
+    expect(again.body).toEqual({ total: 2, credited: 0, totalCredited: '0' });
 
     const imported = await prisma.user.findUniqueOrThrow({
       where: { phone: phoneA },

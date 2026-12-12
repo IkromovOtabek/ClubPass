@@ -15,6 +15,7 @@ import type { Namespace } from 'socket.io';
 
 export const pcRoom = (pcId: string) => 'pc:' + pcId;
 export const clubRoom = (clubId: string) => 'club:' + clubId;
+export const adminUserRoom = (userId: string) => 'admin:' + userId;
 /** Agent namespace'idagi klub xonasi (klub sozlamasini barcha agentlarga yuborish uchun) */
 export const clubAgentsRoom = (clubId: string) => 'club-agents:' + clubId;
 
@@ -27,6 +28,7 @@ export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
   private agentNs?: Namespace;
   private adminNs?: Namespace;
+  adminAccessRevision = 0;
   /** pcId → socket.id */
   private readonly agents = new Map<string, string>();
 
@@ -36,6 +38,16 @@ export class RealtimeService {
 
   bindAdminNamespace(ns: Namespace): void {
     this.adminNs = ns;
+  }
+
+  disconnectAdminUser(userId: string): void {
+    this.adminAccessRevision++;
+    this.adminNs?.in(adminUserRoom(userId)).disconnectSockets();
+  }
+
+  disconnectClubAdmins(clubId: string): void {
+    this.adminAccessRevision++;
+    this.adminNs?.in(clubRoom(clubId)).disconnectSockets();
   }
 
   /** Yangi ulanishni ro'yxatga oladi; shu PC'ning eski ulanishi bo'lsa — uni uzadi. */

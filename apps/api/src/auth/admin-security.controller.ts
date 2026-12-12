@@ -13,6 +13,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import {
   panelUnlockSchema,
@@ -20,12 +21,14 @@ import {
   setPasswordSchema,
   totpDisableSchema,
   totpEnableSchema,
+  totpSetupSchema,
   type PanelUnlockInput,
   type SetPinInput,
   type SetPasswordInput,
   type TotpDisableInput,
   type TotpEnableInput,
   type TotpSetupResult,
+  type TotpSetupInput,
 } from '@clubpass/shared';
 import { AuditService } from '../audit/audit.service';
 import { clientIp } from '../common/client-ip';
@@ -33,7 +36,9 @@ import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
 import type { AdminPrincipal } from './auth.types';
+import { AdminTokensService } from './admin-tokens.service';
 import { AdminAuth, CurrentAdmin, MANAGERS } from './decorators';
 import { LoginLockService } from './login-lock.service';
 import { hashPassword, verifyPassword } from './password';
@@ -56,6 +61,8 @@ export class AdminSecurityController {
     private readonly clock: ClockService,
     private readonly lock: LoginLockService,
     private readonly audit: AuditService,
+    private readonly tokens: AdminTokensService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   private get appSecret() {
@@ -103,14 +110,21 @@ export class AdminSecurityController {
   @Post('2fa/setup')
   @HttpCode(HttpStatus.OK)
   @AdminAuth()
-  async setup(@CurrentAdmin() admin: AdminPrincipal): Promise<TotpSetupResult> {
+  @ApiZodBody(totpSetupSchema)
+  async setup(
+    @Req() req: Request,
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(totpSetupSchema)) body: TotpSetupInput,
+  ): Promise<TotpSetupResult> {
     const u = await this.user(admin.userId);
     if (u.totpEnabledAt) throw new ConflictException('2FA allaqachon yoqilgan');
+    await this.checkPassword(u, body.password, ipOf(req));
     const secret = generateTotpSecret();
-    await this.prisma.user.update({
-      where: { id: u.id },
+    const updated = await this.prisma.user.updateMany({
+      where: { id: u.id, adminAuthVersion: admin.version, totpEnabledAt: null },
       data: { totpPendingSecret: encryptSecret(secret, this.appSecret) },
     });
+    if (!updated.count) throw new ConflictException("Xavfsizlik sozlamalari o'zgargan");
     return { secret, otpauthUrl: otpauthUrl(secret, u.login ?? u.id) };
   }
 
@@ -129,21 +143,21 @@ export class AdminSecurityController {
     const secret = decryptSecret(u.totpPendingSecret, this.appSecret);
     const step = verifyTotp(secret, body.code, this.clock.now(), null);
     if (step === null) throw new UnauthorizedException("Kod noto'g'ri");
-    await this.prisma.user.update({
-      where: { id: u.id },
-      data: {
+    const accessToken = await this.rotate(
+      admin, { totpEnabledAt: null, totpPendingSecret: u.totpPendingSecret },
+      {
         totpSecret: u.totpPendingSecret,
         totpPendingSecret: null,
         totpEnabledAt: this.clock.now(),
         totpLastStep: step,
       },
-    });
+    );
     await this.audit.recordForUser(u.id, {
       actorId: u.id,
       action: 'auth.twoFactorEnabled',
       ip: ipOf(req),
     });
-    return { twoFactorEnabled: true };
+    return { twoFactorEnabled: true, accessToken };
   }
 
   @Post('2fa/disable')
@@ -171,17 +185,17 @@ export class AdminSecurityController {
       u.totpLastStep,
     );
     if (step === null) throw new UnauthorizedException("Kod noto'g'ri");
-    await this.prisma.user.update({
-      where: { id: u.id },
-      data: { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, totpLastStep: null },
-    });
+    const accessToken = await this.rotate(
+      admin, { totpSecret: u.totpSecret, totpLastStep: u.totpLastStep },
+      { totpSecret: null, totpPendingSecret: null, totpEnabledAt: null, totpLastStep: null },
+    );
     await this.audit.recordForUser(u.id, {
       actorId: u.id,
       action: 'auth.twoFactorDisabled',
       ip: ipOf(req),
       suspicious: true,
     });
-    return { twoFactorEnabled: false };
+    return { twoFactorEnabled: false, accessToken };
   }
 
   @Put('pin')
@@ -218,9 +232,9 @@ export class AdminSecurityController {
   ) {
     const u = await this.user(admin.userId);
     await this.checkPassword(u, body.password, ipOf(req));
-    await this.prisma.user.update({
-      where: { id: u.id },
-      data: { passwordHash: await hashPassword(body.newPassword) },
+    const accessToken = await this.rotate(admin, { passwordHash: u.passwordHash }, {
+      passwordHash: await hashPassword(body.newPassword),
+      totpPendingSecret: null,
     });
     await this.lock.reset('login:' + (u.login ?? u.id).toLowerCase());
     await this.audit.recordForUser(u.id, {
@@ -228,7 +242,21 @@ export class AdminSecurityController {
       action: 'auth.passwordChanged',
       ip: ipOf(req),
     });
-    return { ok: true };
+    return { ok: true, accessToken };
+  }
+
+  private async rotate(
+    admin: AdminPrincipal,
+    where: Prisma.UserWhereInput,
+    data: Prisma.UserUpdateManyMutationInput,
+  ): Promise<string> {
+    const updated = await this.prisma.user.updateMany({
+      where: { ...where, id: admin.userId, adminAuthVersion: admin.version },
+      data: { ...data, adminAuthVersion: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new ConflictException("Xavfsizlik sozlamalari o'zgargan");
+    this.realtime.disconnectAdminUser(admin.userId);
+    return this.tokens.issue(admin.userId, admin.version + 1);
   }
 
   /**

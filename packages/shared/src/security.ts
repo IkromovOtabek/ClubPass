@@ -27,6 +27,9 @@ export type AdminTwoFactorInput = z.infer<typeof adminTwoFactorSchema>;
 export const totpEnableSchema = z.object({ code: totpCode });
 export type TotpEnableInput = z.infer<typeof totpEnableSchema>;
 
+export const totpSetupSchema = z.object({ password: z.string().min(1).max(128) });
+export type TotpSetupInput = z.infer<typeof totpSetupSchema>;
+
 export const totpDisableSchema = z.object({
   password: z.string().min(1).max(128),
   code: totpCode,

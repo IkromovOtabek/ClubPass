@@ -11,6 +11,7 @@ import {
   LedgerType,
   PcStatus,
   Prisma,
+  SessionCashActionKind,
   SessionPayMode,
   SessionStatus,
   type Session,
@@ -29,8 +30,9 @@ import {
   roundUpTo,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
-import type { Booking, Package } from '@prisma/client';
+import type { Booking, Club, Package } from '@prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
+import { ShiftsService } from '../cash/shifts.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isPackageAvailable, packageMinutes } from './package-timing';
 import { ClockService } from '../infra/infra.module';
@@ -49,11 +51,6 @@ import {
 
 const MINUTE_MS = 60_000;
 /**
- * Navbatdagi daqiqa paidUntil'dan shuncha oldin yechiladi — agent yangi paidUntil'ni o'z vaqtida oladi
- * (tick oralig'i, tarmoq kechikishi va qisqa uzilishlar uchun zaxira bilan).
- */
-export const CHARGE_LEAD_MS = 15_000;
-/**
  * Agent uzilgan bo'lsa yechim to'xtaydi (PC paidUntil'da o'zi qulflanadi), sessiya esa ochiq turadi:
  * qisqa uzilish yoki router qayta yuklanishi mijoz vaqtini yo'qotmasin. paidUntil'dan shuncha
  * o'tib ham qaytmasa — AGENT_OFFLINE.
@@ -63,6 +60,13 @@ export const OFFLINE_END_MS = 3 * 60_000;
 export const BOOT_GRACE_MS = 90_000;
 
 export type ChargeResult = 'charged' | 'not_due' | 'ended' | 'skipped';
+
+type CashSessionChange = {
+  requestId?: string;
+  minutes?: number;
+  amount?: bigint;
+  reason?: string;
+};
 
 @Injectable()
 export class SessionsService {
@@ -77,12 +81,24 @@ export class SessionsService {
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
     private readonly loyalty: LoyaltyService,
+    private readonly shifts: ShiftsService,
   ) {
     this.bootedAt = this.clock.now().getTime();
   }
 
   /** Servis yaratilgan payt (BOOT_GRACE_MS uchun). */
   private readonly bootedAt: number;
+
+  /** Klub holati hisob yozuvi bilan birga o'qiladi. Suspend va yechim ketma-ket bajariladi. */
+  private async lockClub(tx: Prisma.TransactionClient, clubId: string) {
+    const [club] = await tx.$queryRaw<
+      Pick<Club, 'status' | 'trialEndsAt' | 'timezone' | 'cashRounding'>[]
+    >`
+      SELECT "status", "trialEndsAt", "timezone", "cashRounding"
+      FROM "Club" WHERE "id" = ${clubId}::uuid FOR SHARE`;
+    if (!club) throw new NotFoundException('Klub topilmadi');
+    return club;
+  }
 
   /**
    * Bron tekshiruvi: PC ushlab turish oynasida bo'lsa — faqat bron egasi (Mini App bronida
@@ -259,6 +275,10 @@ export class SessionsService {
     let balanceAfter: bigint;
     try {
       ({ session, balanceAfter } = await this.prisma.$transaction(async (tx) => {
+        const club = await this.lockClub(tx, ctx.pc.clubId);
+        if (!isClubUsable(clubAccessState(club, this.clock.now()))) {
+          throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
+        }
         const locked = await tx.pc.updateMany({
           where: { id: pcId, status: PcStatus.IDLE },
           data: { status: PcStatus.IN_USE },
@@ -332,6 +352,7 @@ export class SessionsService {
       /** Bepul (cheksiz): har daqiqa 0 so'm, tarif shart emas */
       free?: boolean;
     } = {},
+    onStarted?: (tx: Prisma.TransactionClient, session: Session) => Promise<void>,
   ) {
     const ctx = await this.loadStartContext(pcId);
     const free = prepaid.free === true;
@@ -359,10 +380,17 @@ export class SessionsService {
     const pkg = prepaid.packageId && !free ? this.pickPackage(ctx, prepaid.packageId) : null;
     if (pkg) prepaidMinutes = pkg.minutes;
     const perMinute = free ? 0n : ctx.perMinute;
-    const firstCharge = pkg ? pkg.price : perMinute;
+    const firstCharge = pkg?.price ?? (free ? 0n : (prepaid.prepaidAmount ?? perMinute));
     const firstMinutes = pkg ? pkg.minutes : 1;
+    const cashPrepaidMinutesLeft =
+      !free && !pkg && prepaid.prepaidAmount !== undefined ? prepaidMinutes! - 1 : 0;
 
     const session = await this.prisma.$transaction(async (tx) => {
+      await this.shifts.lockOpen(tx, ctx.pc.clubId, shiftId);
+      const club = await this.lockClub(tx, ctx.pc.clubId);
+      if (!isClubUsable(clubAccessState(club, this.clock.now()))) {
+        throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
+      }
       const locked = await tx.pc.updateMany({
         where: { id: pcId, status: PcStatus.IDLE },
         data: { status: PcStatus.IN_USE },
@@ -376,6 +404,7 @@ export class SessionsService {
           shiftId,
           prepaidMinutes,
           prepaidAmount: pkg ? pkg.price : free ? null : (prepaid.prepaidAmount ?? null),
+          cashPrepaidMinutesLeft,
           tariffId: tariff?.id ?? null,
           isFree: free,
           clubId: ctx.pc.clubId,
@@ -389,10 +418,13 @@ export class SessionsService {
       });
       // Admin bron bo'yicha ochdi (Mini App bronining depoziti mijoz hamyoniga qaytadi)
       if (reservation) await this.bookings.consumeForSession(tx, reservation, created.id);
+      await onStarted?.(tx, created);
       return created;
     });
     // Ekrandagi QR endi kerak emas
-    await this.qr.revokeForPc(pcId);
+    void this.qr
+      .revokeForPc(pcId)
+      .catch((err) => this.logger.warn('QR bekor qilinmadi: ' + String(err)));
     this.realtime.toAgent(
       pcId,
       ServerToAgentEvent.SessionStart,
@@ -527,15 +559,8 @@ export class SessionsService {
    * Naqd sessiyaga vaqt qo'shish (mijoz qo'shimcha pul berdi). Faqat vaqti belgilangan
    * (prepaidMinutes) sessiyalar uchun — "Chiqish"gacha sessiyada cheklov yo'q.
    */
-  async addTime(pcId: string, input: { minutes?: number; amount?: bigint }): Promise<Session> {
-    const active = await this.activeOnPc(pcId);
-    const s = await this.prisma.$transaction(async (tx) => {
-      const cur = await this.lockActive(tx, active.id);
-      if (cur.payMode !== SessionPayMode.CASH) {
-        throw new ConflictException(
-          "Hamyon sessiyasiga vaqt qo'shilmaydi — mijoz balansini to'ldiring",
-        );
-      }
+  async addTime(pcId: string, input: CashSessionChange): Promise<Session> {
+    return this.changeCashSession(pcId, SessionCashActionKind.ADD_TIME, input, async (tx, cur) => {
       if (cur.prepaidMinutes === null) {
         throw new ConflictException(
           "Bu sessiya vaqtsiz («Chiqish»gacha) — vaqt qo'shish shart emas",
@@ -556,13 +581,14 @@ export class SessionsService {
           prepaidMinutes: cur.prepaidMinutes + minutes,
           ...(input.amount !== undefined && {
             prepaidAmount: (cur.prepaidAmount ?? 0n) + input.amount,
+            ...(cur.cashPrepaidMinutesLeft !== null && {
+              cashPrepaidMinutesLeft: { increment: minutes },
+              totalCharged: { increment: input.amount },
+            }),
           }),
         },
       });
     });
-    if (!s.pausedAt) await this.resyncAgent(s);
-    this.emitSession(s);
-    return s;
   }
 
   /**
@@ -590,35 +616,71 @@ export class SessionsService {
   }
 
   /**
-   * Qo'shimcha to'lov (jarima): sessiya summasiga qo'shiladi. Hamyon sessiyasida darhol
-   * hamyondan yechiladi (yetmasa 402); naqdda — sessiya yopilganda smenaga.
+   * Naqd jarima sessiya summasiga qo'shiladi va sessiya yopilganda smenaga tushadi.
    */
-  async addPenalty(pcId: string, amount: bigint): Promise<Session> {
-    const active = await this.activeOnPc(pcId);
-    const s = await this.prisma.$transaction(async (tx) => {
-      const cur = await this.lockActive(tx, active.id);
-      if (cur.payMode === SessionPayMode.WALLET) {
-        const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: cur.userId! } });
-        await this.wallets.debit(
-          {
-            walletId: wallet.id,
-            amount,
-            type: LedgerType.SESSION_CHARGE,
-            refId: cur.id,
-            clubId: cur.clubId,
-            idempotencyKey: 'session:' + cur.id + ':penalty:' + randomUUID(),
-          },
-          tx,
-        );
-      }
-      return tx.session.update({
+  async addPenalty(
+    pcId: string,
+    input: { amount: bigint; reason: string; requestId?: string },
+  ): Promise<Session> {
+    return this.changeCashSession(pcId, SessionCashActionKind.PENALTY, input, (tx, cur) =>
+      tx.session.update({
         where: { id: cur.id },
-        data: { totalCharged: { increment: amount }, penaltyTotal: { increment: amount } },
-      });
+        data: {
+          totalCharged: { increment: input.amount },
+          penaltyTotal: { increment: input.amount },
+        },
+      }),
+    );
+  }
+
+  private async changeCashSession(
+    pcId: string,
+    kind: SessionCashActionKind,
+    input: CashSessionChange,
+    change: (tx: Prisma.TransactionClient, cur: Session) => Promise<Session>,
+  ): Promise<Session> {
+    const { requestId, amount, minutes, reason } = input;
+    const active = await this.activeOnPc(pcId);
+    const { session, applied } = await this.prisma.$transaction(async (tx) => {
+      if (requestId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'cash-session-action:' + requestId}))`;
+        const previous = await tx.sessionCashAction.findUnique({
+          where: { requestId },
+          include: { session: true },
+        });
+        if (previous) {
+          if (
+            previous.session.pcId !== pcId || previous.kind !== kind ||
+            previous.amount !== (amount ?? null) || previous.minutes !== (minutes ?? null) ||
+            previous.reason !== (reason ?? null)
+          ) {
+            throw new ConflictException('So‘rov kaliti boshqa amal uchun ishlatilgan');
+          }
+          return { session: previous.session, applied: false };
+        }
+      }
+
+      const club = await this.lockClub(tx, active.clubId);
+      if (!isClubUsable(clubAccessState(club, this.clock.now()))) {
+        throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
+      }
+      const cur = await this.lockActive(tx, active.id);
+      if (cur.payMode !== SessionPayMode.CASH) {
+        throw new ConflictException('Bu amal faqat naqd sessiyada mumkin');
+      }
+      const session = await change(tx, cur);
+      if (requestId) {
+        await tx.sessionCashAction.create({
+          data: { requestId, sessionId: cur.id, kind, amount, minutes, reason },
+        });
+      }
+      return { session, applied: true };
     });
-    if (!s.pausedAt) await this.resyncAgent(s);
-    this.emitSession(s);
-    return s;
+    if (applied) {
+      if (!session.pausedAt) await this.resyncAgent(session);
+      this.emitSession(session);
+    }
+    return session;
   }
 
   // ---------------------------------------------------------------- Umumiy
@@ -636,29 +698,42 @@ export class SessionsService {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
       if (rows.length === 0) return null;
-      let s = await tx.session.update({
-        where: { id: sessionId },
-        data: { status, endedAt: this.clock.now(), endReason: reason },
-      });
-      // Naqd: summa klub belgilagan qadamga yuqoriga yaxlitlanadi (mayda pul yo'q)
-      if (s.payMode === SessionPayMode.CASH) {
-        const club = await tx.club.findUniqueOrThrow({
-          where: { id: s.clubId },
-          select: { cashRounding: true },
-        });
-        const rounded = roundUpTo(s.totalCharged, club.cashRounding);
-        if (rounded !== s.totalCharged) {
-          s = await tx.session.update({ where: { id: s.id }, data: { totalCharged: rounded } });
-        }
-      }
-      await tx.pc.updateMany({
-        where: { id: s.pcId, status: PcStatus.IN_USE },
-        data: { status: this.realtime.isAgentOnline(s.pcId) ? PcStatus.IDLE : PcStatus.OFFLINE },
-      });
-      return s;
+      const session = await tx.session.findUniqueOrThrow({ where: { id: sessionId } });
+      return this.finishLocked(tx, session, reason, status);
     });
-    if (!ended) return null;
+    if (ended) await this.afterEnd(ended, reason);
+    return ended;
+  }
 
+  private async finishLocked(
+    tx: Prisma.TransactionClient,
+    session: Session,
+    reason: SessionEndReasonValue,
+    status: SessionStatus = SessionStatus.ENDED,
+  ) {
+    let totalCharged = session.totalCharged;
+    if (session.payMode === SessionPayMode.CASH) {
+      const club = await tx.club.findUniqueOrThrow({
+        where: { id: session.clubId },
+        select: { cashRounding: true },
+      });
+      const received = session.cashPrepaidMinutesLeft !== null ? (session.prepaidAmount ?? 0n) : 0n;
+      totalCharged = received + roundUpTo(totalCharged - received, club.cashRounding);
+    }
+    const ended = await tx.session.update({
+      where: { id: session.id },
+      data: { status, endedAt: this.clock.now(), endReason: reason, totalCharged },
+    });
+    await tx.pc.updateMany({
+      where: { id: session.pcId, status: PcStatus.IN_USE },
+      data: {
+        status: this.realtime.isAgentOnline(session.pcId) ? PcStatus.IDLE : PcStatus.OFFLINE,
+      },
+    });
+    return ended;
+  }
+
+  private async afterEnd(ended: Session, reason: SessionEndReasonValue) {
     this.realtime.toAgent(ended.pcId, ServerToAgentEvent.SessionEnd, {
       sessionId: ended.id,
       reason,
@@ -666,11 +741,12 @@ export class SessionsService {
     const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: ended.pcId } });
     this.emitPc(pc.id, pc.clubId, pc.status, pc.lastSeenAt);
     this.emitSession(ended);
-    if (pc.status === PcStatus.IDLE) await this.reissueQr(pc.id);
+    if (pc.status === PcStatus.IDLE && reason !== SessionEndReason.ClubBlocked) {
+      await this.reissueQr(pc.id);
+    }
     // Keshbek: hamyon sessiyasida asosiy hisobdan sarflanganining klub belgilagan ulushi
     if (ended.userId) await this.loyalty.cashbackForSession(ended.id);
     void this.notifications.sessionEnded(ended);
-    return ended;
   }
 
   /**
@@ -678,125 +754,109 @@ export class SessionsService {
    * Balans yetmasa — NO_BALANCE, agent uzilgan bo'lsa — AGENT_OFFLINE bilan yopadi.
    */
   async chargeNextMinute(sessionId: string): Promise<ChargeResult> {
-    const now = this.clock.now();
-    let outcome:
-      | { kind: 'skip' | 'not_due' | 'offline' | 'no_balance' | 'prepaid_over' }
-      | { kind: 'charged'; session: Session; balance: bigint; agentKeyHash: string };
-    try {
-      outcome = await this.prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<{ id: string }[]>`
-          SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
-        if (rows.length === 0) return { kind: 'skip' as const };
-        const s = await tx.session.findUniqueOrThrow({
-          where: { id: sessionId },
-          include: { pc: { select: { agentKeyHash: true } } },
-        });
-
-        // Pauza: billing to'xtagan (davom ettirilganda paidUntil suriladi)
-        if (s.pausedAt) return { kind: 'not_due' as const };
-        const msToPaidUntil = s.paidUntil.getTime() - now.getTime();
-        if (msToPaidUntil > CHARGE_LEAD_MS) return { kind: 'not_due' as const };
-        if (!this.realtime.isAgentOnline(s.pcId)) {
-          // Agent uzilgan: yechilmaydi (PC paidUntil'da o'zi qulflanadi). Uzoq qaytmasa — yopiladi.
-          const overdue = -msToPaidUntil > OFFLINE_END_MS;
-          const booted = now.getTime() - this.bootedAt > BOOT_GRACE_MS;
-          return { kind: overdue && booted ? ('offline' as const) : ('not_due' as const) };
-        }
-        // paidUntil o'tib ketgan (uzilish, server to'xtagani yoki kech tick) — agent o'sha paytdan beri
-        // qulf edi. Mijoz o'ynamagan oraliq uchun pul olinmaydi: keyingi daqiqa hozirdan boshlanadi.
-        const gapMs = Math.max(0, -msToPaidUntil);
-        const base = gapMs > 0 ? now : s.paidUntil;
-
-        const minute = s.chargedMinutes + 1;
-        // Daqiqa boshida (paidUntil) amal qiladigan tarif: kunduzgi ↔ tungi oyna sessiya o'rtasida
-        // almashsa, keyingi daqiqalar yangi narxda. Tarif topilmasa — oldingi narx saqlanadi.
-        const pcInfo = await tx.pc.findUniqueOrThrow({
-          where: { id: s.pcId },
-          select: {
-            club: { select: { timezone: true } },
-            zone: { select: { tariffs: { where: { isActive: true } } } },
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const active = await tx.session.findFirst({
+        where: { id: sessionId, status: SessionStatus.ACTIVE },
+        select: { clubId: true },
+      });
+      if (!active) return { kind: 'skipped' as const };
+      const club = await this.lockClub(tx, active.clubId);
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Session" WHERE "id" = ${sessionId}::uuid AND "status" = 'ACTIVE' FOR UPDATE`;
+      if (rows.length === 0) return { kind: 'skipped' as const };
+      const s = await tx.session.findUniqueOrThrow({
+        where: { id: sessionId },
+        include: {
+          pc: {
+            select: {
+              agentKeyHash: true,
+              zone: { include: { tariffs: { where: { isActive: true } } } },
+            },
           },
-        });
-        // Bepul (cheksiz) sessiya tarifga bog'liq emas — narx doim 0
-        const tariff = s.isFree
-          ? null
-          : selectTariff(pcInfo.zone.tariffs, base, pcInfo.club.timezone);
-        // Chegirma tarif narxiga qo'llanadi (s.pricePerMinute allaqachon chegirmali)
-        const tariffPrice = tariff
-          ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
-          : s.pricePerMinute;
-        const tariffId = tariff?.id ?? s.tariffId;
-        // Xodim bergan bepul daqiqa — 0 so'm (narx ko'rsatkichi tarifniki bo'lib qoladi)
-        const free = s.freeMinutesLeft > 0 || s.isFree;
-        const price = free ? 0n : tariffPrice;
-        let balance = 0n;
-        if (s.payMode === SessionPayMode.CASH) {
-          // Naqd: hamyon yo'q — daqiqa faqat hisoblanadi (summa smena yopilganda kassaga)
-          if (s.prepaidMinutes !== null && s.chargedMinutes >= s.prepaidMinutes) {
-            return { kind: 'prepaid_over' as const };
-          }
-        } else if (free) {
-          const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
+        },
+      });
+      const now = this.clock.now();
+      const finish = async (reason: SessionEndReasonValue) => ({
+        kind: 'ended' as const,
+        session: await this.finishLocked(tx, s, reason),
+        reason,
+      });
+      if (!isClubUsable(clubAccessState(club, now))) return finish(SessionEndReason.ClubBlocked);
+      if (s.pausedAt || now < s.paidUntil) return { kind: 'not_due' as const };
+
+      const gapMs = now.getTime() - s.paidUntil.getTime();
+      if (!this.realtime.isAgentOnline(s.pcId)) {
+        const overdue = gapMs > OFFLINE_END_MS;
+        const booted = now.getTime() - this.bootedAt > BOOT_GRACE_MS;
+        return overdue && booted
+          ? finish(SessionEndReason.AgentOffline)
+          : { kind: 'not_due' as const };
+      }
+      if (s.prepaidMinutes !== null && s.chargedMinutes >= s.prepaidMinutes) {
+        return finish(SessionEndReason.PrepaidOver);
+      }
+
+      // Agent paidUntil'da qulflanadi. Kechikkan tick uchun faqat hozirdan keyingi daqiqa olinadi.
+      const minute = s.chargedMinutes + 1;
+      const tariff = s.isFree ? null : selectTariff(s.pc.zone.tariffs, now, club.timezone);
+      const tariffPrice = tariff
+        ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
+        : s.pricePerMinute;
+      const free = s.freeMinutesLeft > 0 || s.isFree;
+      const cashPrepaid = !free && (s.cashPrepaidMinutesLeft ?? 0) > 0;
+      const price = free || cashPrepaid ? 0n : tariffPrice;
+      let balance = 0n;
+      if (s.payMode === SessionPayMode.WALLET) {
+        const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
+        if (free) {
           balance = wallet.balance + wallet.bonusBalance;
         } else {
-          const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: s.userId! } });
-          // Avval bonus, keyin asosiy hisob; agentga umumiy balans
-          const r = await this.wallets.charge(
-            {
-              walletId: wallet.id,
-              amount: price,
-              type: LedgerType.SESSION_CHARGE,
-              refId: s.id,
-              clubId: s.clubId,
-              idempotencyKey: 'session:' + s.id + ':min:' + minute,
-            },
-            tx,
-          );
-          balance = r.balance + r.bonusBalance;
+          try {
+            const r = await this.wallets.charge(
+              {
+                walletId: wallet.id,
+                amount: price,
+                type: LedgerType.SESSION_CHARGE,
+                refId: s.id,
+                clubId: s.clubId,
+                idempotencyKey: 'session:' + s.id + ':min:' + minute,
+              },
+              tx,
+            );
+            balance = r.balance + r.bonusBalance;
+          } catch (err) {
+            if (!(err instanceof InsufficientFundsException)) throw err;
+            return finish(SessionEndReason.NoBalance);
+          }
         }
-        const updated = await tx.session.update({
-          where: { id: s.id },
-          data: {
-            chargedMinutes: minute,
-            paidUntil: new Date(base.getTime() + MINUTE_MS),
-            totalCharged: { increment: price },
-            // Qulf turgan oraliq o'ynalgan vaqtga qo'shilmasin (agent: startedAt + pausedMs)
-            ...(gapMs > 0 && { pausedMs: { increment: gapMs } }),
-            pricePerMinute: tariffPrice,
-            tariffId,
-            ...(s.freeMinutesLeft > 0 && { freeMinutesLeft: { decrement: 1 } }),
-          },
-        });
-        return {
-          kind: 'charged' as const,
-          session: updated,
-          balance,
-          agentKeyHash: s.pc.agentKeyHash ?? '',
-        };
+      }
+      const updated = await tx.session.update({
+        where: { id: s.id },
+        data: {
+          chargedMinutes: minute,
+          paidUntil: new Date(now.getTime() + MINUTE_MS),
+          totalCharged: { increment: price },
+          // Qulf turgan oraliq o'ynalgan vaqtga qo'shilmaydi.
+          ...(gapMs > 0 && { pausedMs: { increment: gapMs } }),
+          pricePerMinute: tariffPrice,
+          tariffId: tariff?.id ?? s.tariffId,
+          ...(s.freeMinutesLeft > 0 && { freeMinutesLeft: { decrement: 1 } }),
+          ...(cashPrepaid && { cashPrepaidMinutesLeft: { decrement: 1 } }),
+        },
       });
-    } catch (err) {
-      if (!(err instanceof InsufficientFundsException)) throw err;
-      outcome = { kind: 'no_balance' };
-    }
+      return {
+        kind: 'charged' as const,
+        session: updated,
+        balance,
+        agentKeyHash: s.pc.agentKeyHash ?? '',
+      };
+    });
 
-    switch (outcome.kind) {
-      case 'skip':
-        return 'skipped';
-      case 'not_due':
-        return 'not_due';
-      case 'offline':
-        await this.end(sessionId, SessionEndReason.AgentOffline);
-        return 'ended';
-      case 'no_balance':
-        await this.end(sessionId, SessionEndReason.NoBalance);
-        return 'ended';
-      case 'prepaid_over':
-        await this.end(sessionId, SessionEndReason.PrepaidOver);
-        return 'ended';
-      case 'charged':
-        await this.afterCharge(outcome.session, outcome.balance, outcome.agentKeyHash);
-        return 'charged';
+    if (outcome.kind === 'ended') await this.afterEnd(outcome.session, outcome.reason);
+    if (outcome.kind === 'charged') {
+      await this.afterCharge(outcome.session, outcome.balance, outcome.agentKeyHash);
     }
+    return outcome.kind;
   }
 
   /** Agentga yangi paidUntil, admin'ga yangilanish, kerak bo'lsa ogohlantirish. */

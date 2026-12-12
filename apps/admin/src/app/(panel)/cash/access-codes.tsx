@@ -42,8 +42,7 @@ export function CodeDialog({ code, onClose }: { code: AccessCodeCreated; onClose
 }
 
 /**
- * Kassa: Telegram'i yo'q mijozga naqd kirish kodi. Pul hozir olinadi (smenaga), mijoz istalgan
- * bo'sh kompyuterda "Kod bilan kirish"da kiritadi. Ishlatilmagan naqd kod smenani yopishga to'sqinlik qiladi.
+ * Naqd kirish kodi. To'lov mijoz kodni ishlatib, sessiyasi ochilganda smenaga yoziladi.
  */
 export function AccessCodesCard({
   hasShift,
@@ -176,13 +175,11 @@ export function AccessCodesCard({
           <li key={c.id} className="flex items-center gap-2 py-2">
             <div className="min-w-0 flex-1">
               <div className="font-medium">
-                {c.kind === 'WALLET'
-                  ? t('codes.wallet')
-                  : c.prepaidAmount
-                    ? formatSum(c.prepaidAmount)
-                    : c.prepaidMinutes
-                      ? formatMinutes(c.prepaidMinutes)
-                      : (pkgName.get(c.packageId ?? '')?.name ?? t('hall.cashMode.package'))}
+                {c.prepaidAmount
+                  ? formatSum(c.prepaidAmount)
+                  : c.prepaidMinutes
+                    ? formatMinutes(c.prepaidMinutes)
+                    : (pkgName.get(c.packageId ?? '')?.name ?? t('hall.cashMode.package'))}
               </div>
               <div className="text-muted-foreground text-xs">
                 {t('codes.until', { time: hm(c.expiresAt) })}

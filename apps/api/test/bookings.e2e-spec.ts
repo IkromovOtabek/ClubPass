@@ -230,7 +230,7 @@ describe('Bron qilish (e2e)', () => {
   });
 
   it('bekor qilish: oldindan — depozit qaytadi, kech — qaytmaydi; kelmasa NO_SHOW', async () => {
-    const { club, zone } = await setup(3);
+    const { club, zone, agentKey } = await setup(3);
     const c = await customer(DEPOSIT * 5n);
 
     const early = await book(c.auth, club.id, zone.id).expect(201);
@@ -263,10 +263,52 @@ describe('Bron qilish (e2e)', () => {
 
     // 18:15 dan keyin kelmadi
     clock.set('2026-12-02T18:16:00+05:00');
+    await connectAgent(agentKey);
     await billing.processDue();
     const ns = await prisma.booking.findUniqueOrThrow({ where: { id: third.body.id } });
     expect(ns.status).toBe('NO_SHOW');
     expect(await balanceOf(c.walletId)).toBe(DEPOSIT * 3n);
+  });
+
+  it("egasi oldin o'yinga kirgan bo'lsa yoki kompyuter o'chiq bo'lsa depozit qaytadi", async () => {
+    const { club, zone, agentKey } = await setup(1);
+    const c = await customer(DEPOSIT * 3n);
+    const onTime = await book(c.auth, club.id, zone.id).expect(201);
+    const offline = await book(c.auth, club.id, zone.id, '2026-12-02T20:00:00+05:00').expect(201);
+    clock.set('2026-12-02T17:40:00+05:00');
+    const agent = await connectAgent(agentKey);
+    const started = await http
+      .post('/sessions/start')
+      .set(c.auth)
+      .send({ token: agent.qr!.token })
+      .expect(201);
+    for (let i = 0; i < 20; i++) {
+      clock.advance(60_000);
+      await billing.processDue();
+    }
+    await http
+      .post('/sessions/' + started.body.id + '/end')
+      .set(c.auth)
+      .expect(200);
+    clock.set('2026-12-02T18:16:00+05:00');
+    await billing.processDue();
+    expect(await prisma.booking.findUniqueOrThrow({ where: { id: onTime.body.id } })).toMatchObject(
+      {
+        status: 'STARTED',
+        sessionId: started.body.id,
+      },
+    );
+
+    agent.disconnect();
+    await prisma.pc.update({ where: { id: started.body.pcId }, data: { status: 'OFFLINE' } });
+    clock.set('2026-12-02T20:16:00+05:00');
+    await billing.processDue();
+    expect(
+      await prisma.booking.findUniqueOrThrow({ where: { id: offline.body.id } }),
+    ).toMatchObject({
+      status: 'CANCELLED',
+    });
+    expect(await balanceOf(c.walletId)).toBe(DEPOSIT * 3n - 21n * PER_MIN);
   });
 
   it("admin: telefon broni depozitsiz, naqd faqat bron bo'yicha ochiladi", async () => {

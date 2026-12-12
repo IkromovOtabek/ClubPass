@@ -70,7 +70,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const clubId = club.id;
     const socket = io(WS_URL + WsNamespace.Admin, {
-      auth: { token: getToken() },
+      auth: (done) => done({ token: getToken() }),
       transports: ['websocket'],
     });
     socket.on('connect', () => {
@@ -78,7 +78,16 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       // Uzilish paytida o'tkazib yuborilgan o'zgarishlar
       void qc.invalidateQueries({ queryKey: clubKey(clubId) });
     });
-    socket.on('disconnect', () => setConnected(false));
+    let reconnect: number | undefined;
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      if (reason === 'io server disconnect') {
+        reconnect = window.setTimeout(() => {
+          void qc.invalidateQueries({ queryKey: ['clubs'] });
+          if (getToken()) socket.connect();
+        }, 1000);
+      }
+    });
 
     socket.on(ServerToAdminEvent.PcStatus, (p: PcStatusPayload) => {
       if (p.clubId !== clubId) return;
@@ -197,6 +206,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
+      window.clearTimeout(reconnect);
       socket.disconnect();
       setConnected(false);
     };

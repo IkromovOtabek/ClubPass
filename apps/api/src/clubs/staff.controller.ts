@@ -26,6 +26,7 @@ import type { AdminPrincipal } from '../auth/auth.types';
 import { hashPassword } from '../auth/password';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
 
 /** Parol hash'i hech qachon javobga chiqmaydi. */
 const staffSelect = {
@@ -43,7 +44,10 @@ const staffSelect = {
 @ApiTags('staff')
 @Controller('clubs/:clubId/staff')
 export class StaffController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   @Get()
   @AdminAuth(...MANAGERS)
@@ -90,13 +94,17 @@ export class StaffController {
     @Body(new ZodValidationPipe(updateStaffSchema)) body: UpdateStaffInput,
   ) {
     const staff = await this.target(clubId, staffId);
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       if (body.firstName !== undefined || body.password !== undefined) {
         await tx.user.update({
           where: { id: staff.userId },
           data: {
             ...(body.firstName !== undefined && { firstName: body.firstName }),
-            ...(body.password !== undefined && { passwordHash: await hashPassword(body.password) }),
+            ...(body.password !== undefined && {
+              passwordHash: await hashPassword(body.password),
+              adminAuthVersion: { increment: 1 },
+              totpPendingSecret: null,
+            }),
           },
         });
       }
@@ -106,6 +114,10 @@ export class StaffController {
         select: staffSelect,
       });
     });
+    if (body.password !== undefined || body.role !== undefined) {
+      this.realtime.disconnectAdminUser(staff.userId);
+    }
+    return updated;
   }
 
   @Delete(':staffId')
@@ -119,6 +131,7 @@ export class StaffController {
     const staff = await this.target(clubId, staffId);
     if (staff.userId === admin.userId) throw new ForbiddenException("O'zingizni o'chira olmaysiz");
     await this.prisma.staff.delete({ where: { id: staffId } });
+    this.realtime.disconnectAdminUser(staff.userId);
   }
 
   /** Shu klubdagi, egasi bo'lmagan xodim */

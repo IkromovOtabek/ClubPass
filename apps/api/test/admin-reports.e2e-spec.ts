@@ -122,9 +122,33 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
 
   describe('kassir', () => {
     it('mijozni telefon, Telegram ID va ism bo‘yicha topadi', async () => {
-      const { auth, base } = await login('CASHIER');
+      const { auth, base, club } = await login('CASHIER');
       const suffix = String(randomInt(1_000_000, 9_999_999));
       const c = await customer('+99890' + suffix, 'Qidiruvbek' + suffix);
+      const trial = await login('OWNER');
+      await prisma.club.update({
+        where: { id: trial.club.id },
+        data: { status: 'TRIAL', trialEndsAt: new Date(Date.now() + 86_400_000) },
+      });
+      const trialSearch = await http
+        .get(trial.base + '/customers')
+        .query({ q: suffix })
+        .set(trial.auth)
+        .expect(403);
+      expect(trialSearch.body.code).toBe('CLUB_WALLET_DISABLED');
+      expect(
+        (
+          await http
+            .get(base + '/customers')
+            .query({ q: suffix })
+            .set(auth)
+            .expect(200)
+        ).body,
+      ).toEqual([]);
+      await http
+        .put('/me/wallet/clubs/' + club.id)
+        .set(c.tma)
+        .expect(204);
 
       const byPhone = await http
         .get(base + '/customers')
@@ -166,13 +190,30 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
         .get(base + '/customers')
         .query({ q: suffix })
         .expect(401);
+      await http
+        .delete('/me/wallet/clubs/' + club.id)
+        .set(c.tma)
+        .expect(204);
+      expect(
+        (
+          await http
+            .get(base + '/customers')
+            .query({ q: suffix })
+            .set(auth)
+            .expect(200)
+        ).body,
+      ).toEqual([]);
     });
 
     it('naqd to‘ldirish: smena shart, takroriy so‘rov ikki marta qo‘shmaydi, smena jamiga kiradi', async () => {
-      const { auth, base } = await login('CASHIER');
+      const { auth, base, club } = await login('CASHIER');
       const c = await customer();
       const requestId = randomUUID();
       const body = { amount: '5000000', requestId };
+      await http
+        .put('/me/wallet/clubs/' + club.id)
+        .set(c.tma)
+        .expect(204);
 
       await http
         .post(base + '/customers/' + c.userId + '/topup')
@@ -184,6 +225,15 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
         .set(auth)
         .send({ openingCash: '100000' })
         .expect(201);
+      await http
+        .post(base + '/customers/' + c.userId + '/topup')
+        .set(auth)
+        .send(body)
+        .expect(402);
+      await prisma.club.update({
+        where: { id: club.id },
+        data: { walletFundingBalance: 5_000_000n },
+      });
 
       const first = await http
         .post(base + '/customers/' + c.userId + '/topup')
@@ -204,6 +254,9 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
       const entries = await prisma.ledgerEntry.findMany({ where: { refId: first.body.paymentId } });
       expect(entries).toHaveLength(1);
       expect(entries[0]).toMatchObject({ type: LedgerType.TOPUP, amount: 5_000_000n });
+      expect(
+        (await prisma.club.findUniqueOrThrow({ where: { id: club.id } })).walletFundingBalance,
+      ).toBe(0n);
 
       const shift = await http
         .get(base + '/shifts/current')

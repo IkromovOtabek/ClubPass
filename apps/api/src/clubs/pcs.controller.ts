@@ -353,7 +353,7 @@ export class PcsController {
   /** Qo'shimcha to'lov (jarima) — sessiya summasiga qo'shiladi. */
   @Post(':pcId/session/penalty')
   @HttpCode(HttpStatus.OK)
-  @AdminAuth(...ANY_STAFF)
+  @AdminAuth(...MANAGERS)
   @ApiZodBody(sessionPenaltySchema)
   async penalty(
     @Param('clubId', ParseUUIDPipe) clubId: string,
@@ -361,7 +361,7 @@ export class PcsController {
     @Body(new ZodValidationPipe(sessionPenaltySchema)) body: SessionPenaltyInput,
   ) {
     await this.scope.pc(clubId, pcId);
-    return this.sessions.addPenalty(pcId, body.amount);
+    return this.sessions.addPenalty(pcId, body);
   }
 
   /** Agentni ro'yxatdan o'tkazish uchun bir martalik kod (AGENT_PAIRING_TTL_SEC amal qiladi). */

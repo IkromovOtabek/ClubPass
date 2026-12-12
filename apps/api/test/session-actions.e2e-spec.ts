@@ -118,6 +118,62 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     return billing.processDue();
   }
 
+  it("oldindan olingan summa tarif o'zgarishi va kassa yaxlitlashidan qat'i nazar saqlanadi", async () => {
+    const { club, pc, auth, cashier, pcPath, base } = await setup();
+    await http.patch(base).set(auth).send({ cashRounding: '50000' }).expect(200);
+    const received = PER_MIN * 3n + 50n;
+    const started = await http
+      .post(pcPath + '/cash-session')
+      .set(cashier)
+      .send({ prepaidAmount: received.toString() })
+      .expect(201);
+    await prisma.tariff.updateMany({
+      where: { zoneId: pc.zoneId },
+      data: { pricePerHour: 18_000n },
+    });
+    await nextMinute();
+    await nextMinute();
+    clock.advance(59_999);
+    expect((await billing.processDue()).ended).toBe(0);
+    clock.advance(1);
+    expect((await billing.processDue()).ended).toBe(1);
+    expect(
+      await prisma.session.findUniqueOrThrow({ where: { id: started.body.id } }),
+    ).toMatchObject({
+      status: 'ENDED',
+      chargedMinutes: 3,
+      totalCharged: received,
+    });
+    const shift = await prisma.cashShift.findFirstOrThrow({ where: { clubId: club.id } });
+    await http
+      .post(base + '/shifts/' + shift.id + '/close')
+      .set(cashier)
+      .send({ countedCash: received.toString() })
+      .expect(200);
+  });
+
+  it("klub bloklansa to'langan muddat tugashini kutmasdan pauzadagi sessiya yopiladi", async () => {
+    const { club, cashier, pcPath } = await setup();
+    const started = await http
+      .post(pcPath + '/cash-session')
+      .set(cashier)
+      .send({ prepaidMinutes: 10 })
+      .expect(201);
+    await http
+      .post(pcPath + '/session/pause')
+      .set(cashier)
+      .expect(200);
+    await prisma.club.update({ where: { id: club.id }, data: { status: 'SUSPENDED' } });
+    expect((await billing.processDue()).ended).toBe(1);
+    expect(
+      await prisma.session.findUniqueOrThrow({ where: { id: started.body.id } }),
+    ).toMatchObject({
+      status: 'ENDED',
+      endReason: 'CLUB_BLOCKED',
+      totalCharged: PER_MIN,
+    });
+  });
+
   it("pauza: billing to'xtaydi, PC qulflanadi, davom ettirilganda qolgan vaqt saqlanadi", async () => {
     const { pc, cashier, agent, pcPath, agentKey } = await setup();
     const unlocked = waitFor(agent, 'unlocked');
@@ -220,7 +276,12 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     // 9 daqiqa o'tadi, keyin PREPAID_OVER
     for (let i = 0; i < 9; i++) await nextMinute();
     const s = await prisma.session.findFirstOrThrow({ where: { pcId: pc.id } });
-    expect(s).toMatchObject({ status: 'ENDED', endReason: 'PREPAID_OVER', chargedMinutes: 9 });
+    expect(s).toMatchObject({
+      status: 'ENDED',
+      endReason: 'PREPAID_OVER',
+      chargedMinutes: 9,
+      totalCharged: PER_MIN * 9n + 50n,
+    });
 
     // Vaqtsiz naqd sessiya
     const u2 = waitFor(agent, 'unlocked');
@@ -357,8 +418,8 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     expect((await prisma.pc.findUniqueOrThrow({ where: { id: pc.id } })).status).toBe('IDLE');
   });
 
-  it("jarima: sabab majburiy, naqd sessiya summasiga qo'shiladi, yopilgan sessiyaga yo'q", async () => {
-    const { pc, cashier, agent, pcPath } = await setup();
+  it("jarima: faqat egasi/admin, sabab majburiy, naqd sessiya summasiga qo'shiladi, yopilgan sessiyaga yo'q", async () => {
+    const { pc, auth, cashier, agent, pcPath } = await setup();
     const unlocked = waitFor(agent, 'unlocked');
     await http
       .post(pcPath + '/cash-session')
@@ -366,14 +427,20 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
       .send({})
       .expect(201);
     await unlocked;
+    // Kassir jarima qo'ya olmaydi (MANAGERS)
     await http
       .post(pcPath + '/session/penalty')
       .set(cashier)
+      .send({ amount: '500000', reason: 'Quloqchin sindi' })
+      .expect(403);
+    await http
+      .post(pcPath + '/session/penalty')
+      .set(auth)
       .send({ amount: '500000' })
       .expect(400);
     const p = await http
       .post(pcPath + '/session/penalty')
-      .set(cashier)
+      .set(auth)
       .send({ amount: '500000', reason: 'Quloqchin sindi' })
       .expect(200);
     expect(p.body).toMatchObject({
@@ -387,7 +454,7 @@ describe('Faol sessiya amallari: pauza, vaqt qo‘shish, bepul daqiqa, jarima (e
     expect(ended.body.totalCharged).toBe(String(500_000n + PER_MIN));
     await http
       .post(pcPath + '/session/penalty')
-      .set(cashier)
+      .set(auth)
       .send({ amount: '1', reason: 'Sessiya yoq' })
       .expect(409);
     void pc;

@@ -66,6 +66,8 @@ export interface SessionDto {
   status: 'ACTIVE' | 'ENDED' | 'FORCE_ENDED';
   startedAt: string;
   endedAt: string | null;
+  pausedAt?: string | null;
+  pausedMs?: number;
   paidUntil: string;
   pricePerMinute: string;
   chargedMinutes: number;
@@ -103,6 +105,14 @@ export interface LedgerEntryDto {
   account: 'MAIN' | 'BONUS';
   balanceAfter: string;
   createdAt: string;
+}
+
+export interface WalletClub {
+  id: string;
+  name: string;
+  address: string | null;
+  allowed: boolean;
+  available: boolean;
 }
 
 export type OnlineProvider = 'CLICK' | 'PAYME';
@@ -183,6 +193,9 @@ export const endpoints = {
     api<{ items: LedgerEntryDto[]; nextCursor: string | null }>(
       '/me/wallet/ledger?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
     ),
+  walletClubs: () => api<WalletClub[]>('/me/wallet/clubs'),
+  setWalletClub: (clubId: string, allowed: boolean) =>
+    api<void>('/me/wallet/clubs/' + clubId, { method: allowed ? 'PUT' : 'DELETE' }),
   qrPreview: (token: string) => api<QrPreview>('/sessions/qr/' + encodeURIComponent(token)),
   start: (token: string, packageId?: string) =>
     api<SessionDto>('/sessions/start', {

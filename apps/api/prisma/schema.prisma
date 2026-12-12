@@ -130,6 +130,7 @@ model User {
   passwordHash      String?
   /// Platforma super admini (barcha klublarni boshqaradi). Faqat CLI skript orqali beriladi.
   isSuperAdmin      Boolean   @default(false)
+  adminAuthVersion  Int       @default(0)
   /// Tug'ilgan kun (bir marta kiritiladi) — sovg'a bonusi uchun
   birthDate         DateTime? @db.Date
   /// Admin panel bloklari joylashuvi (sahifa → tartib, kenglik, yashirilganlar); null — standart
@@ -146,21 +147,23 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  wallet           Wallet?
-  staff            Staff[]
-  sessions         Session[]
-  payments         Payment[]
-  ownedClubs       Club[]
-  openedSessions   Session[]         @relation("SessionOpenedBy")
-  orders           Order[]
-  openedShifts     CashShift[]       @relation("ShiftOpenedBy")
-  closedShifts     CashShift[]       @relation("ShiftClosedBy")
-  bookings         Booking[]
-  createdBookings  Booking[]         @relation("BookingCreatedBy")
-  promoRedemptions PromoRedemption[]
-  chatThreads      ChatThread[]
-  auditEntries     AuditLog[]
-  cashMovements    CashMovement[]
+  wallet             Wallet?
+  staff              Staff[]
+  sessions           Session[]
+  payments           Payment[]
+  ownedClubs         Club[]
+  clubCustomers      ClubCustomer[]
+  clubWalletDeposits ClubWalletDeposit[]
+  openedSessions     Session[]           @relation("SessionOpenedBy")
+  orders             Order[]
+  openedShifts       CashShift[]         @relation("ShiftOpenedBy")
+  closedShifts       CashShift[]         @relation("ShiftClosedBy")
+  bookings           Booking[]
+  createdBookings    Booking[]           @relation("BookingCreatedBy")
+  promoRedemptions   PromoRedemption[]
+  chatThreads        ChatThread[]
+  auditEntries       AuditLog[]
+  cashMovements      CashMovement[]
 }
 
 /// Umumiy hamyon: barcha hamkor klublarda ishlaydi. Balans faqat WalletService orqali o'zgaradi.
@@ -178,21 +181,23 @@ model Wallet {
 }
 
 model LedgerEntry {
-  id             String        @id @default(uuid()) @db.Uuid
-  walletId       String        @db.Uuid
+  id              String        @id @default(uuid()) @db.Uuid
+  walletId        String        @db.Uuid
   /// +kirim / -chiqim, tiyin
-  amount         BigInt
-  type           LedgerType
+  amount          BigInt
+  type            LedgerType
   /// Qaysi hisob: asosiy yoki bonus (balanceAfter — shu hisob balansi)
-  account        LedgerAccount @default(MAIN)
+  account         LedgerAccount @default(MAIN)
   /// Bog'liq obyekt: Payment.id, Session.id va h.k.
-  refId          String?
+  refId           String?
   /// Qaysi klubga tegishli (settlement uchun). SESSION_CHARGE'da majburiy.
-  clubId         String?       @db.Uuid
+  clubId          String?       @db.Uuid
   /// Takroriy yozuvdan himoya (masalan, "session:<id>:minute:<n>", "payment:<id>")
-  idempotencyKey String?       @unique
-  balanceAfter   BigInt
-  createdAt      DateTime      @default(now())
+  idempotencyKey  String?       @unique
+  balanceAfter    BigInt
+  /// Hamyonning asosiy hisobidan sessiya yechimi paytidagi komissiya, tiyin.
+  commissionTiyin BigInt?
+  createdAt       DateTime      @default(now())
 
   wallet Wallet @relation(fields: [walletId], references: [id])
   club   Club?  @relation(fields: [clubId], references: [id])
@@ -237,6 +242,8 @@ model Payment {
   @@unique([provider, externalId])
   @@index([userId, createdAt])
   @@index([provider, providerTime])
+  @@index([shiftId])
+  @@index([clubId, createdAt])
 }
 
 model Club {
@@ -247,6 +254,8 @@ model Club {
   timezone              String     @default("Asia/Tashkent")
   /// ClubPass komissiyasi, bazis punktda (100 = 1%)
   commissionBps         Int        @default(0)
+  /// Platforma tasdiqlagan, mijoz hamyoniga o'tkazilishi mumkin bo'lgan qoldiq.
+  walletFundingBalance  BigInt     @default(0)
   /// Agent texnik rejimi PIN'i: "pbkdf2-sha256$<iter>$<salt hex>$<hash hex>" (agentga yuboriladi)
   agentPinHash          String?
   /// Kompyuter ekrani foni: tayyor fon kaliti (neon, aurora, ...) yoki https rasm havolasi; null — standart (neon)
@@ -276,7 +285,7 @@ model Club {
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
-  owner          User            @relation(fields: [ownerId], references: [id])
+  owner          User                @relation(fields: [ownerId], references: [id])
   zones          Zone[]
   pcs            Pc[]
   staff          Staff[]
@@ -301,6 +310,31 @@ model Club {
   blockedApps    BlockedApp[]
   appUsage       AppUsageDaily[]
   cameras        Camera[]
+  customers      ClubCustomer[]
+  walletDeposits ClubWalletDeposit[]
+}
+
+model ClubCustomer {
+  clubId String @db.Uuid
+  userId String @db.Uuid
+  club   Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([clubId, userId])
+  @@index([userId])
+}
+
+model ClubWalletDeposit {
+  id        String   @id @db.Uuid
+  clubId    String   @db.Uuid
+  actorId   String   @db.Uuid
+  amount    BigInt
+  reason    String
+  createdAt DateTime @default(now())
+  club      Club     @relation(fields: [clubId], references: [id])
+  actor     User     @relation(fields: [actorId], references: [id])
+
+  @@index([clubId, createdAt])
 }
 
 model Zone {
@@ -418,6 +452,8 @@ model Session {
   prepaidMinutes  Int?
   /// Naqd: admin summa bilan ochgan bo'lsa — mijoz bergan summa, tiyin (ekranda ko'rsatiladi)
   prepaidAmount   BigInt?
+  /// Qabul qilingan summaga sotilgan, hali ishlatilmagan daqiqalar. Null — eski sessiya.
+  cashPrepaidMinutesLeft Int?
   /// Naqd sessiya qaysi kassa smenasiga tegishli
   shiftId         String?        @db.Uuid
   /// Bepul sessiyada tarif bo'lmasligi mumkin (zonada tarif yo'q)
@@ -464,10 +500,30 @@ model Session {
   club     Club       @relation(fields: [clubId], references: [id])
   orders   Order[]
   booking  Booking?
+  cashActions SessionCashAction[]
 
   @@index([clubId, startedAt])
   @@index([userId, startedAt])
   @@index([status, paidUntil])
+  @@index([shiftId])
+}
+
+enum SessionCashActionKind {
+  ADD_TIME
+  PENALTY
+}
+
+model SessionCashAction {
+  requestId String                @id @db.Uuid
+  sessionId String                @db.Uuid
+  kind      SessionCashActionKind
+  minutes   Int?
+  amount    BigInt?
+  reason    String?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
 
 model Staff {
@@ -577,6 +633,7 @@ model Order {
 
   @@index([clubId, status, createdAt])
   @@index([sessionId])
+  @@index([shiftId])
 }
 
 model OrderItem {

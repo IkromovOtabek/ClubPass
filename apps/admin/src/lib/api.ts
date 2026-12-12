@@ -17,6 +17,7 @@ const CREDENTIAL_PATHS = [
   '/auth/admin/2fa',
   '/admin/me/unlock',
   '/admin/me/pin',
+  '/admin/me/password',
   '/admin/me/2fa/',
 ];
 
@@ -76,7 +77,7 @@ export async function api<T>(
           ? opts.body
           : JSON.stringify(opts.body),
   });
-  if (res.status === 401 && !CREDENTIAL_PATHS.some((p) => path.startsWith(p))) {
+  if (res.status === 401 && token === getToken() && !CREDENTIAL_PATHS.some((p) => path.startsWith(p))) {
     setToken(null);
     window.location.href = '/login';
   }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OrderStatus, PcStatus, SessionStatus } from '@prisma/client';
+import { LedgerAccount, LedgerType, OrderStatus, PcStatus, SessionStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 
@@ -70,6 +70,39 @@ export class ClubStatsService {
       s.sessions = r._count._all;
     }
     for (const r of orders) result.get(r.clubId)!.revenue += r._sum.total ?? 0n;
+    return result;
+  }
+
+  async settlementForClubs(clubIds: string[], from: Date, to: Date) {
+    const where = {
+      clubId: { in: clubIds },
+      type: LedgerType.SESSION_CHARGE,
+      account: LedgerAccount.MAIN,
+      amount: { lt: 0n },
+      createdAt: { gte: from, lt: to },
+    };
+    const [recorded, historical] = await Promise.all([
+      this.prisma.ledgerEntry.groupBy({
+        by: ['clubId'], where: { ...where, commissionTiyin: { not: null } },
+        _sum: { amount: true, commissionTiyin: true },
+      }),
+      this.prisma.ledgerEntry.groupBy({
+        by: ['clubId'], where: { ...where, commissionTiyin: null },
+        _sum: { amount: true },
+      }),
+    ]);
+    const result = new Map(clubIds.map((id) => [
+      id, { gross: 0n, commission: 0n, payable: 0n, historicalGross: 0n },
+    ]));
+    for (const row of recorded) {
+      const value = result.get(row.clubId!)!;
+      value.gross = -(row._sum.amount ?? 0n);
+      value.commission = row._sum.commissionTiyin ?? 0n;
+      value.payable = value.gross - value.commission;
+    }
+    for (const row of historical) {
+      result.get(row.clubId!)!.historicalGross = -(row._sum.amount ?? 0n);
+    }
     return result;
   }
 }

@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatSum, sumInputToTiyin } from '@/lib/money';
 import { useClubMutation, useShift } from '@/lib/queries';
-import type { AccessCodeCreated, Customer, Shift, TopupResult } from '@/lib/types';
+import type { Customer, Shift, TopupResult } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import {
@@ -23,7 +23,7 @@ import {
   Spinner,
 } from '@/components/ui';
 import { BlockGrid } from '@/components/block-grid';
-import { AccessCodesCard, CodeDialog } from './access-codes';
+import { AccessCodesCard } from './access-codes';
 import { AdjustDialog, MovementDialog, ZReportDialog } from './cash-ops';
 
 export default function CashPage() {
@@ -259,13 +259,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
   const [selected, setSelected] = useState<Customer | null>(null);
   const [amount, setAmount] = useState('');
   const [confirm, setConfirm] = useState(false);
-  const [code, setCode] = useState<AccessCodeCreated | null>(null);
   const [adjusting, setAdjusting] = useState(false);
-  // Telefoni yoki Telegram'i ishlamayotgan mijoz — kompyuterga hamyonidan kod bilan kiradi
-  const walletCode = useClubMutation<void, AccessCodeCreated>(
-    () => ({ path: '/access-codes', body: { userId: selected!.id } }),
-    { invalidate: ['accessCodes'], onSuccess: (r) => setCode(r) },
-  );
   // Bitta to'ldirish uchun bitta ID: takroriy bosish ikkinchi marta pul qo'shmaydi
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
@@ -384,13 +378,6 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
                 {t('topup.submit')}
               </Button>
             </div>
-            <Button
-              variant="outline"
-              loading={walletCode.isPending}
-              onClick={() => walletCode.mutate()}
-            >
-              {t('codes.forCustomer')}
-            </Button>
             {isManager && (
               <Button variant="ghost" size="sm" onClick={() => setAdjusting(true)}>
                 {t('adjust.title')}
@@ -399,7 +386,6 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
           </div>
         )}
       </div>
-      {code && <CodeDialog code={code} onClose={() => setCode(null)} />}
       {adjusting && selected && (
         <AdjustDialog
           customer={selected}

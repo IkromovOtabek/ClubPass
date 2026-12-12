@@ -120,18 +120,17 @@ export class BookingsService {
   async createForUser(userId: string, input: BookingSlotQuery) {
     const slot = this.validateSlot(input.startsAt, input.durationMin);
     const zone = await this.loadZone(input.clubId, input.zoneId);
-    const active = await this.prisma.booking.count({
-      where: { userId, status: BookingStatus.BOOKED },
-    });
-    if (active >= BOOKING_MAX_ACTIVE_PER_USER) {
-      throw new ConflictException(
-        'Sizda allaqachon ' + BOOKING_MAX_ACTIVE_PER_USER + ' ta faol bron bor',
-      );
-    }
     const deposit = this.depositFor(zone, slot.startsAt);
     const wallet = await this.wallets.getByUserId(userId);
 
     const booking = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-user:' + userId}))`;
+      const active = await tx.booking.count({ where: { userId, status: BookingStatus.BOOKED } });
+      if (active >= BOOKING_MAX_ACTIVE_PER_USER) {
+        throw new ConflictException(
+          'Sizda allaqachon ' + BOOKING_MAX_ACTIVE_PER_USER + ' ta faol bron bor',
+        );
+      }
       await this.lockZone(tx, zone.id);
       const [pc] = await this.freePcs(tx, zone.id, slot.startsAt, slot.endsAt);
       if (!pc) throw new ConflictException("Bu vaqtga bo'sh kompyuter qolmadi");
@@ -301,23 +300,79 @@ export class BookingsService {
     await this.refundDeposit(tx, booking);
   }
 
-  /** Billing tick: ushlab turish oynasi o'tib ketgan bronlar — "kelmadi" (depozit klubda qoladi). */
+  /** Oyna tugaganda o'ynagan mijoz yoki foydalanib bo'lmagan joy uchun depozit qaytariladi. */
   async expireDue(): Promise<number> {
-    const cutoff = new Date(this.clock.now().getTime() - BOOKING_HOLD_MIN * MIN_MS);
+    const now = this.clock.now();
+    const cutoff = new Date(now.getTime() - BOOKING_HOLD_MIN * MIN_MS);
     const due = await this.prisma.booking.findMany({
       where: { status: BookingStatus.BOOKED, startsAt: { lt: cutoff } },
-      select: { id: true },
+      orderBy: { startsAt: 'asc' },
       take: 100,
     });
     let n = 0;
-    for (const { id } of due) {
-      const r = await this.prisma.booking.updateMany({
-        where: { id, status: BookingStatus.BOOKED },
-        data: { status: BookingStatus.NO_SHOW },
+    for (const booking of due) {
+      const outcome = await this.prisma.$transaction(async (tx) => {
+        const holdUntil = new Date(booking.startsAt.getTime() + BOOKING_HOLD_MIN * MIN_MS);
+        const session = booking.userId
+          ? await tx.session.findFirst({
+              where: {
+                pcId: booking.pcId,
+                userId: booking.userId,
+                startedAt: { lte: holdUntil },
+                OR: [{ endedAt: null }, { endedAt: { gte: booking.startsAt } }],
+              },
+              orderBy: { startedAt: 'desc' },
+              select: { id: true },
+            })
+          : null;
+        const pc = await tx.pc.findUniqueOrThrow({
+          where: { id: booking.pcId },
+          select: {
+            status: true,
+            club: { select: { status: true, trialEndsAt: true } },
+          },
+        });
+        const occupied =
+          !session &&
+          (await tx.session.findFirst({
+            where: {
+              pcId: booking.pcId,
+              startedAt: { lte: booking.startsAt },
+              OR: [{ endedAt: null }, { endedAt: { gte: holdUntil } }],
+            },
+            select: { id: true },
+          }));
+        const unavailable =
+          occupied ||
+          pc.status === PcStatus.OFFLINE ||
+          pc.status === PcStatus.MAINTENANCE ||
+          !isClubUsable(clubAccessState(pc.club, now));
+        const status = session
+          ? BookingStatus.STARTED
+          : unavailable
+            ? BookingStatus.CANCELLED
+            : BookingStatus.NO_SHOW;
+        const result = await tx.booking.updateMany({
+          where: { id: booking.id, status: BookingStatus.BOOKED },
+          data: {
+            status,
+            ...(session && { sessionId: session.id }),
+            ...(status === BookingStatus.CANCELLED && {
+              cancelReason: "Kompyuterdan foydalanib bo'lmadi",
+            }),
+          },
+        });
+        if (!result.count) return null;
+        if (status !== BookingStatus.NO_SHOW) await this.refundDeposit(tx, booking);
+        return status;
       });
-      if (r.count === 1) {
+      if (outcome) {
         n++;
-        void this.notifications.booking(id, 'noShow');
+        if (outcome === BookingStatus.NO_SHOW)
+          void this.notifications.booking(booking.id, 'noShow');
+        if (outcome === BookingStatus.CANCELLED) {
+          void this.notifications.booking(booking.id, 'cancelled', true);
+        }
       }
     }
     return n;

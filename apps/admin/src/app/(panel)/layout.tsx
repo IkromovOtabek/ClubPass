@@ -304,7 +304,7 @@ function Shell({ children }: { children: ReactNode }) {
           <span className="font-semibold">{club.name}</span>
         </header>
         {club.accessState === 'TRIAL' && <TrialBanner trialEndsAt={club.trialEndsAt} />}
-        <main className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
+        <main key={club.id} className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
           {blocked ? (
             <BlockedScreen state={club.accessState} />
           ) : needs2fa ? (

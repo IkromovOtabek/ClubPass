@@ -12,7 +12,7 @@ import { AuditService } from '../audit/audit.service';
 import type { Env } from '../config/env';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
-import type { AdminJwtPayload } from './auth.types';
+import { AdminTokensService } from './admin-tokens.service';
 import { LoginLockService } from './login-lock.service';
 import { hashPassword, verifyPassword } from './password';
 import { decryptSecret, verifyTotp } from './totp';
@@ -21,6 +21,7 @@ import { decryptSecret, verifyTotp } from './totp';
 interface TwoFactorJwtPayload {
   sub: string;
   typ: 'admin-2fa';
+  ver: number;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +38,7 @@ export class AuthService {
     private readonly clock: ClockService,
     private readonly lock: LoginLockService,
     private readonly audit: AuditService,
+    private readonly tokens: AdminTokensService,
   ) {}
 
   /**
@@ -51,6 +53,7 @@ export class AuthService {
       select: {
         id: true,
         passwordHash: true,
+        adminAuthVersion: true,
         isSuperAdmin: true,
         totpEnabledAt: true,
         _count: { select: { staff: true } },
@@ -71,7 +74,7 @@ export class AuthService {
       throw new UnauthorizedException("Login yoki parol noto'g'ri");
     }
     if (user.totpEnabledAt) {
-      const payload: TwoFactorJwtPayload = { sub: user.id, typ: 'admin-2fa' };
+      const payload: TwoFactorJwtPayload = { sub: user.id, typ: 'admin-2fa', ver: user.adminAuthVersion };
       return {
         twoFactorRequired: true,
         challenge: await this.jwt.signAsync(payload, { expiresIn: '5m' }),
@@ -79,7 +82,7 @@ export class AuthService {
     }
     await this.lock.reset(scope);
     await this.audit.recordForUser(user.id, { actorId: user.id, action: 'auth.login', ip });
-    return { accessToken: await this.sign(user.id) };
+    return { accessToken: await this.tokens.issue(user.id, user.adminAuthVersion) };
   }
 
   /** 2FA kodi: xatolar parol xatolari bilan bitta hisoblagichda. */
@@ -99,9 +102,12 @@ export class AuthService {
     }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, login: true, totpSecret: true, totpEnabledAt: true, totpLastStep: true },
+      select: {
+        id: true, login: true, totpSecret: true, totpEnabledAt: true, totpLastStep: true,
+        adminAuthVersion: true,
+      },
     });
-    if (!user?.login || !user.totpSecret || !user.totpEnabledAt) {
+    if (!user?.login || !user.totpSecret || !user.totpEnabledAt || user.adminAuthVersion !== payload.ver) {
       throw new UnauthorizedException("Kirish muddati o'tdi, qaytadan kiring");
     }
     const scope = 'login:' + user.login.toLowerCase();
@@ -126,6 +132,7 @@ export class AuthService {
     const used = await this.prisma.user.updateMany({
       where: {
         id: user.id,
+        adminAuthVersion: payload.ver,
         OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }],
       },
       data: { totpLastStep: step },
@@ -133,7 +140,7 @@ export class AuthService {
     if (used.count === 0) throw new UnauthorizedException("Kod noto'g'ri");
     await this.lock.reset(scope);
     await this.audit.recordForUser(user.id, { actorId: user.id, action: 'auth.login', ip });
-    return { accessToken: await this.sign(user.id) };
+    return { accessToken: await this.tokens.issue(user.id, user.adminAuthVersion) };
   }
 
   /**
@@ -166,7 +173,7 @@ export class AuthService {
         });
         return { userId: user.id, clubId: club.id };
       });
-      return { accessToken: await this.sign(userId), clubId };
+      return { accessToken: await this.tokens.issue(userId, 0), clubId };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ConflictException('Bu login band');
@@ -182,8 +189,4 @@ export class AuthService {
     };
   }
 
-  private sign(userId: string): Promise<string> {
-    const payload: AdminJwtPayload = { sub: userId, typ: 'admin' };
-    return this.jwt.signAsync(payload);
-  }
 }

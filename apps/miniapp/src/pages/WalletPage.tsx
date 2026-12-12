@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Card, ErrorBox, Loading, Page, Row } from '../components/ui';
 import { MainAction } from '../components/MainAction';
@@ -68,6 +68,7 @@ export function WalletPage() {
       {info && <p className="muted center-text">{info}</p>}
       {sharePhone.isError && <ErrorBox error={sharePhone.error} />}
 
+      <WalletClubPermissions />
       <PromoCard />
       {!me.data.birthDate && <BirthDateCard />}
 
@@ -115,6 +116,65 @@ export function WalletPage() {
         />
       )}
     </Page>
+  );
+}
+
+function WalletClubPermissions() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [clubId, setClubId] = useState('');
+  const queryKey = ['me', 'wallet', 'clubs'];
+  const clubs = useQuery({ queryKey, queryFn: endpoints.walletClubs, enabled: open });
+  const selected = clubs.data?.find((club) => club.id === clubId);
+  const change = useMutation({
+    mutationFn: ({ id, allowed }: { id: string; allowed: boolean }) =>
+      endpoints.setWalletClub(id, allowed),
+    onSuccess: () => qc.invalidateQueries({ queryKey }),
+  });
+
+  return (
+    <Card>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>{t('wallet.clubAccess')}</summary>
+        <p className="muted small">{t('wallet.clubAccessHint')}</p>
+        {clubs.isPending && open && <Loading />}
+        {clubs.isError && <ErrorBox error={clubs.error} onRetry={() => void clubs.refetch()} />}
+        {clubs.data?.length === 0 && <p className="muted small">{t('wallet.clubAccessEmpty')}</p>}
+        {clubs.data && clubs.data.length > 0 && (
+          <div className="inline-form">
+            <select
+              className="input"
+              aria-label={t('booking.club')}
+              value={clubId}
+              onChange={(e) => {
+                change.reset();
+                setClubId(e.target.value);
+              }}
+            >
+              <option value="">{t('wallet.clubAccessSelect')}</option>
+              {clubs.data.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                  {club.address ? ' · ' + club.address : ''}
+                  {club.allowed ? ' ✓' : ''}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn"
+              disabled={!selected || change.isPending || (!selected.available && !selected.allowed)}
+              onClick={() =>
+                selected && change.mutate({ id: selected.id, allowed: !selected.allowed })
+              }
+            >
+              {t(selected?.allowed ? 'wallet.clubAccessRevoke' : 'wallet.clubAccessAllow')}
+            </button>
+          </div>
+        )}
+        {change.isError && <ErrorBox error={change.error} />}
+      </details>
+    </Card>
   );
 }
 

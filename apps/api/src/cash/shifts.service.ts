@@ -63,6 +63,25 @@ export class ShiftsService {
     return shift;
   }
 
+  /** Smena bo'yicha yozuvni yopish bilan bir tranzaksiya qulfida saqlaydi. */
+  async lockOpen(
+    tx: Prisma.TransactionClient,
+    clubId: string,
+    shiftId?: string,
+  ): Promise<CashShift> {
+    const [shift] = await tx.$queryRaw<CashShift[]>`
+      SELECT * FROM "CashShift"
+      WHERE "clubId" = ${clubId}::uuid AND "closedAt" IS NULL
+      ${shiftId ? Prisma.sql`AND "id" = ${shiftId}::uuid` : Prisma.empty}
+      FOR UPDATE`;
+    if (!shift) {
+      throw new ConflictException(
+        shiftId ? 'Smena yopilgan' : 'Kassa smenasi ochilmagan — avval smenani oching',
+      );
+    }
+    return shift;
+  }
+
   async open(clubId: string, staffUserId: string, openingCash: bigint) {
     try {
       return await this.prisma.cashShift.create({
@@ -76,19 +95,21 @@ export class ShiftsService {
     }
   }
 
-  async summary(shift: CashShift): Promise<ShiftSummary> {
-    const [sessions, active, orders, unpaid, topups, walletOrders, movements] = await Promise.all([
-      this.prisma.session.aggregate({
+  async summary(
+    shift: CashShift,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ShiftSummary> {
+    const [sessions, orders, unpaid, topups, walletOrders, movements] = await Promise.all([
+      db.session.groupBy({
+        by: ['status'],
         where: {
           shiftId: shift.id,
           payMode: SessionPayMode.CASH,
-          status: { not: SessionStatus.ACTIVE },
         },
         _sum: { totalCharged: true },
-        _count: true,
+        _count: { _all: true },
       }),
-      this.prisma.session.count({ where: { shiftId: shift.id, status: SessionStatus.ACTIVE } }),
-      this.prisma.order.aggregate({
+      db.order.aggregate({
         where: {
           shiftId: shift.id,
           payMethod: OrderPayMethod.CASH,
@@ -98,7 +119,7 @@ export class ShiftsService {
         _sum: { total: true },
         _count: true,
       }),
-      this.prisma.order.count({
+      db.order.count({
         where: {
           clubId: shift.clubId,
           payMethod: OrderPayMethod.CASH,
@@ -106,7 +127,7 @@ export class ShiftsService {
           status: { in: [OrderStatus.NEW, OrderStatus.ACCEPTED, OrderStatus.DELIVERED] },
         },
       }),
-      this.prisma.payment.aggregate({
+      db.payment.aggregate({
         where: {
           shiftId: shift.id,
           provider: PaymentProvider.CASH,
@@ -114,7 +135,7 @@ export class ShiftsService {
         },
         _sum: { amount: true },
       }),
-      this.prisma.order.aggregate({
+      db.order.aggregate({
         where: {
           clubId: shift.clubId,
           payMethod: OrderPayMethod.WALLET,
@@ -123,7 +144,7 @@ export class ShiftsService {
         },
         _sum: { total: true },
       }),
-      this.prisma.cashMovement.groupBy({
+      db.cashMovement.groupBy({
         by: ['type'],
         where: { shiftId: shift.id },
         _sum: { amount: true },
@@ -133,14 +154,15 @@ export class ShiftsService {
       movements.find((m) => m.type === type)?._sum.amount ?? 0n;
     const deposits = moved(CashMovementType.DEPOSIT);
     const withdrawals = moved(CashMovementType.WITHDRAW);
-    const cashSessions = sessions._sum.totalCharged ?? 0n;
+    const finished = sessions.filter((s) => s.status !== SessionStatus.ACTIVE);
+    const cashSessions = finished.reduce((sum, s) => sum + (s._sum.totalCharged ?? 0n), 0n);
     const cashOrders = orders._sum.total ?? 0n;
     const cashTopups = topups._sum.amount ?? 0n;
     return {
       shift,
       cashSessions,
-      cashSessionCount: sessions._count,
-      activeCashSessions: active,
+      cashSessionCount: finished.reduce((count, s) => count + s._count._all, 0),
+      activeCashSessions: sessions.find((s) => s.status === SessionStatus.ACTIVE)?._count._all ?? 0,
       cashOrders,
       cashOrderCount: orders._count,
       unpaidCashOrders: unpaid,
@@ -164,69 +186,72 @@ export class ShiftsService {
     countedCash: bigint,
     note?: string,
   ) {
-    const shift = await this.prisma.cashShift.findFirst({ where: { id: shiftId, clubId } });
-    if (!shift) throw new NotFoundException('Smena topilmadi');
-    if (shift.closedAt) throw new ConflictException('Smena allaqachon yopilgan');
+    await this.get(clubId, shiftId);
+    return this.prisma.$transaction(async (tx) => {
+      const shift = await this.lockOpen(tx, clubId, shiftId);
+      const s = await this.summary(shift, tx);
+      if (s.activeCashSessions > 0) {
+        throw new ConflictException(
+          'Ochiq naqd sessiyalar bor (' + s.activeCashSessions + ') — avval ularni yoping',
+        );
+      }
 
-    const s = await this.summary(shift);
-    if (s.activeCashSessions > 0) {
-      throw new ConflictException(
-        'Ochiq naqd sessiyalar bor (' + s.activeCashSessions + ') — avval ularni yoping',
-      );
-    }
-    // Naqd kod bilan pul olingan, lekin kod hali ishlatilmagan — avval bekor qiling yoki ishlating
-    const pendingCodes = await this.prisma.accessCode.count({
-      where: {
-        shiftId,
-        kind: 'CASH',
-        usedAt: null,
-        cancelledAt: null,
-        expiresAt: { gt: this.clock.now() },
-      },
-    });
-    if (pendingCodes > 0) {
-      throw new ConflictException(
-        'Ishlatilmagan naqd kirish kodlari bor (' + pendingCodes + ') — bekor qiling yoki kuting',
-      );
-    }
-    if (s.unpaidCashOrders > 0) {
-      throw new ConflictException(
-        "To'lanmagan naqd buyurtmalar bor (" + s.unpaidCashOrders + ") — to'lang yoki bekor qiling",
-      );
-    }
-    // Kassada farq bo'lsa — izoh majburiy (kamomad/ortiqcha sababi audit'ga tushadi)
-    const diff = countedCash - s.expectedCash;
-    if (diff !== 0n && (note?.trim().length ?? 0) < 3) {
-      throw new BadRequestException({
-        statusCode: 400,
-        code: 'SHIFT_DIFF_NOTE_REQUIRED',
-        message: 'Kassada farq bor — izohda sababini yozing',
+      const pendingCodes = await tx.accessCode.count({
+        where: {
+          shiftId,
+          kind: 'CASH',
+          usedAt: null,
+          cancelledAt: null,
+          expiresAt: { gt: this.clock.now() },
+        },
       });
-    }
-    const closed = await this.prisma.cashShift.updateMany({
-      where: { id: shiftId, closedAt: null },
-      data: {
-        closedAt: this.clock.now(),
-        closedById: staffUserId,
-        expectedCash: s.expectedCash,
-        countedCash,
-        note: note ?? null,
-      },
-    });
-    if (closed.count !== 1) throw new ConflictException('Smena allaqachon yopilgan');
-    if (diff !== 0n) {
-      await this.audit.record({
-        clubId,
-        actorId: staffUserId,
-        action: 'shifts.cashDifference',
-        targetType: 'shift',
-        targetId: shiftId,
-        data: { expectedCash: s.expectedCash, countedCash, diff },
-        reason: note ?? null,
-        suspicious: true,
+      if (pendingCodes > 0) {
+        throw new ConflictException(
+          'Ishlatilmagan naqd kirish kodlari bor (' + pendingCodes + ') — bekor qiling yoki kuting',
+        );
+      }
+      if (s.unpaidCashOrders > 0) {
+        throw new ConflictException(
+          "To'lanmagan naqd buyurtmalar bor (" +
+            s.unpaidCashOrders +
+            ") — to'lang yoki bekor qiling",
+        );
+      }
+      const diff = countedCash - s.expectedCash;
+      if (diff !== 0n && (note?.trim().length ?? 0) < 3) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'SHIFT_DIFF_NOTE_REQUIRED',
+          message: 'Kassada farq bor — izohda sababini yozing',
+        });
+      }
+      const closed = await tx.cashShift.update({
+        where: { id: shiftId },
+        data: {
+          closedAt: this.clock.now(),
+          closedById: staffUserId,
+          expectedCash: s.expectedCash,
+          countedCash,
+          note: note ?? null,
+        },
       });
-    }
-    return this.summary(await this.prisma.cashShift.findUniqueOrThrow({ where: { id: shiftId } }));
+      if (diff !== 0n) {
+        await this.audit.record(
+          {
+            clubId,
+            actorId: staffUserId,
+            action: 'shifts.cashDifference',
+            targetType: 'shift',
+            targetId: shiftId,
+            data: { expectedCash: s.expectedCash, countedCash, diff },
+            reason: note ?? null,
+            suspicious: true,
+          },
+          tx,
+        );
+      }
+      return { ...s, shift: closed };
+    });
   }
 
   /**
@@ -240,13 +265,10 @@ export class ShiftsService {
     amount: bigint,
     reason: string,
   ) {
-    const open = await this.requireOpen(clubId);
     return this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "CashShift" WHERE "id" = ${open.id}::uuid AND "closedAt" IS NULL FOR UPDATE`;
-      if (rows.length === 0) throw new ConflictException('Smena yopilgan');
+      const open = await this.lockOpen(tx, clubId);
       if (type === CashMovementType.WITHDRAW) {
-        const s = await this.summary(open);
+        const s = await this.summary(open, tx);
         if (amount > s.expectedCash) {
           throw new BadRequestException("Kassada buncha naqd yo'q (kutilgan qoldiqdan ko'p)");
         }

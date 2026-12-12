@@ -55,7 +55,7 @@ import { PcPowerService } from './pc-power.service';
 import { ChatService } from '../chat/chat.service';
 import { NewsService } from '../news/news.service';
 import { AccessCodesService } from './access-codes.service';
-import { CHARGE_LEAD_MS, SessionsService } from './sessions.service';
+import { SessionsService } from './sessions.service';
 
 interface AgentSocketData {
   pcId?: string;
@@ -171,10 +171,10 @@ export class AgentGateway
         // Pauzadagi sessiya: PC qulf qoladi (davom ettirilganda session.start yuboriladi)
         socket.emit(ServerToAgentEvent.PcLock, { maintenance: false, paused: true });
       } else if (active) {
-        // Qayta ulanish: uzilish paytida paidUntil o'tgan (yoki yaqin) bo'lsa — avval keyingi daqiqa
+        // Qayta ulanish: uzilish paytida paidUntil o'tgan bo'lsa — avval keyingi daqiqa
         // (hozirdan boshlab), keyin resync. Aks holda agent eski paidUntil bilan darhol qulflanardi.
         let current = active;
-        if (current.paidUntil.getTime() - this.clock.now().getTime() <= CHARGE_LEAD_MS) {
+        if (current.paidUntil <= this.clock.now()) {
           await this.sessions.chargeNextMinute(current.id);
           current = await this.prisma.session.findUniqueOrThrow({ where: { id: current.id } });
         }
@@ -440,7 +440,7 @@ export class AgentGateway
       for (const pc of idle) await this.sessions.reissueQr(pc.id);
     } catch (err) {
       // Baza/Redis vaqtincha ishlamasa — keyingi aylanishda qayta urinadi
-      this.logger.warn("QR yangilanmadi: " + (err as Error).message);
+      this.logger.warn('QR yangilanmadi: ' + (err as Error).message);
     }
   }
 }

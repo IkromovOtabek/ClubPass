@@ -1,5 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { User } from '@prisma/client';
 import {
   cashTopupSchema,
   customerAdjustSchema,
@@ -10,7 +23,14 @@ import {
   type CustomerImportInput,
   type CustomerSearchQuery,
 } from '@clubpass/shared';
-import { ANY_STAFF, AdminAuth, CurrentAdmin, MANAGERS } from '../auth/decorators';
+import {
+  ANY_STAFF,
+  AdminAuth,
+  CurrentAdmin,
+  CurrentTgUser,
+  MANAGERS,
+  TelegramAuth,
+} from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { CustomersService } from './customers.service';
@@ -25,10 +45,10 @@ export class CustomersController {
   @AdminAuth(...ANY_STAFF)
   @ApiZodQuery(customerSearchQuerySchema)
   search(
-    @Param('clubId', ParseUUIDPipe) _clubId: string,
+    @Param('clubId', ParseUUIDPipe) clubId: string,
     @Query(new ZodValidationPipe(customerSearchQuerySchema)) query: CustomerSearchQuery,
   ) {
-    return this.customers.search(query.q);
+    return this.customers.search(clubId, query.q);
   }
 
   /** Naqd to'ldirish joriy ochiq kassa smenasiga yoziladi (smena yopilganda kutilgan naqdga kiradi). */
@@ -65,5 +85,29 @@ export class CustomersController {
     @Body(new ZodValidationPipe(customerImportSchema)) body: CustomerImportInput,
   ) {
     return this.customers.importCustomers(clubId, body.rows, body.requestId);
+  }
+}
+
+@ApiTags('customers')
+@TelegramAuth()
+@Controller('me/wallet/clubs')
+export class CustomerWalletClubsController {
+  constructor(private readonly customers: CustomersService) {}
+
+  @Get()
+  list(@CurrentTgUser() user: User) {
+    return this.customers.walletClubs(user.id);
+  }
+
+  @Put(':clubId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async allow(@CurrentTgUser() user: User, @Param('clubId', ParseUUIDPipe) clubId: string) {
+    await this.customers.allowClub(user.id, clubId);
+  }
+
+  @Delete(':clubId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async revoke(@CurrentTgUser() user: User, @Param('clubId', ParseUUIDPipe) clubId: string) {
+    await this.customers.revokeClub(user.id, clubId);
   }
 }

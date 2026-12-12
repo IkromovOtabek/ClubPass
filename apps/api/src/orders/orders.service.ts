@@ -162,13 +162,16 @@ export class OrdersService {
         if (order.payMethod !== OrderPayMethod.CASH) {
           throw new ConflictException("Bu buyurtma hamyondan to'langan");
         }
-        const shift = await this.shifts.requireOpen(clubId);
-        const res = await this.prisma.order.updateMany({
-          where: { id: orderId, paidAt: null, status: { not: OrderStatus.CANCELLED } },
-          data: { paidAt: this.clock.now(), shiftId: shift.id },
+        await this.prisma.$transaction(async (tx) => {
+          const shift = await this.shifts.lockOpen(tx, clubId);
+          const res = await tx.order.updateMany({
+            where: { id: orderId, paidAt: null, status: { not: OrderStatus.CANCELLED } },
+            data: { paidAt: this.clock.now(), shiftId: shift.id },
+          });
+          if (res.count !== 1) {
+            throw new ConflictException("Buyurtma allaqachon to'langan yoki bekor qilingan");
+          }
         });
-        if (res.count !== 1)
-          throw new ConflictException("Buyurtma allaqachon to'langan yoki bekor qilingan");
         break;
       }
       case 'cancel':
@@ -180,7 +183,7 @@ export class OrdersService {
     );
   }
 
-  /** Bekor qilish: yetkazilgan yoki naqd to'langan buyurtma bekor qilinmaydi; hamyondan yechilgan qaytariladi. */
+  /** Hamyon to'lovi qaytariladi. Yetkazilgan naqd qarz bekor qilinsa mahsulot qaytarilmaydi. */
   private async cancel(
     orderId: string,
     payMethod: OrderPayMethod,
@@ -191,8 +194,16 @@ export class OrdersService {
       throw new ConflictException("Naqd to'langan buyurtmani bekor qilib bo'lmaydi");
     }
     const restocked = await this.prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ status: OrderStatus }[]>`
+        SELECT "status" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
+      const statuses: OrderStatus[] = [OrderStatus.NEW, OrderStatus.ACCEPTED];
+      if (payMethod === OrderPayMethod.CASH) statuses.push(OrderStatus.DELIVERED);
       const res = await tx.order.updateMany({
-        where: { id: orderId, status: { in: [OrderStatus.NEW, OrderStatus.ACCEPTED] } },
+        where: {
+          id: orderId,
+          status: { in: statuses },
+          ...(payMethod === OrderPayMethod.CASH && { paidAt: null }),
+        },
         data: { status: OrderStatus.CANCELLED, cancelReason: reason ?? null },
       });
       if (res.count !== 1)
@@ -208,8 +219,7 @@ export class OrdersService {
           tx,
         );
       }
-      // Ombor: chiqim qaytadi
-      return this.inventory.release(tx, orderId);
+      return current?.status !== OrderStatus.DELIVERED && this.inventory.release(tx, orderId);
     });
     if (restocked) {
       const o = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId } });

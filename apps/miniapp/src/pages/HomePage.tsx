@@ -54,7 +54,10 @@ export function HomePage() {
       </Card>
 
       {session ? (
-        <ActiveSession session={session} balance={BigInt(me.data.balance)} />
+        <ActiveSession
+          session={session}
+          balance={BigInt(me.data.balance) + BigInt(me.data.bonusBalance)}
+        />
       ) : (
         <>
           <Card className="hint">
@@ -100,12 +103,14 @@ function ActiveSession({ session, balance }: { session: SessionDto; balance: big
     onError: () => tg.haptic('error'),
   });
 
-  const elapsedSec = (now.getTime() - new Date(session.startedAt).getTime()) / 1000;
+  const playingUntil = session.pausedAt ? new Date(session.pausedAt) : now;
+  const elapsedSec =
+    (playingUntil.getTime() - Date.parse(session.startedAt) - (session.pausedMs ?? 0)) / 1000;
   const left = minutesLeft(
     balance,
     BigInt(session.pricePerMinute),
     new Date(session.paidUntil),
-    now,
+    playingUntil,
   );
 
   async function confirmEnd() {

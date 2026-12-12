@@ -205,7 +205,6 @@ export function AdjustDialog({
   onDone: (c: Customer) => void;
   onClose: () => void;
 }) {
-  const [sign, setSign] = useState<1 | -1>(1);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
@@ -213,7 +212,7 @@ export function AdjustDialog({
   const save = useClubMutation<void, { customer: Customer }>(
     () => ({
       path: `/customers/${customer.id}/adjust`,
-      body: { amount: (sign < 0 ? '-' : '') + tiyin, reason: reason.trim(), requestId },
+      body: { amount: tiyin, reason: reason.trim(), requestId },
     }),
     {
       invalidate: ['customers'],
@@ -235,7 +234,6 @@ export function AdjustDialog({
             {t('common.cancel')}
           </Button>
           <Button
-            variant={sign < 0 ? 'danger' : 'default'}
             disabled={!tiyin || tiyin === '0' || reason.trim().length < 3}
             loading={save.isPending}
             onClick={() => save.mutate()}
@@ -249,25 +247,6 @@ export function AdjustDialog({
         <p className="text-muted-foreground text-sm">
           {t('adjust.hint', { sum: formatSum(customer.balance) })}
         </p>
-        <div className="border-border grid grid-cols-2 gap-1 rounded-xl border p-1">
-          {([1, -1] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setSign(v)}
-              className={
-                'rounded-lg py-1.5 text-sm font-semibold ' +
-                (sign === v
-                  ? v > 0
-                    ? 'bg-success text-white'
-                    : 'bg-danger text-white'
-                  : 'text-muted-foreground')
-              }
-            >
-              {v > 0 ? t('adjust.credit') : t('adjust.debit')}
-            </button>
-          ))}
-        </div>
         <Field label={t('topup.amount')} error={amount && !tiyin ? t('common.invalidSum') : null}>
           <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>

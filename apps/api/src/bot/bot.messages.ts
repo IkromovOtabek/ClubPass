@@ -104,6 +104,7 @@ const endTitle: Record<SessionEndReasonValue, string> = {
   [SessionEndReason.AgentRequest]: '✅ Sessiya tugatildi',
   [SessionEndReason.NoBalance]: '⛔ Balans tugadi — sessiya yopildi',
   [SessionEndReason.AgentOffline]: '⚠️ Kompyuter bilan aloqa uzildi — sessiya yopildi',
+  [SessionEndReason.ClubBlocked]: "Klub faoliyati to'xtatilgan — sessiya yopildi",
   [SessionEndReason.Admin]: 'Sessiya administrator tomonidan yopildi',
   [SessionEndReason.PrepaidOver]: "⏱ Oldindan to'langan vaqt tugadi",
 };

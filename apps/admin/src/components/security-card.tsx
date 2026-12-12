@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import QRCode from 'qrcode';
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import type { TotpSetupResult } from '@clubpass/shared';
-import { api, ApiError, errorText } from '@/lib/api';
+import { api, ApiError, errorText, setToken } from '@/lib/api';
 import { useClub, useMe } from '@/lib/club';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
@@ -109,7 +109,10 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await api('/admin/me/password', { method: 'PUT', body: { password, newPassword } });
+      const { accessToken } = await api<{ accessToken: string }>('/admin/me/password', {
+        method: 'PUT', body: { password, newPassword },
+      });
+      setToken(accessToken);
       toast(t('common.saved'));
       onClose();
     } catch (err) {
@@ -223,28 +226,35 @@ function EnableDialog({ onClose }: { onClose: () => void }) {
   const [setup, setSetup] = useState<TotpSetupResult | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    api<TotpSetupResult>('/admin/me/2fa/setup', { method: 'POST' })
-      .then(async (s) => {
-        if (!alive) return;
-        setSetup(s);
-        setQr(await QRCode.toDataURL(s.otpauthUrl, { margin: 1, width: 360 }));
-      })
-      .catch((err: unknown) => alive && setError(errorText(err)));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const beginSetup = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api<TotpSetupResult>('/admin/me/2fa/setup', {
+        method: 'POST', body: { password },
+      });
+      setQr(await QRCode.toDataURL(result.otpauthUrl, { margin: 1, width: 360 }));
+      setSetup(result);
+      setPassword('');
+    } catch (err) {
+      setError(credentialError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api('/admin/me/2fa/enable', { method: 'POST', body: { code } });
+      const { accessToken } = await api<{ accessToken: string }>('/admin/me/2fa/enable', {
+        method: 'POST', body: { code },
+      });
+      setToken(accessToken);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['me'] }),
         qc.invalidateQueries({ queryKey: ['clubs'] }),
@@ -267,27 +277,37 @@ function EnableDialog({ onClose }: { onClose: () => void }) {
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button loading={busy} disabled={code.length !== 6} onClick={() => void submit()}>
-            {t('security.enable')}
+          <Button
+            loading={busy}
+            disabled={setup ? code.length !== 6 : !password}
+            onClick={() => void (setup ? submit() : beginSetup())}
+          >
+            {t(setup ? 'security.enable' : 'security.verifyPassword')}
           </Button>
         </>
       }
     >
-      <ol className="text-muted-foreground mb-3 list-decimal space-y-1 pl-5 text-sm">
-        <li>{t('security.step1')}</li>
-        <li>{t('security.step2')}</li>
-        <li>{t('security.step3')}</li>
-      </ol>
-      {!setup && !error && <Spinner />}
-      {qr && <img src={qr} alt="QR" className="mx-auto mb-2 h-44 w-44 rounded-md bg-white p-2" />}
-      {setup && (
-        <p className="text-muted-foreground mb-3 text-center font-mono text-xs break-all select-all">
-          {setup.secret}
-        </p>
+      {setup ? (
+        <>
+          <ol className="text-muted-foreground mb-3 list-decimal space-y-1 pl-5 text-sm">
+            <li>{t('security.step1')}</li>
+            <li>{t('security.step2')}</li>
+            <li>{t('security.step3')}</li>
+          </ol>
+          {qr && <img src={qr} alt="QR" className="mx-auto mb-2 h-44 w-44 rounded-md bg-white p-2" />}
+          <p className="text-muted-foreground mb-3 text-center font-mono text-xs break-all select-all">
+            {setup.secret}
+          </p>
+          <Field label={t('login.code')}>
+            <CodeInput value={code} onChange={setCode} />
+          </Field>
+        </>
+      ) : (
+        <Field label={t('security.currentPassword')}>
+          <Input type="password" autoComplete="current-password" value={password}
+            onChange={(event) => setPassword(event.target.value)} />
+        </Field>
       )}
-      <Field label={t('login.code')}>
-        <CodeInput value={code} onChange={setCode} />
-      </Field>
       {error && <p className="text-danger mt-2 text-sm">{error}</p>}
     </Dialog>
   );
@@ -304,7 +324,10 @@ function DisableDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await api('/admin/me/2fa/disable', { method: 'POST', body: { password, code } });
+      const { accessToken } = await api<{ accessToken: string }>('/admin/me/2fa/disable', {
+        method: 'POST', body: { password, code },
+      });
+      setToken(accessToken);
       await qc.invalidateQueries({ queryKey: ['me'] });
       toast(t('security.disabled'));
       onClose();

@@ -117,6 +117,7 @@ export const SessionEndReason = {
   /** Naqd sessiyaning oldindan kelishilgan vaqti tugadi */
   PrepaidOver: 'PREPAID_OVER',
   AgentOffline: 'AGENT_OFFLINE',
+  ClubBlocked: 'CLUB_BLOCKED',
   Admin: 'ADMIN',
 } as const;
 export type SessionEndReasonValue = (typeof SessionEndReason)[keyof typeof SessionEndReason];

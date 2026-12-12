@@ -10,12 +10,11 @@ export const ACCESS_CODE_MAX_FAILS = 5;
 export const ACCESS_CODE_LOCK_MIN = 10;
 
 /**
- * Kassir kod yaratadi: `userId` — mavjud mijoz hamyonidan (telefoni yo'q / Telegram ochilmayapti);
- * aks holda naqd: daqiqa, summa yoki paketdan bittasi (pul smenaga, kod ishlatilganda sessiya).
+ * Kassir naqd kod uchun daqiqa, summa yoki paketdan bittasini tanlaydi.
+ * Mijoz hamyondan foydalanishni Telegram orqali shaxsan tasdiqlaydi.
  */
 export const createAccessCodeSchema = z
-  .object({
-    userId: z.uuid().optional(),
+  .strictObject({
     prepaidMinutes: z
       .number()
       .int()
@@ -25,8 +24,9 @@ export const createAccessCodeSchema = z
     prepaidAmount: positiveTiyinSchema.optional(),
     packageId: z.uuid().optional(),
   })
-  .refine((v) => {
-    const cash = [v.prepaidMinutes, v.prepaidAmount, v.packageId].filter((x) => x !== undefined);
-    return v.userId ? cash.length === 0 : cash.length === 1;
-  }, 'Mijoz (hamyon) yoki naqd: daqiqa, summa yoki paketdan bittasini tanlang');
+  .refine(
+    (v) =>
+      [v.prepaidMinutes, v.prepaidAmount, v.packageId].filter((x) => x !== undefined).length === 1,
+    'Daqiqa, summa yoki paketdan bittasini tanlang',
+  );
 export type CreateAccessCodeInput = z.infer<typeof createAccessCodeSchema>;

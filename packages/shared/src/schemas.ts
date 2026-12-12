@@ -267,6 +267,7 @@ export const sessionAddTimeSchema = z
       .max(24 * 60)
       .optional(),
     amount: positiveTiyinSchema.optional(),
+    requestId: z.uuid().optional(),
   })
   .refine(
     (v) => (v.minutes === undefined) !== (v.amount === undefined),
@@ -283,8 +284,9 @@ export type SessionFreeTimeInput = z.infer<typeof sessionFreeTimeSchema>;
 
 /** Qo'shimcha to'lov (jarima: buzilgan jihoz va h.k.) — sessiya summasiga qo'shiladi */
 export const sessionPenaltySchema = z.object({
-  amount: positiveTiyinSchema,
+  amount: positiveTiyinSchema.refine((amount) => amount <= 100_000_000n, 'Jarima 1 000 000 so‘mdan oshmasin'),
   reason: actionReason,
+  requestId: z.uuid().optional(),
 });
 export type SessionPenaltyInput = z.infer<typeof sessionPenaltySchema>;
 

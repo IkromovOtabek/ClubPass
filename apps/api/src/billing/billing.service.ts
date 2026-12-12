@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { SessionStatus } from '@prisma/client';
+import { ClubStatus, SessionStatus } from '@prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
-import { CHARGE_LEAD_MS, SessionsService, type ChargeResult } from '../sessions/sessions.service';
+import { SessionsService, type ChargeResult } from '../sessions/sessions.service';
 
 const BATCH = 500;
 
@@ -24,9 +24,16 @@ export class BillingService {
   /** Vaqti kelgan barcha sessiyalarni qayta ishlaydi. Har bir sessiya alohida tranzaksiyada. */
   async processDue(): Promise<Record<ChargeResult, number>> {
     const stats: Record<ChargeResult, number> = { charged: 0, not_due: 0, ended: 0, skipped: 0 };
-    const dueBefore = new Date(this.clock.now().getTime() + CHARGE_LEAD_MS);
+    const now = this.clock.now();
     const due = await this.prisma.session.findMany({
-      where: { status: SessionStatus.ACTIVE, pausedAt: null, paidUntil: { lte: dueBefore } },
+      where: {
+        status: SessionStatus.ACTIVE,
+        OR: [
+          { pausedAt: null, paidUntil: { lte: now } },
+          { club: { status: ClubStatus.SUSPENDED } },
+          { club: { status: ClubStatus.TRIAL, trialEndsAt: { lte: now } } },
+        ],
+      },
       orderBy: { paidUntil: 'asc' },
       select: { id: true },
       take: BATCH,

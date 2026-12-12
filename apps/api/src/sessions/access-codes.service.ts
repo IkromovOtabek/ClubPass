@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AccessCodeKind } from '@prisma/client';
@@ -15,6 +16,7 @@ import {
 } from '@clubpass/shared';
 import { createHash, randomInt } from 'node:crypto';
 import type Redis from 'ioredis';
+import { ShiftsService } from '../cash/shifts.service';
 import { ClockService, REDIS } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionsService } from './sessions.service';
@@ -29,72 +31,68 @@ function hashCode(clubId: string, code: string): string {
 }
 
 /**
- * Bir martalik kirish kodi: kassir yaratadi (naqd yoki mijoz hamyonidan), mijoz kompyuter qulf
+ * Naqd bir martalik kirish kodi: kassir yaratadi, mijoz kompyuter qulf
  * ekranida kiritadi. Kod faqat hash ko'rinishida saqlanadi; 30 daqiqa amal qiladi; bir PC'dan
  * 5 marta noto'g'ri kiritilsa — 10 daqiqa blok.
  */
 @Injectable()
 export class AccessCodesService {
+  private readonly logger = new Logger(AccessCodesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionsService,
     private readonly clock: ClockService,
+    private readonly shifts: ShiftsService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
   async create(clubId: string, staffUserId: string, input: CreateAccessCodeInput) {
-    const now = this.clock.now();
-    let shiftId: string | null = null;
-    if (input.userId) {
-      const wallet = await this.prisma.wallet.findUnique({ where: { userId: input.userId } });
-      if (!wallet) throw new NotFoundException('Mijoz topilmadi');
-    } else {
-      // Naqd: pul hozir olinadi — ochiq smena shart
-      const shift = await this.prisma.cashShift.findFirst({
-        where: { clubId, closedAt: null },
-        select: { id: true },
-      });
-      if (!shift) throw new ConflictException('Kassa smenasi ochilmagan — avval smenani oching');
-      shiftId = shift.id;
+    return this.prisma.$transaction(async (tx) => {
+      const shift = await this.shifts.lockOpen(tx, clubId);
+      const now = this.clock.now();
       if (input.packageId) {
-        const pkg = await this.prisma.package.findFirst({
+        const pkg = await tx.package.findFirst({
           where: { id: input.packageId, zone: { clubId }, isActive: true },
         });
         if (!pkg) throw new NotFoundException('Paket topilmadi');
       }
-    }
-    // Klubdagi faol kodlar orasida takrorlanmasin
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-      const codeHash = hashCode(clubId, code);
-      const clash = await this.prisma.accessCode.count({
-        where: { clubId, codeHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
-      });
-      if (clash) continue;
-      const row = await this.prisma.accessCode.create({
-        data: {
-          clubId,
-          codeHash,
-          kind: input.userId ? AccessCodeKind.WALLET : AccessCodeKind.CASH,
-          userId: input.userId ?? null,
-          prepaidMinutes: input.prepaidMinutes ?? null,
-          prepaidAmount: input.prepaidAmount ?? null,
-          packageId: input.packageId ?? null,
-          shiftId,
-          createdById: staffUserId,
-          expiresAt: new Date(now.getTime() + ACCESS_CODE_TTL_MIN * MIN_MS),
-        },
-      });
-      // Kodning o'zi faqat shu javobda ko'rinadi
-      return { id: row.id, code, kind: row.kind, expiresAt: row.expiresAt };
-    }
-    throw new ConflictException('Kod yaratib bo‘lmadi, qayta urinib ko‘ring');
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+        const codeHash = hashCode(clubId, code);
+        const clash = await tx.accessCode.count({
+          where: { clubId, codeHash, usedAt: null, cancelledAt: null, expiresAt: { gt: now } },
+        });
+        if (clash) continue;
+        const row = await tx.accessCode.create({
+          data: {
+            clubId,
+            codeHash,
+            kind: AccessCodeKind.CASH,
+            prepaidMinutes: input.prepaidMinutes ?? null,
+            prepaidAmount: input.prepaidAmount ?? null,
+            packageId: input.packageId ?? null,
+            shiftId: shift.id,
+            createdById: staffUserId,
+            expiresAt: new Date(now.getTime() + ACCESS_CODE_TTL_MIN * MIN_MS),
+          },
+        });
+        return { id: row.id, code, kind: row.kind, expiresAt: row.expiresAt };
+      }
+      throw new ConflictException('Kod yaratib bo‘lmadi, qayta urinib ko‘ring');
+    });
   }
 
   /** Faol (ishlatilmagan, muddati o'tmagan) kodlar — kodning o'zisiz */
   active(clubId: string) {
     return this.prisma.accessCode.findMany({
-      where: { clubId, usedAt: null, cancelledAt: null, expiresAt: { gt: this.clock.now() } },
+      where: {
+        clubId,
+        kind: AccessCodeKind.CASH,
+        usedAt: null,
+        cancelledAt: null,
+        expiresAt: { gt: this.clock.now() },
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -118,8 +116,7 @@ export class AccessCodesService {
   }
 
   /**
-   * Agent qulf ekrani: kodni tekshiradi va sessiyani ochadi. Kod avval atomik band qilinadi,
-   * sessiya ochilmasa — qaytariladi (qayta urinish mumkin).
+   * Kod faqat sessiya ochilgan tranzaksiya ichida ishlatilgan deb belgilanadi.
    */
   async login(pcId: string, code: string) {
     const fails = Number((await this.redis.get(failKey(pcId))) ?? 0);
@@ -137,43 +134,39 @@ export class AccessCodesService {
     const row = await this.prisma.accessCode.findFirst({
       where: {
         clubId: pc.clubId,
+        kind: AccessCodeKind.CASH,
         codeHash: hashCode(pc.clubId, code),
         usedAt: null,
         cancelledAt: null,
         expiresAt: { gt: now },
       },
     });
-    if (!row) {
+    if (!row?.shiftId) {
       const n = await this.redis.incr(failKey(pcId));
       if (n === 1) await this.redis.expire(failKey(pcId), ACCESS_CODE_LOCK_MIN * 60);
       throw new NotFoundException("Kod noto'g'ri yoki muddati o'tgan");
     }
-    const claimed = await this.prisma.accessCode.updateMany({
-      where: { id: row.id, usedAt: null, cancelledAt: null },
-      data: { usedAt: now, pcId },
-    });
-    if (claimed.count !== 1) throw new NotFoundException("Kod noto'g'ri yoki muddati o'tgan");
-    try {
-      const session =
-        row.kind === AccessCodeKind.WALLET
-          ? await this.sessions.startWallet(row.userId!, pcId)
-          : await this.sessions.startCash(pcId, row.createdById, row.shiftId!, {
-              prepaidMinutes: row.prepaidMinutes ?? undefined,
-              prepaidAmount: row.prepaidAmount ?? undefined,
-              packageId: row.packageId ?? undefined,
-            });
-      await this.prisma.accessCode.update({
-        where: { id: row.id },
-        data: { sessionId: session.id },
-      });
-      await this.redis.del(failKey(pcId));
-      return { sessionId: session.id };
-    } catch (err) {
-      await this.prisma.accessCode.update({
-        where: { id: row.id },
-        data: { usedAt: null, pcId: null },
-      });
-      throw err;
-    }
+    const session = await this.sessions.startCash(
+      pcId,
+      row.createdById,
+      row.shiftId,
+      {
+        prepaidMinutes: row.prepaidMinutes ?? undefined,
+        prepaidAmount: row.prepaidAmount ?? undefined,
+        packageId: row.packageId ?? undefined,
+      },
+      async (tx, created) => {
+        const usedAt = this.clock.now();
+        const claimed = await tx.accessCode.updateMany({
+          where: { id: row.id, usedAt: null, cancelledAt: null, expiresAt: { gt: usedAt } },
+          data: { usedAt, pcId, sessionId: created.id },
+        });
+        if (claimed.count !== 1) throw new NotFoundException("Kod noto'g'ri yoki muddati o'tgan");
+      },
+    );
+    await this.redis
+      .del(failKey(pcId))
+      .catch(() => this.logger.warn('Kirish kodi hisoblagichi tozalanmadi'));
+    return { sessionId: session.id };
   }
 }

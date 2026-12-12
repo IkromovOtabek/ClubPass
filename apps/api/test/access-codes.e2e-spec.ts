@@ -153,7 +153,7 @@ describe('Bir martalik kirish kodi (e2e)', () => {
     expect(row.sessionId).toBeTruthy();
   });
 
-  it('hamyon kodi: mijoz hamyonidan ochiladi; bekor qilingan kod ishlamaydi', async () => {
+  it('kassir faqat naqd kod yaratadi va bekor qilingan kod ishlamaydi', async () => {
     const { keys, auth, base } = await setup(1);
     const tma = {
       Authorization: 'tma ' + buildInitData({ id: randomInt(1, 2 ** 47), first_name: 'M' }),
@@ -166,11 +166,21 @@ describe('Bir martalik kirish kodi (e2e)', () => {
       .post(base + '/access-codes')
       .set(auth)
       .send({ userId: randomUUID() })
-      .expect(404);
+      .expect(400);
+    await http
+      .post(base + '/access-codes')
+      .set(auth)
+      .send({ userId: me.body.id, prepaidMinutes: 30 })
+      .expect(400);
+    await http
+      .post(base + '/shifts')
+      .set(auth)
+      .send({ openingCash: '0' })
+      .expect(201);
     const cancelled = await http
       .post(base + '/access-codes')
       .set(auth)
-      .send({ userId: me.body.id })
+      .send({ prepaidMinutes: 30 })
       .expect(201);
     await http
       .post(base + '/access-codes/' + cancelled.body.id + '/cancel')
@@ -178,19 +188,13 @@ describe('Bir martalik kirish kodi (e2e)', () => {
       .expect(204);
     const agent = await connect(keys[0]!);
     expect((await agent.codeLogin(cancelled.body.code as string)).ok).toBe(false);
-
-    const code = await http
-      .post(base + '/access-codes')
-      .set(auth)
-      .send({ userId: me.body.id })
-      .expect(201);
-    const unlocked = waitFor<{ payMode: string }>(agent, 'unlocked');
-    expect(await agent.codeLogin(code.body.code as string)).toEqual({ ok: true });
-    expect((await unlocked).payMode).toBe('WALLET');
-    const s = await prisma.session.findFirstOrThrow({
+    const count = await prisma.session.count({
       where: { userId: me.body.id, status: 'ACTIVE' },
     });
-    expect(s.totalCharged).toBe(100n);
+    expect(count).toBe(0);
+    expect((await prisma.wallet.findUniqueOrThrow({ where: { id: wallet.id } })).balance).toBe(
+      100_000n,
+    );
   });
 
   it("muddati o'tgan kod va noto'g'ri urinishlar chegarasi; begona klub kodi ishlamaydi", async () => {

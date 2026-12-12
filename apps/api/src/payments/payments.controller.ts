@@ -9,8 +9,10 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { User } from '@prisma/client';
 import {
   createPaymentSchema,
@@ -38,6 +40,9 @@ export class MyPaymentsController {
   }
 
   @Post()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000,
+    getTracker: (request: { tgUser?: { id: string } }) => request.tgUser?.id ?? 'anonymous' } })
   @ApiZodBody(createPaymentSchema)
   create(
     @CurrentTgUser() user: User,

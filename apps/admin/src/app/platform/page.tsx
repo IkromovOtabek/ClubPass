@@ -10,6 +10,7 @@ import type { ClubAccessState, ClubStatus, PlatformClub, PlatformStats } from '@
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
+import { WalletFinance } from './wallet-finance';
 import {
   Badge,
   Button,
@@ -387,6 +388,7 @@ function EditDialog({
           <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
       </form>
+      <WalletFinance club={club} />
     </Dialog>
   );
 }

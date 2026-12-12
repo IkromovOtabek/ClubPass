@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { AdminPrefsController } from './admin-prefs.controller';
 import { AdminSecurityController } from './admin-security.controller';
 import { AuthService } from './auth.service';
+import { AdminTokensService } from './admin-tokens.service';
 import { LoginLockService } from './login-lock.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { ClubRolesGuard } from './guards/club-roles.guard';
@@ -31,6 +32,7 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
   controllers: [AuthController, AdminPrefsController, AdminSecurityController],
   providers: [
     AuthService,
+    AdminTokensService,
     LoginLockService,
     AdminJwtGuard,
     ClubRolesGuard,
@@ -39,6 +41,7 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
   ],
   exports: [
     JwtModule,
+    AdminTokensService,
     AdminJwtGuard,
     ClubRolesGuard,
     SuperAdminGuard,

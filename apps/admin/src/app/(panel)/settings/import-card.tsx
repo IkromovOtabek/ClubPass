@@ -12,14 +12,26 @@ import { useToast } from '@/components/toast';
 import { Button, Card, CardHeader, Dialog, Field, Select } from '@/components/ui';
 
 /** Bir so'rovda yuboriladigan qatorlar (server chegarasi 5000) */
-const CHUNK = 2000;
+const CHUNK = 250;
 
 interface ImportResult {
   total: number;
-  created: number;
-  existing: number;
   credited: number;
   totalCredited: string;
+}
+
+async function importRequestId(rows: { phone: string; balance?: string }[]): Promise<string> {
+  const data = rows.map((row) => [row.phone, row.balance ?? '0']);
+  data.sort(([a], [b]) => a!.localeCompare(b!));
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(data)),
+  );
+  const bytes = new Uint8Array(digest, 0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** Sarlavha nomidan ustunni taxmin qilish (PanCafe/ClubTimer eksportlari: ruscha/inglizcha) */
@@ -40,8 +52,6 @@ export function ImportCard() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
-  // Bir fayl uchun bitta ID: qayta yuborilsa balans ikki marta qo'shilmaydi
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -51,7 +61,6 @@ export function ImportCard() {
     setFileName(file.name);
     setRows(parsed);
     setResult(null);
-    setRequestId(crypto.randomUUID());
     const header = parsed[0] ?? [];
     setPhoneCol(guess(header, ['tel', 'phone', 'тел', 'номер']));
     setNameCol(guess(header, ['ism', 'name', 'имя', 'фио', 'клиент']));
@@ -83,20 +92,17 @@ export function ImportCard() {
     setBusy(true);
     const sum: ImportResult = {
       total: 0,
-      created: 0,
-      existing: 0,
       credited: 0,
       totalCredited: '0',
     };
     try {
+      const requestId = await importRequestId(prepared.ok);
       for (let i = 0; i < prepared.ok.length; i += CHUNK) {
         const r = await api<ImportResult>(base + '/customers/import', {
           method: 'POST',
           body: { rows: prepared.ok.slice(i, i + CHUNK), requestId, source },
         });
         sum.total += r.total;
-        sum.created += r.created;
-        sum.existing += r.existing;
         sum.credited += r.credited;
         sum.totalCredited = (BigInt(sum.totalCredited) + BigInt(r.totalCredited)).toString();
       }
@@ -194,8 +200,7 @@ export function ImportCard() {
         {result && (
           <p className="text-success text-sm font-semibold">
             {t('import.result', {
-              created: result.created,
-              existing: result.existing,
+              total: result.total,
               credited: result.credited,
               sum: formatSum(result.totalCredited),
             })}

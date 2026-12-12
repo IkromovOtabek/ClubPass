@@ -158,6 +158,7 @@ export class WalletService {
             amount: -fromMain,
             balanceAfter: balance,
             idempotencyKey: key,
+            commissionTiyin: await this.commission(t, op, fromMain),
           },
         });
       }
@@ -241,6 +242,15 @@ export class WalletService {
     return current;
   }
 
+  private async commission(tx: Tx, op: LedgerOp, amount: bigint): Promise<bigint | undefined> {
+    if (op.type !== LedgerType.SESSION_CHARGE || !op.clubId) return undefined;
+    const club = await tx.club.findUniqueOrThrow({
+      where: { id: op.clubId },
+      select: { commissionBps: true },
+    });
+    return (amount * BigInt(club.commissionBps)) / 10_000n;
+  }
+
   private async apply(tx: Tx, op: LedgerOp, delta: bigint): Promise<LedgerEntry> {
     if (op.amount <= 0n) throw new Error("Summa musbat bo'lishi kerak");
     const account = op.account ?? LedgerAccount.MAIN;
@@ -283,6 +293,7 @@ export class WalletService {
         clubId: op.clubId,
         idempotencyKey: op.idempotencyKey,
         balanceAfter,
+        commissionTiyin: !bonus && delta < 0n ? await this.commission(tx, op, -delta) : undefined,
       },
     });
   }

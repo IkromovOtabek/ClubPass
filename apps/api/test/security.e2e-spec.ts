@@ -1,6 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { WsNamespace } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { io } from 'socket.io-client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { base32Decode, hotp, totpStep } from '../src/auth/totp';
@@ -23,6 +26,7 @@ describe('Xodim xavfsizligi: blok, 2FA, PIN (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let http: ReturnType<typeof request>;
+  let wsUrl: string;
   const clock = new FakeClock();
 
   beforeAll(async () => {
@@ -32,7 +36,8 @@ describe('Xodim xavfsizligi: blok, 2FA, PIN (e2e)', () => {
       .compile();
     app = moduleRef.createNestApplication();
     setupApp(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
+    wsUrl = 'http://127.0.0.1:' + (app.getHttpServer().address() as AddressInfo).port + WsNamespace.Admin;
     prisma = app.get(PrismaService);
     http = request(app.getHttpServer());
   });
@@ -75,21 +80,25 @@ describe('Xodim xavfsizligi: blok, 2FA, PIN (e2e)', () => {
 
   it("2FA: sozlash, kod bilan kirish, kodni qayta ishlatib bo'lmaydi; egasi majburiy qiladi", async () => {
     const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
-    const owner = await token(login, password);
+    const initial = await token(login, password);
     const base = '/clubs/' + club.id;
 
     // 2FA'siz egasi majburiy qila olmaydi
-    await http.patch(base).set(owner).send({ require2fa: true }).expect(400);
+    await http.patch(base).set(initial).send({ require2fa: true }).expect(400);
 
-    const setup = await http.post('/admin/me/2fa/setup').set(owner).expect(200);
+    await http.post('/admin/me/2fa/setup').set(initial).send({}).expect(400);
+    await http.post('/admin/me/2fa/setup').set(initial).send({ password: 'incorrect' }).expect(401);
+    const setup = await http.post('/admin/me/2fa/setup').set(initial).send({ password }).expect(200);
     const secret = setup.body.secret as string;
     expect(setup.body.otpauthUrl).toContain('otpauth://totp/ClubPass%3A' + login);
-    await http.post('/admin/me/2fa/enable').set(owner).send({ code: '000000' }).expect(401);
-    await http
+    await http.post('/admin/me/2fa/enable').set(initial).send({ code: '000000' }).expect(401);
+    const enabled = await http
       .post('/admin/me/2fa/enable')
-      .set(owner)
+      .set(initial)
       .send({ code: codeFor(secret) })
       .expect(200);
+    await http.get('/admin/me').set(initial).expect(401);
+    const owner = bearer(enabled.body.accessToken as string);
     const me = await http.get('/admin/me').set(owner).expect(200);
     expect(me.body).toMatchObject({ twoFactorEnabled: true, hasPin: false });
     const stored = await prisma.user.findUniqueOrThrow({ where: { login } });
@@ -143,8 +152,22 @@ describe('Xodim xavfsizligi: blok, 2FA, PIN (e2e)', () => {
       .expect(200);
     const clubs = await http.get('/clubs').set(admin).expect(200);
     expect(clubs.body[0]).toMatchObject({ id: club.id, twoFactorSetupRequired: true });
+    const deniedSocket = io(wsUrl, {
+      auth: { token: admin.Authorization.slice('Bearer '.length) },
+      transports: ['websocket'], autoConnect: false, reconnection: false,
+    });
+    try {
+      const denied = new Promise<Error>((resolve, reject) => {
+        deniedSocket.once('connect', () => reject(new Error('2FA talabiga qaramay ulandi')));
+        deniedSocket.once('connect_error', resolve);
+      });
+      deniedSocket.connect();
+      expect(await denied).toMatchObject({ message: 'ADMIN_WS_FORBIDDEN' });
+    } finally {
+      deniedSocket.disconnect();
+    }
     // Klubni ochish uchun 2FA sozlash ekrani ishlaydi (klubga bog'lanmagan endpoint)
-    await http.post('/admin/me/2fa/setup').set(admin).expect(200);
+    await http.post('/admin/me/2fa/setup').set(admin).send({ password: 'staff-pass-1' }).expect(200);
 
     // Majburiy bo'lsa egasi 2FA'ni o'chira olmaydi
     clock.advance(30_000);
@@ -160,6 +183,32 @@ describe('Xodim xavfsizligi: blok, 2FA, PIN (e2e)', () => {
     expect(actions).toEqual(
       expect.arrayContaining(['auth.twoFactorEnabled', 'auth.login', 'auth.twoFactorFailed']),
     );
+  });
+
+  it("parol almashganda eski token va ochiq WebSocket bekor qilinadi", async () => {
+    const { login, password } = await createClubWithStaff(prisma, 'OWNER');
+    const old = await token(login, password);
+    const ws = io(wsUrl, {
+      auth: { token: old.Authorization.slice('Bearer '.length) },
+      transports: ['websocket'], autoConnect: false, reconnection: false,
+    });
+    try {
+      const connected = new Promise<void>((resolve, reject) => {
+        ws.once('connect', resolve);
+        ws.once('connect_error', reject);
+      });
+      ws.connect();
+      await connected;
+      const disconnected = new Promise<string>((resolve) => ws.once('disconnect', resolve));
+      const changed = await http.put('/admin/me/password').set(old)
+        .send({ password, newPassword: 'new-secure-pass-1' }).expect(200);
+      expect(await disconnected).toBe('io server disconnect');
+      await http.get('/admin/me').set(old).expect(401);
+      await http.get('/admin/me').set(bearer(changed.body.accessToken as string)).expect(200);
+      await http.post('/auth/admin/login').send({ login, password }).expect(401);
+    } finally {
+      ws.disconnect();
+    }
   });
 
   it("PIN: parol bilan o'rnatiladi, qulfni ochadi, 5 xatodan keyin bloklanadi", async () => {

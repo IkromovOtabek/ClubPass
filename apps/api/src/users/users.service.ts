@@ -52,11 +52,23 @@ export class UsersService {
    */
   private async claimImported(telegramId: bigint, phone: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      const [identity, account] = await Promise.all([
+        tx.user.findFirst({
+          where: { phone, telegramId: null, login: null },
+          select: { id: true },
+        }),
+        tx.user.findUnique({ where: { telegramId }, select: { id: true } }),
+      ]);
+      if (!identity || !account) return false;
+      // Lock account rows before reading balances, in the same order as balance imports.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${identity.id}::uuid, ${account.id}::uuid)
+        ORDER BY "id" FOR NO KEY UPDATE`;
       const imported = await tx.user.findFirst({
-        where: { phone, telegramId: null, login: null },
+        where: { id: identity.id, phone, telegramId: null, login: null },
         include: { wallet: true },
       });
       const owner = await tx.user.findUnique({ where: { telegramId }, include: { wallet: true } });
+      if (owner?.phone === phone) return true;
       if (!imported || !owner?.wallet) return false;
       const amount = imported.wallet?.balance ?? 0n;
       if (amount > 0n) {

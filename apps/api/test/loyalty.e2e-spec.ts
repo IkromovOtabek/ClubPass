@@ -86,7 +86,7 @@ describe('Sodiqlik: bonus, keshbek, promo-kod, tug‘ilgan kun (e2e)', () => {
 
   async function setup(clubData: { cashbackBps?: number; birthdayBonus?: bigint } = {}) {
     const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
-    await prisma.club.update({ where: { id: club.id }, data: clubData });
+    await prisma.club.update({ where: { id: club.id }, data: { walletFundingBalance: 1_000_000n, ...clubData } });
     const zone = await prisma.zone.create({ data: { clubId: club.id, name: 'Standart' } });
     await prisma.tariff.create({ data: { zoneId: zone.id, name: 'Kun', pricePerHour: 6_000n } });
     const agentKey = 'test-agent-' + randomUUID();

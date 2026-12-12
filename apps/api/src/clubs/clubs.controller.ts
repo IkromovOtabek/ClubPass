@@ -259,6 +259,7 @@ export class ClubsController {
       if (!own) throw new BadRequestException('Fon fayli topilmadi');
     }
     const club = await this.prisma.club.update({ where: { id: clubId }, data, select: clubSelect });
+    if (body.require2fa !== undefined) this.realtime.disconnectClubAdmins(clubId);
     // Boshqa fonga o'tilsa — keraksiz yuklangan fayllar o'chiriladi
     if (body.pcBackground !== undefined) {
       await this.prisma.clubAsset.deleteMany({

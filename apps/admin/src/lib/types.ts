@@ -89,6 +89,7 @@ export interface PlatformClub {
   contactPhone: string | null;
   platformNote: string | null;
   commissionBps: number;
+  walletFundingBalance: string;
   createdAt: string;
   owner: { id: string; login: string | null; firstName: string | null };
   accessState: ClubAccessState;

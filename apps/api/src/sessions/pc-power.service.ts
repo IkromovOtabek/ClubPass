@@ -45,6 +45,10 @@ export class PcPowerService {
    * (magic packet takrorlansa zarari yo'q, bittasi uzatmasa ham ishonchliroq).
    */
   async wake(pcId: string): Promise<{ relayPcIds: string[] }> {
+    return this.sendWake(await this.prepareWake(pcId));
+  }
+
+  private async prepareWake(pcId: string) {
     const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
     if (this.realtime.isAgentOnline(pcId))
       throw new ConflictException('Kompyuter allaqachon yoniq');
@@ -64,8 +68,12 @@ export class PcPowerService {
       );
     }
     const payload: PcWakePayload = { targetPcId: pcId, mac: pc.macAddress };
-    for (const r of relays) this.realtime.toAgent(r.id, ServerToAgentEvent.PcWake, payload);
-    return { relayPcIds: relays.map((r) => r.id) };
+    return { relayPcIds: relays.map((r) => r.id), payload };
+  }
+
+  private sendWake({ relayPcIds, payload }: { relayPcIds: string[]; payload: PcWakePayload }) {
+    for (const id of relayPcIds) this.realtime.toAgent(id, ServerToAgentEvent.PcWake, payload);
+    return { relayPcIds };
   }
 
   /** O'chiq PC'ga naqd sessiya: yoqiladi, agent ulanganda sessiya avtomatik ochiladi. */
@@ -80,7 +88,7 @@ export class PcPowerService {
       bookingId?: string;
     },
   ) {
-    const res = await this.wake(pcId);
+    const wake = await this.prepareWake(pcId);
     const pending: PendingCashStart = {
       staffUserId: start.staffUserId,
       shiftId: start.shiftId,
@@ -89,7 +97,23 @@ export class PcPowerService {
       packageId: start.packageId,
       bookingId: start.bookingId,
     };
-    await this.redis.set(pendingKey(pcId), JSON.stringify(pending), 'EX', PENDING_START_TTL_SEC);
+    const saved = await this.redis.set(
+      pendingKey(pcId),
+      JSON.stringify(pending),
+      'EX',
+      PENDING_START_TTL_SEC,
+      'NX',
+    );
+    if (!saved) throw new ConflictException('Kompyuterni yoqish jarayoni boshlangan');
+    // Agent signalni yuborishdan oldin ham ulanib ulgurgan bo'lishi mumkin.
+    if (this.realtime.isAgentOnline(pcId)) {
+      const pc = await this.prisma.pc.findUniqueOrThrow({
+        where: { id: pcId },
+        select: { status: true },
+      });
+      await this.onAgentReady(pcId, pc.status);
+    }
+    const res = this.sendWake(wake);
     return {
       pending: true as const,
       relayPcIds: res.relayPcIds,
@@ -100,10 +124,10 @@ export class PcPowerService {
   /** Agent ulandi: kutilayotgan naqd sessiya bo'lsa — ochiladi (bir marta). */
   async onAgentReady(pcId: string, status: PcStatus): Promise<void> {
     if (status !== PcStatus.IDLE) return;
-    const raw = await this.redis.getdel(pendingKey(pcId));
-    if (!raw) return;
-    const p = JSON.parse(raw) as PendingCashStart;
     try {
+      const raw = await this.redis.getdel(pendingKey(pcId));
+      if (!raw) return;
+      const p = JSON.parse(raw) as PendingCashStart;
       await this.sessions.startCash(pcId, p.staffUserId, p.shiftId, {
         prepaidMinutes: p.prepaidMinutes,
         prepaidAmount: p.prepaidAmount !== undefined ? BigInt(p.prepaidAmount) : undefined,

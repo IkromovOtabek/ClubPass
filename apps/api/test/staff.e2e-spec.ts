@@ -122,6 +122,6 @@ describe('Xodimlarni boshqarish (e2e)', () => {
     await http
       .get('/clubs/' + club.id + '/pcs')
       .set(cashier)
-      .expect(403);
+      .expect(401);
   });
 });

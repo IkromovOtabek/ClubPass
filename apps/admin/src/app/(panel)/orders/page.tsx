@@ -85,8 +85,9 @@ function OrderCard({ order: o, onCancel }: { order: OrderView; onCancel: () => v
     (action) => ({ path: `/orders/${o.id}/action`, body: { action } }),
     { invalidate: ['orders', 'shift'] },
   );
-  const cancellable = o.status === 'NEW' || o.status === 'ACCEPTED';
+  const canDeliver = o.status === 'NEW' || o.status === 'ACCEPTED';
   const canPay = o.payMethod === 'CASH' && !o.paid && o.status !== 'CANCELLED';
+  const cancellable = canDeliver || (o.status === 'DELIVERED' && canPay);
 
   return (
     <Card
@@ -147,7 +148,7 @@ function OrderCard({ order: o, onCancel }: { order: OrderView; onCancel: () => v
               {t('orders.accept')}
             </Button>
           )}
-          {cancellable && (
+          {canDeliver && (
             <Button
               size="sm"
               variant={o.status === 'ACCEPTED' ? 'default' : 'outline'}
@@ -208,7 +209,9 @@ function CancelDialog({ order, onClose }: { order: OrderView; onClose: () => voi
         </>
       }
     >
-      <p className="mb-3 text-sm">{t('orders.cancelConfirm')}</p>
+      <p className="mb-3 text-sm">
+        {t(order.status === 'DELIVERED' ? 'orders.writeOffConfirm' : 'orders.cancelConfirm')}
+      </p>
       <Field label={t('orders.cancelReason')} hint={t('common.reasonHint')}>
         <Input
           autoFocus

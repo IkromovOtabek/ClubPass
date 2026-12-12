@@ -14,6 +14,8 @@ import { ChatModule } from './chat/chat.module';
 import { NewsModule } from './news/news.module';
 import { PlatformModule } from './platform/platform.module';
 import { validateEnv } from './config/env';
+import { clientIp } from './common/client-ip';
+import type { Request } from 'express';
 import { HealthModule } from './health/health.module';
 import { InfraModule } from './infra/infra.module';
 import { NotificationsModule } from './notifications/notifications.service';
@@ -34,7 +36,13 @@ import { WalletModule } from './wallet/wallet.module';
       validate: validateEnv,
     }),
     // Global emas: ThrottlerGuard faqat auth/to'lov endpointlariga qo'yiladi
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 60 }],
+      getTracker: (request) => {
+        const { socket, headers } = request as Request;
+        return clientIp(socket.remoteAddress, headers) ?? 'unknown';
+      },
+    }),
     PrismaModule,
     InfraModule,
     AuditModule,

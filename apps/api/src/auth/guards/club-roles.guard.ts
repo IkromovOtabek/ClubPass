@@ -10,6 +10,34 @@ import '../auth.types';
 export const CLUB_ROLES_KEY = 'clubRoles';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const clubStaffAccessSelect = {
+  role: true,
+  club: { select: { status: true, trialEndsAt: true, require2fa: true } },
+  user: { select: { totpEnabledAt: true } },
+} as const;
+
+export function clubStaffAccessError(
+  staff: { role: StaffRole; club: Parameters<typeof clubAccessState>[0] & { require2fa: boolean }; user: { totpEnabledAt: Date | null } },
+  now: Date,
+) {
+  if (staff.club.require2fa && staff.role !== 'CASHIER' && !staff.user.totpEnabledAt) {
+    return {
+      statusCode: 403,
+      code: 'TWO_FACTOR_REQUIRED',
+      message: '2FA yoqilishi shart',
+    };
+  }
+  const state = clubAccessState(staff.club, now);
+  if (!isClubUsable(state)) {
+    return {
+      statusCode: 403,
+      code: 'CLUB_BLOCKED',
+      accessState: state,
+      message: state === 'SUSPENDED' ? "Klub to'xtatilgan" : 'Sinov muddati tugagan',
+    };
+  }
+  return null;
+}
 
 /**
  * clubId bo'yicha cheklov: xodim faqat o'z klubida, ruxsat etilgan rol bilan ishlaydi.
@@ -38,32 +66,13 @@ export class ClubRolesGuard implements CanActivate {
     }
     const staff = await this.prisma.staff.findUnique({
       where: { clubId_userId: { clubId, userId: req.admin.userId } },
-      select: {
-        role: true,
-        club: { select: { status: true, trialEndsAt: true, require2fa: true } },
-        user: { select: { totpEnabledAt: true } },
-      },
+      select: clubStaffAccessSelect,
     });
     if (!staff || !roles.includes(staff.role)) {
       throw new ForbiddenException("Bu klub uchun ruxsat yo'q");
     }
-    // Klubda 2FA majburiy: egasi/administrator 2FA'ni yoqmaguncha klub ma'lumotiga kira olmaydi
-    if (staff.club.require2fa && staff.role !== 'CASHIER' && !staff.user.totpEnabledAt) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        code: 'TWO_FACTOR_REQUIRED',
-        message: '2FA yoqilishi shart',
-      });
-    }
-    const state = clubAccessState(staff.club, this.clock.now());
-    if (!isClubUsable(state)) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        code: 'CLUB_BLOCKED',
-        accessState: state,
-        message: state === 'SUSPENDED' ? "Klub to'xtatilgan" : 'Sinov muddati tugagan',
-      });
-    }
+    const error = clubStaffAccessError(staff, this.clock.now());
+    if (error) throw new ForbiddenException(error);
     return true;
   }
 }
