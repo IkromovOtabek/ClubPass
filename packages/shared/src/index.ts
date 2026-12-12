@@ -1,6 +1,7 @@
 export * from './access-codes';
 export * from './audit';
 export * from './bookings';
+export * from './cameras';
 export * from './chat';
 export * from './enrollment';
 export * from './format';

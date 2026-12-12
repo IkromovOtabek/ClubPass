@@ -1,0 +1,43 @@
+# ClubPass media server (MediaMTX): klub agentlari kameralar oqimini RTSP bilan uzatadi,
+# admin panel WebRTC (WHEP) bilan ko'radi. Har bir ulanish API'dan so'raladi:
+#   POST <API>/media/auth?secret=<MEDIA_AUTH_SECRET>  (MTX_AUTHHTTPADDRESS bilan beriladi)
+# Prod: rtsp (8554/tcp) internetdan ochiq bo'lishi kerak (agentlar uzatadi);
+#       WebRTC HTTP (8889) faqat nginx/admin proksi orqali; ICE 8189/udp+tcp ochiq;
+#       MTX_WEBRTCADDITIONALHOSTS=<server public IP yoki domeni>.
+logLevel: info
+logDestinations: [stdout]
+
+authMethod: http
+authHTTPAddress: http://host.docker.internal:4000/media/auth
+authHTTPExclude: []
+
+api: false
+metrics: false
+pprof: false
+playback: false
+
+rtsp: true
+# Faqat TCP: klub NAT'idan ishonchli o'tadi
+rtspTransports: [tcp]
+rtspAddress: :8554
+
+rtmp: false
+hls: false
+srt: false
+moq: false
+
+webrtc: true
+webrtcAddress: :8889
+webrtcAllowOrigins: ['*']
+webrtcLocalUDPAddress: :8189
+# UDP yopiq tarmoqlar (mehmonxona, mobil operator) uchun TCP zaxira
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: false
+webrtcAdditionalHosts: [127.0.0.1]
+
+paths:
+  # Faqat cam/<uuid>; boshqa yo'llar yo'q
+  '~^cam/[0-9a-f-]{36}$':
+    source: publisher
+    # Relay almashsa yangisi eskisining o'rnini oladi
+    overridePublisher: true

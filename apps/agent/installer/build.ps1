@@ -21,6 +21,10 @@ foreach ($p in 'ClubPass.Service', 'ClubPass.Shell') {
   if ($LASTEXITCODE -ne 0) { throw "$p publish xatosi" }
 }
 Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $out
+# Kameralar relay'i uchun ffmpeg.exe: $env:FFMPEG_EXE yoki installer\ffmpeg\ffmpeg.exe (bo'lmasa video uzatilmaydi)
+$ffmpeg = if ($env:FFMPEG_EXE) { $env:FFMPEG_EXE } else { Join-Path $PSScriptRoot 'ffmpeg\ffmpeg.exe' }
+if (Test-Path $ffmpeg) { Copy-Item $ffmpeg (Join-Path $out 'ffmpeg.exe') }
+else { Write-Warning "ffmpeg.exe topilmadi ($ffmpeg) - kameralar video uzatmaydi" }
 Write-Host "Publish: $out"
 
 if (-not $NoInstaller) {

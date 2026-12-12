@@ -23,6 +23,7 @@ function testRedisUrl(): string {
 export const TEST_BOT_TOKEN = '123456:TEST-bot-token';
 export const TEST_CLICK_SECRET = 'test-click-secret';
 export const TEST_PAYME_KEY = 'test-payme-key';
+export const TEST_MEDIA_SECRET = 'test-media-secret-0123456789';
 
 export function testEnv(): Record<string, string> {
   return {
@@ -45,5 +46,8 @@ export function testEnv(): Record<string, string> {
     PAYME_MERCHANT_ID: 'test-payme-merchant',
     PAYME_KEY: TEST_PAYME_KEY,
     PAYME_TEST_MODE: 'true',
+    // Kameralar: media server autentifikatsiyasi (MediaMTX testlarda ishlamaydi)
+    MEDIA_AUTH_SECRET: TEST_MEDIA_SECRET,
+    MEDIA_PUBLISH_URL: 'rtsp://media.test:8554',
   };
 }

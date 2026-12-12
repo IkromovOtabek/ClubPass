@@ -300,6 +300,7 @@ model Club {
   cashMovements  CashMovement[]
   blockedApps    BlockedApp[]
   appUsage       AppUsageDaily[]
+  cameras        Camera[]
 }
 
 model Zone {
@@ -391,13 +392,14 @@ model Pc {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  club        Club            @relation(fields: [clubId], references: [id])
-  zone        Zone            @relation(fields: [zoneId], references: [id])
-  sessions    Session[]
-  orders      Order[]
-  appUsage    AppUsageDaily[]
-  bookings    Booking[]
-  chatThreads ChatThread[]
+  club         Club            @relation(fields: [clubId], references: [id])
+  zone         Zone            @relation(fields: [zoneId], references: [id])
+  sessions     Session[]
+  orders       Order[]
+  appUsage     AppUsageDaily[]
+  bookings     Booking[]
+  chatThreads  ChatThread[]
+  relayCameras Camera[]
 
   @@unique([clubId, number])
   /// Bitta katakda bitta PC (NULL'lar cheklanmaydi)
@@ -1005,4 +1007,40 @@ model AppUsageDaily {
 
   @@id([pcId, day, exe])
   @@index([clubId, day])
+}
+
+/// Klub kamerasi (masofadan jonli ko'rish): klubdagi agent RTSP oqimini media serverga uzatadi
+model Camera {
+  id          String    @id @default(uuid()) @db.Uuid
+  clubId      String    @db.Uuid
+  name        String
+  /// Kamera yoki NVR manzili (lokal IP yoki nom)
+  host        String
+  port        Int       @default(554)
+  /// HIKVISION | DAHUA | UNIVIEW | TPLINK | EZVIZ | OTHER (CAMERA_BRANDS)
+  brand       String    @default("OTHER")
+  /// RTSP yo'li (/Streaming/Channels/102); null — tekshiruvda brend yo'llari sinaladi
+  path        String?
+  /// NVR kanali
+  channel     Int       @default(1)
+  username    String?
+  /// Parol AES-256-GCM bilan shifrlangan (encryptSecret); javobda qaytarilmaydi
+  passwordEnc String?
+  /// Oqimni uzatadigan kompyuter; null — istalgan yoniq kompyuter
+  relayPcId   String?   @db.Uuid
+  enabled     Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  /// Oxirgi aniqlangan video formati (H264/H265)
+  codec       String?
+  /// Oxirgi holat (CAMERA_STATES) va xato kodi (CAMERA_ERROR_CODES)
+  lastState   String?
+  lastError   String?
+  lastOkAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  club    Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  relayPc Pc?  @relation(fields: [relayPcId], references: [id], onDelete: SetNull)
+
+  @@index([clubId])
 }

@@ -14,6 +14,15 @@ for p in ClubPass.Service ClubPass.Shell; do
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$OUT"
 done
 cp "$ROOT/installer/install.ps1" "$OUT/"
+# Kameralar relay'i uchun ffmpeg.exe (LGPL/GPL build, masalan gyan.dev "essentials"): FFMPEG_EXE=<yo'l>
+# yoki installer/ffmpeg/ffmpeg.exe. Bo'lmasa agent kamerani tekshiradi, lekin video uzatmaydi (FFMPEG_MISSING).
+FFMPEG_SRC="${FFMPEG_EXE:-$ROOT/installer/ffmpeg/ffmpeg.exe}"
+if [ -f "$FFMPEG_SRC" ]; then
+  cp "$FFMPEG_SRC" "$OUT/ffmpeg.exe"
+  echo "ffmpeg: $FFMPEG_SRC"
+else
+  echo "Ogohlantirish: ffmpeg.exe topilmadi ($FFMPEG_SRC) — kameralar video uzatmaydi" >&2
+fi
 echo "Publish: $OUT"
 
 # Admin paneldan yuklab olinadigan arxiv (.env: AGENT_DOWNLOAD_FILE=../agent/publish/ClubPassAgent-win-<arch>.zip).

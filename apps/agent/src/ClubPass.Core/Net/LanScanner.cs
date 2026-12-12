@@ -219,7 +219,7 @@ public static partial class LanScanner
         }
     }
 
-    private static IEnumerable<IPAddress> Hosts(IPAddress network, int prefix)
+    internal static IEnumerable<IPAddress> Hosts(IPAddress network, int prefix)
     {
         var start = ToUInt(network);
         var count = 1u << (32 - prefix);

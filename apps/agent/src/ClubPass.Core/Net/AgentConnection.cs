@@ -1,3 +1,4 @@
+using ClubPass.Core.Cameras;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
 using Microsoft.Extensions.Logging;
@@ -33,6 +34,12 @@ public sealed class AgentConnection
     /// <summary>O'yin skaneri ishlayapti (bir vaqtda bittasi)</summary>
     private int _gameScanning;
 
+    /// <summary>Kamera oqimlari (relay): aloqa uzilsa ham ijara tugaguncha davom etadi</summary>
+    private readonly CameraRelay _cameras;
+
+    /// <summary>Kamera qidiruvi ishlayapti (bir vaqtda bittasi)</summary>
+    private int _discovering;
+
     /// <summary>Oxirgi heartbeat'ning borib-kelish vaqti (ms) — holatdagi ping</summary>
     private int? _pingMs;
 
@@ -56,6 +63,7 @@ public sealed class AgentConnection
         _health = health;
         _deviceInfo = deviceInfo ?? (() => DeviceInfoCollector.Collect(version));
         _gameScanner = gameScanner;
+        _cameras = new CameraRelay(log, SendCameraStatusAsync);
     }
 
     /// <summary>Holat yuborish oralig'i</summary>
@@ -68,6 +76,7 @@ public sealed class AgentConnection
     public async Task RunAsync(CancellationToken ct)
     {
         _runToken = ct;
+        using var stopCameras = ct.Register(_cameras.Shutdown);
         var backoff = TimeSpan.FromSeconds(1);
         while (!ct.IsCancellationRequested)
         {
@@ -335,7 +344,89 @@ public sealed class AgentConnection
         Handle<PcKillProcessPayload>(client, ServerToAgent.PcKillProcess, _core.OnPcKillProcess);
         Handle<PcScreenshotPayload>(client, ServerToAgent.PcScreenshot, _core.OnPcScreenshot);
         Handle<PcScanGamesPayload>(client, ServerToAgent.PcScanGames, p => StartGameScan(client, p.RequestId));
+        Handle<CameraProbeRequestPayload>(client, ServerToAgent.CameraProbe, p => StartCameraProbe(client, p));
+        Handle<CameraDiscoverRequestPayload>(client, ServerToAgent.CameraDiscover, p => StartCameraDiscover(client, p.RequestId));
+        Handle<CameraStreamPayload>(client, ServerToAgent.CameraStream, _cameras.Start);
+        Handle<CameraStreamStopPayload>(client, ServerToAgent.CameraStreamStop, p => _cameras.Stop(p.CameraId));
         return client;
+    }
+
+    private async Task SendCameraStatusAsync(CameraStatusPayload status)
+    {
+        var client = _client;
+        if (client is { Connected: true }) await client.EmitAsync(AgentToServer.CameraStatus, status).ConfigureAwait(false);
+    }
+
+    /// <summary>`camera.probe`: kameraga ulanib ko'rish (yo'llar ketma-ket, ~25 s gacha)</summary>
+    private void StartCameraProbe(SocketIOClient.SocketIO client, CameraProbeRequestPayload p)
+    {
+        var ct = _runToken;
+        _ = Task.Run(async () =>
+        {
+            CameraProbeResultPayload result;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(25));
+                var r = await RtspProbe.ProbePathsAsync(p.Host, p.Port, p.Paths, p.Username, p.Password, timeout.Token)
+                    .ConfigureAwait(false);
+                _log.LogInformation("Kamera tekshiruvi {Host}:{Port}: {Result}", p.Host, p.Port, r.Ok ? "OK " + r.Codec + " " + r.Path : r.Error);
+                result = new CameraProbeResultPayload(p.RequestId, r.Ok, r.Path, r.Codec, r.Error, r.Message);
+            }
+            catch (OperationCanceledException)
+            {
+                result = new CameraProbeResultPayload(p.RequestId, false, Error: CameraError.Timeout, Message: "Tekshiruv vaqti tugadi");
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Kamera tekshiruvi bajarilmadi: {Message}", e.Message);
+                result = new CameraProbeResultPayload(p.RequestId, false, Error: CameraError.Error, Message: e.Message);
+            }
+            try
+            {
+                if (client.Connected) await client.EmitAsync(AgentToServer.CameraProbeResult, result).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogDebug("Kamera tekshiruvi javobi yuborilmadi: {Message}", e.Message);
+            }
+        });
+    }
+
+    /// <summary>`camera.discover`: ONVIF + RTSP port skaneri</summary>
+    private void StartCameraDiscover(SocketIOClient.SocketIO client, string requestId)
+    {
+        if (Interlocked.Exchange(ref _discovering, 1) == 1) return;
+        var ct = _runToken;
+        _ = Task.Run(async () =>
+        {
+            CameraDiscoverResultPayload result;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
+                var devices = await CameraDiscovery.DiscoverAsync(timeout.Token).ConfigureAwait(false);
+                _log.LogInformation("Kamera qidiruvi: {Count} qurilma", devices.Count);
+                result = new CameraDiscoverResultPayload(requestId, devices);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Kamera qidiruvi bajarilmadi: {Message}", e.Message);
+                result = new CameraDiscoverResultPayload(requestId, [], e.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _discovering, 0);
+            }
+            try
+            {
+                if (client.Connected) await client.EmitAsync(AgentToServer.CameraDiscoverResult, result).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogDebug("Kamera qidiruvi javobi yuborilmadi: {Message}", e.Message);
+            }
+        });
     }
 
     /// <summary>`pc.scanGames`: o'rnatilgan o'yinlarni fon oqimida topib, `agent.gamesScanResult` bilan qaytaradi</summary>

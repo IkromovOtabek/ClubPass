@@ -38,6 +38,14 @@ export const ServerToAgentEvent = {
   PcScreenshot: 'pc.screenshot',
   /** O'rnatilgan o'yinlarni skanerlash so'rovi (PcScanGamesPayload) — javob `agent.gamesScanResult` */
   PcScanGames: 'pc.scanGames',
+  /** Kameraga ulanib ko'rish (CameraProbeRequestPayload) — javob `agent.cameraProbeResult` */
+  CameraProbe: 'camera.probe',
+  /** Tarmoqdagi ONVIF kameralarni qidirish (CameraDiscoverRequestPayload) — javob `agent.cameraDiscoverResult` */
+  CameraDiscover: 'camera.discover',
+  /** Kamera oqimini media serverga uzatish yoki ijarasini uzaytirish (CameraStreamPayload) */
+  CameraStream: 'camera.stream',
+  /** Kamera oqimini to'xtatish (CameraStreamStopPayload) */
+  CameraStreamStop: 'camera.streamStop',
 } as const;
 
 export const AgentToServerEvent = {
@@ -66,6 +74,12 @@ export const AgentToServerEvent = {
   Screenshot: 'agent.screenshot',
   /** O'rnatilgan o'yinlar ro'yxati (GamesScanResultPayload) — `pc.scanGames` javobi */
   GamesScanResult: 'agent.gamesScanResult',
+  /** Kamera tekshiruvi natijasi (CameraProbeResultPayload) */
+  CameraProbeResult: 'agent.cameraProbeResult',
+  /** Topilgan kameralar (CameraDiscoverResultPayload) */
+  CameraDiscoverResult: 'agent.cameraDiscoverResult',
+  /** Kamera oqimi holati (CameraStatusPayload) */
+  CameraStatus: 'agent.cameraStatus',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -82,6 +96,8 @@ export const ServerToAdminEvent = {
   PcInfo: 'pc.info',
   /** Chatda yangi xabar (ChatUpdatedPayload) */
   ChatUpdated: 'chat.updated',
+  /** Kamera oqimi holati o'zgardi (CameraStatusChangedPayload) */
+  CameraStatus: 'camera.status',
 } as const;
 
 export type ServerToAgentEventName = (typeof ServerToAgentEvent)[keyof typeof ServerToAgentEvent];

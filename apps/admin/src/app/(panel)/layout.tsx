@@ -11,6 +11,7 @@ import {
   BellOff,
   Building2,
   CalendarClock,
+  Cctv,
   Clock,
   Gamepad2,
   Globe,
@@ -62,6 +63,7 @@ const NAV: {
   { href: '/bookings', label: 'nav.bookings', icon: CalendarClock },
   { href: '/news', label: 'nav.news', icon: Megaphone },
   { href: '/chat', label: 'nav.chat', icon: MessageCircle },
+  { href: '/cameras', label: 'nav.cameras', icon: Cctv, roles: ['OWNER', 'ADMIN'] },
   { href: '/cash', label: 'nav.cash', icon: Wallet },
   { href: '/sessions', label: 'nav.sessions', icon: History },
   {

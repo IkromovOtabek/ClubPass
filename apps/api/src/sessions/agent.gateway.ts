@@ -31,6 +31,9 @@ import {
   agentScreenshotSchema,
   gamesScanResultSchema,
   parsePcSecurity,
+  cameraDiscoverResultSchema,
+  cameraProbeResultSchema,
+  cameraStatusSchema,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
@@ -39,6 +42,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
 import { GameScanService } from '../programs/game-scan.service';
+import { CamerasService } from '../cameras/cameras.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
 import { hashAgentKey } from '../realtime/agent-key';
@@ -84,6 +88,7 @@ export class AgentGateway
     private readonly programs: ProgramsService,
     private readonly screenshots: ScreenshotService,
     private readonly gameScan: GameScanService,
+    private readonly cameras: CamerasService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -306,6 +311,31 @@ export class AgentGateway
     const parsed = gamesScanResultSchema.safeParse(body);
     if (!parsed.success || !socket.data.pcId) return { ok: false };
     return { ok: this.gameScan.resolve(socket.data.pcId, parsed.data) };
+  }
+
+  /** Kamera tekshiruvi natijasi (`camera.probe` javobi). */
+  @SubscribeMessage(AgentToServerEvent.CameraProbeResult)
+  cameraProbeResult(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = cameraProbeResultSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    return { ok: this.cameras.resolveProbe(socket.data.pcId, parsed.data) };
+  }
+
+  /** Tarmoqda topilgan kameralar (`camera.discover` javobi). */
+  @SubscribeMessage(AgentToServerEvent.CameraDiscoverResult)
+  cameraDiscoverResult(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = cameraDiscoverResultSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    return { ok: this.cameras.resolveDiscover(socket.data.pcId, parsed.data) };
+  }
+
+  /** Kamera oqimi holati (relay agentdan). */
+  @SubscribeMessage(AgentToServerEvent.CameraStatus)
+  async cameraStatus(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = cameraStatusSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    return { ok: await this.cameras.ingestStatus(pcId, clubId, parsed.data) };
   }
 
   /** Mijoz agent ekranidagi "Tugatish" tugmasini bosdi. */

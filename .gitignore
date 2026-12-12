@@ -22,3 +22,4 @@ apps/desktop/release/
 apps/admin/.next/
 apps/admin/next-env.d.ts
 *.tsbuildinfo
+apps/agent/installer/ffmpeg/

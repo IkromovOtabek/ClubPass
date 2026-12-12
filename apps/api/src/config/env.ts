@@ -39,6 +39,16 @@ const envSchema = z.object({
    */
   AGENT_DOWNLOAD_URL: z.url().optional(),
   AGENT_DOWNLOAD_FILE: z.string().min(1).optional(),
+  /**
+   * Kameralar (MediaMTX media server). MEDIA_AUTH_SECRET bo'lmasa jonli ko'rish o'chiq.
+   * Media server har ulanishda `POST /media/auth?secret=<MEDIA_AUTH_SECRET>` ni so'raydi.
+   */
+  MEDIA_AUTH_SECRET: z.string().min(16).optional(),
+  /** Klubdagi agent oqimni shu manzilga uzatadi (internetdan ochiq RTSP porti) */
+  MEDIA_PUBLISH_URL: z
+    .string()
+    .regex(/^rtsps?:\/\/[^\s/@]+(:\d+)?$/, 'rtsp://host:port ko‘rinishida')
+    .default('rtsp://localhost:8554'),
   QR_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(30),
   /** Skanerlangan (band qilingan) token mijoz uchun shuncha yashaydi */
   QR_CLAIM_TTL_SEC: z.coerce.number().int().positive().default(120),

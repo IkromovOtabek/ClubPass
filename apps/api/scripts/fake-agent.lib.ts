@@ -15,6 +15,13 @@ import {
   lanScanRequestSchema,
   pcKillProcessSchema,
   pcScreenshotSchema,
+  cameraDiscoverRequestSchema,
+  cameraProbeRequestSchema,
+  cameraStreamSchema,
+  cameraStreamStopSchema,
+  type CameraDiscoverResultPayload,
+  type CameraProbeResultPayload,
+  type CameraStatusPayload,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -143,6 +150,26 @@ export class FakeAgent extends EventEmitter {
         this.emit('pc.screenshot', p);
       });
 
+      socket.on(ServerToAgentEvent.CameraProbe, (raw: unknown) => {
+        const p = cameraProbeRequestSchema.parse(raw);
+        this.record('camera.probe', p.host + ':' + p.port + ' ' + p.paths.join(','));
+        this.emit('camera.probe', p);
+      });
+      socket.on(ServerToAgentEvent.CameraDiscover, (raw: unknown) => {
+        const p = cameraDiscoverRequestSchema.parse(raw);
+        this.record('camera.discover', p.requestId);
+        this.emit('camera.discover', p);
+      });
+      socket.on(ServerToAgentEvent.CameraStream, (raw: unknown) => {
+        const p = cameraStreamSchema.parse(raw);
+        this.record('camera.stream', p.cameraId);
+        this.emit('camera.stream', p);
+      });
+      socket.on(ServerToAgentEvent.CameraStreamStop, (raw: unknown) => {
+        const p = cameraStreamStopSchema.parse(raw);
+        this.record('camera.streamStop', p.cameraId);
+        this.emit('camera.streamStop', p);
+      });
       socket.on(ServerToAgentEvent.PcLanScan, (raw: unknown) => {
         const p = lanScanRequestSchema.parse(raw);
         this.record('pc.lanScan', 'LAN skaneri ' + p.scanId);
@@ -300,6 +327,24 @@ export class FakeAgent extends EventEmitter {
   async screenshot(payload: AgentScreenshotPayload): Promise<{ ok: boolean }> {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.Screenshot, payload)) as
       { ok: boolean } | undefined;
+    return res ?? { ok: false };
+  }
+
+  /** Kamera tekshiruvi / qidiruvi / oqim holati javoblari */
+  async cameraProbeResult(payload: CameraProbeResultPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.CameraProbeResult, payload);
+  }
+
+  async cameraDiscoverResult(payload: CameraDiscoverResultPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.CameraDiscoverResult, payload);
+  }
+
+  async cameraStatus(payload: CameraStatusPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.CameraStatus, payload);
+  }
+
+  private async ack(event: string, payload: unknown): Promise<{ ok: boolean }> {
+    const res = (await this.socket?.emitWithAck(event, payload)) as { ok: boolean } | undefined;
     return res ?? { ok: false };
   }
 

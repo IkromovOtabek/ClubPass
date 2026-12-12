@@ -6,6 +6,7 @@ import { io } from 'socket.io-client';
 import {
   ServerToAdminEvent,
   WsNamespace,
+  type CameraStatusChangedPayload,
   type EnrollmentChangedPayload,
   type LanUpdatedPayload,
 } from '@clubpass/shared';
@@ -145,6 +146,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (l.clubId !== clubId) return;
       void qc.invalidateQueries({ queryKey: clubKey(clubId, 'lan') });
       toast(t('connect.lan.done', { n: l.count }), 'info');
+    });
+
+    // Kamera oqimi holati (relay agentdan): pleyer xatoni darhol ko'rsatadi
+    socket.on(ServerToAdminEvent.CameraStatus, (c: CameraStatusChangedPayload) => {
+      if (c.clubId !== clubId) return;
+      qc.setQueryData(
+        clubKey(clubId, 'cameraStatus'),
+        (prev: Record<string, unknown> | undefined) => ({
+          ...prev,
+          [c.cameraId]: { state: c.state, error: c.error, message: c.message, at: Date.now() },
+        }),
+      );
+      if (c.state === 'error' || c.state === 'live') {
+        void qc.invalidateQueries({ queryKey: clubKey(clubId, 'cameras') });
+      }
     });
 
     socket.on(ServerToAdminEvent.PcInfo, (p: { pcId: string; clubId: string }) => {

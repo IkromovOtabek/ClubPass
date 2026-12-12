@@ -29,6 +29,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Kameralar media serveri (jonli ko'rish). Sozlama: docker/mediamtx.yml
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    environment:
+      MTX_AUTHHTTPADDRESS: http://host.docker.internal:4000/media/auth?secret=${MEDIA_AUTH_SECRET:-}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - ./docker/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - '8554:8554'
+      - '8889:8889'
+      - '8189:8189/udp'
+      - '8189:8189/tcp'
+
+  # Dev: soxta IP kamera (docker compose --profile cameras up -d)
+  fakecam:
+    profiles: ['cameras']
+    image: bluenviron/mediamtx:1.22.1-ffmpeg
+    volumes:
+      - ./docker/fakecam.yml:/mediamtx.yml:ro
+    ports:
+      - '8556:8554'
+
 volumes:
   pgdata:
   redisdata:

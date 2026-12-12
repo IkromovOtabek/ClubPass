@@ -35,6 +35,18 @@ public static class ServerToAgent
 
     /// <summary>O'rnatilgan o'yinlarni skanerlash <see cref="PcScanGamesPayload"/> — javob `agent.gamesScanResult`</summary>
     public const string PcScanGames = "pc.scanGames";
+
+    /// <summary>Kameraga ulanib ko'rish <see cref="CameraProbeRequestPayload"/> — javob `agent.cameraProbeResult`</summary>
+    public const string CameraProbe = "camera.probe";
+
+    /// <summary>Tarmoqdagi kameralarni qidirish — javob `agent.cameraDiscoverResult`</summary>
+    public const string CameraDiscover = "camera.discover";
+
+    /// <summary>Kamera oqimini media serverga uzatish / ijarani uzaytirish <see cref="CameraStreamPayload"/></summary>
+    public const string CameraStream = "camera.stream";
+
+    /// <summary>Kamera oqimini to'xtatish</summary>
+    public const string CameraStreamStop = "camera.streamStop";
 }
 
 public static class AgentToServer
@@ -69,6 +81,15 @@ public static class AgentToServer
 
     /// <summary>O'rnatilgan o'yinlar ro'yxati <see cref="GamesScanResultPayload"/> — `pc.scanGames` javobi</summary>
     public const string GamesScanResult = "agent.gamesScanResult";
+
+    /// <summary>Kamera tekshiruvi natijasi <see cref="CameraProbeResultPayload"/></summary>
+    public const string CameraProbeResult = "agent.cameraProbeResult";
+
+    /// <summary>Topilgan kameralar <see cref="CameraDiscoverResultPayload"/></summary>
+    public const string CameraDiscoverResult = "agent.cameraDiscoverResult";
+
+    /// <summary>Kamera oqimi holati <see cref="CameraStatusPayload"/></summary>
+    public const string CameraStatus = "agent.cameraStatus";
 }
 
 public static class AgentProtocol

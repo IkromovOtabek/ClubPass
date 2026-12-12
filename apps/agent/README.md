@@ -149,3 +149,12 @@ Loglar: Event Viewer → Windows Logs → Application, manba `ClubPass`.
 Windows'da (Inno Setup 6 o'rnatilgan): `powershell -File installer\build.ps1 -Arch x64` →
 `installer\Output\ClubPassAgentSetup-x64.exe`. Jim o'rnatish: `/VERYSILENT /SERVER=<URL> /CODE=<KOD>`,
 `/VERYSILENT /SERVER=<URL> /ENROLL=<cpe_...>` yoki faqat `/VERYSILENT /SERVER=<URL>` (ekranda ulanish kodi).
+
+## Kameralar (relay)
+
+Agent klub kameralarini (RTSP) bulutdagi media serverga (MediaMTX) uzatadi — faqat admin ko'rayotganda
+(`camera.stream` lease 60 s). Kod: `ClubPass.Core/Cameras/` (`RtspProbe` — DESCRIBE + Basic/Digest,
+`CameraDiscovery` — ONVIF + 554 port, `CameraRelay` — ffmpeg). Video uchun **ffmpeg.exe** kerak: yig'ishda
+`installer/ffmpeg/ffmpeg.exe` qo'ying yoki `FFMPEG_EXE=<yo'l>` (publish.sh / build.ps1 uni exe yoniga
+ko'chiradi); boshqa joylar: `CLUBPASS_FFMPEG`, `tools\ffmpeg.exe`, PATH. Topilmasa — `FFMPEG_MISSING`.
+H.264 — `-c copy`, boshqa kodek (H.265) — 720p libx264 ga o'giriladi (CPU yuklamasi).

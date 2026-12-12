@@ -1,5 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
+import { CamerasController } from '../cameras/cameras.controller';
+import { CamerasService } from '../cameras/cameras.service';
+import { MediaAuthController } from '../cameras/media-auth.controller';
 import { LanService } from '../enrollment/lan.service';
 import { ProgramsController } from '../programs/programs.controller';
 import { ProgramsService } from '../programs/programs.service';
@@ -19,7 +22,13 @@ import { SessionsService } from './sessions.service';
 @Global()
 @Module({
   imports: [WalletModule, BookingsModule],
-  controllers: [SessionsController, AccessCodesController, ProgramsController],
+  controllers: [
+    SessionsController,
+    AccessCodesController,
+    ProgramsController,
+    CamerasController,
+    MediaAuthController,
+  ],
   providers: [
     RealtimeService,
     QrTokenService,
@@ -32,6 +41,7 @@ import { SessionsService } from './sessions.service';
     ProgramsService,
     ScreenshotService,
     GameScanService,
+    CamerasService,
   ],
   exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
 })

@@ -1231,6 +1231,82 @@ export const uz = {
   'screenshot.again': 'Qayta olish',
   'screenshot.privacy': "Rasm saqlanmaydi; har bir so'rov audit jurnaliga yoziladi",
   'audit.action.programs.screenshot': 'Kompyuter ekrani rasmi olindi',
+  'nav.cameras': 'Kameralar',
+  'cameras.title': 'Kameralar',
+  'cameras.subtitle':
+    "Klub kameralarini istalgan joydan jonli ko'ring. Video klubdagi ClubPass o'rnatilgan kompyuter orqali uzatiladi va faqat ko'rayotgan paytda ishlaydi.",
+  'cameras.add': "Kamera qo'shish",
+  'cameras.edit': 'Kamera sozlamalari',
+  'cameras.empty':
+    "Hali kamera qo'shilmagan. IP kamera yoki NVR/DVR klub tarmog'ida bo'lishi kifoya.",
+  'cameras.disabled': "O'chirilgan",
+  'cameras.mediaOff': "Jonli ko'rish o'chiq",
+  'cameras.mediaDisabled':
+    "Media server sozlanmagan (MEDIA_AUTH_SECRET) — kameralarni sozlash mumkin, lekin jonli ko'rish ishlamaydi.",
+  'cameras.cols': '{n} ustun',
+  'cameras.connecting': 'Ulanmoqda…',
+  'cameras.connectingVia': 'PC #{n} orqali ulanmoqda…',
+  'cameras.retry': 'Qayta urinish',
+  'cameras.fullscreen': "To'liq ekran",
+  'cameras.discover': 'Tarmoqdan kameralarni qidirish',
+  'cameras.discoverEmpty':
+    "Kamera topilmadi. IP manzilni qo'lda kiriting (kamera ilovasi yoki NVR menyusida ko'rsatilgan).",
+  'cameras.defaultName': 'Kamera {ip}',
+  'cameras.name': 'Nomi',
+  'cameras.namePlaceholder': 'Masalan: Kirish, Zal, Kassa',
+  'cameras.brand': 'Ishlab chiqaruvchi',
+  'cameras.brandOther': 'Boshqa / bilmayman',
+  'cameras.channel': 'Kanal',
+  'cameras.channelHint': 'NVR bo‘lsa — kamera raqami',
+  'cameras.host': 'IP manzil',
+  'cameras.hostInvalid': 'Faqat IP yoki tarmoq nomi (masalan 192.168.1.64)',
+  'cameras.port': 'RTSP port',
+  'cameras.username': 'Login',
+  'cameras.password': 'Parol',
+  'cameras.passwordKeep': "o'zgarmaydi",
+  'cameras.path': "RTSP yo'li",
+  'cameras.pathAuto': "Bo'sh — avtomatik topiladi",
+  'cameras.pathHint':
+    "Bo'sh qoldiring: tekshiruv brendning mashhur yo'llarini sinab, ishlaganini o'zi yozadi",
+  'cameras.pathInvalid': "Yo'l / bilan boshlanishi kerak",
+  'cameras.relay': 'Qaysi kompyuter orqali',
+  'cameras.relayAuto': 'Avtomatik (istalgan yoniq kompyuter)',
+  'cameras.relayHint':
+    'Doim yoniq turadigan kompyuterni (masalan, admin kompyuteri) tanlash tavsiya etiladi',
+  'cameras.offline': "o'chiq",
+  'cameras.enabled': 'Yoqilgan',
+  'cameras.probe': 'Ulanishni tekshirish',
+  'cameras.probing': "Klubdagi kompyuter kameraga ulanib ko'rmoqda (30 soniyagacha)…",
+  'cameras.probeOk': 'Ulandi: {codec}, PC #{n} orqali',
+  'cameras.transcodeHint':
+    "Brauzer uchun H.264 ga o'giriladi (relay kompyuterga qo'shimcha yuklama). Kamera sozlamasida sub-stream'ni H.264 qilsangiz yaxshiroq.",
+  'cameras.privacy':
+    "Parol shifrlangan holda saqlanadi va hech qachon ko'rsatilmaydi. Ko'rishlar audit jurnaliga yoziladi. Klubda «videokuzatuv olib borilmoqda» belgisi bo'lishi kerak.",
+  'cameras.deleteConfirm': '«{name}» kamerasi o‘chirilsinmi?',
+  'cameras.err.UNREACHABLE':
+    "Kameraga ulanib bo'lmadi: IP manzil noto'g'ri, kamera o'chiq yoki boshqa tarmoqda",
+  'cameras.err.TIMEOUT': 'Kamera javob bermadi — IP manzil va portni tekshiring',
+  'cameras.err.NOT_RTSP': "Bu portda RTSP xizmati yo'q — odatda port 554",
+  'cameras.err.AUTH_FAILED': "Login yoki parol noto'g'ri",
+  'cameras.err.NOT_FOUND':
+    "Video yo'li topilmadi — ishlab chiqaruvchi, kanal yoki RTSP yo'lini tekshiring",
+  'cameras.err.UNSUPPORTED': "Bu yo'lda video oqim yo'q yoki formati o'qilmadi",
+  'cameras.err.FFMPEG_MISSING': 'Kompyuterdagi ClubPass agenti eski — yangilang',
+  'cameras.err.PUBLISH_FAILED':
+    'Video serverga uzatilmadi — internet yoki media serverni tekshiring',
+  'cameras.err.NO_RELAY':
+    "Klubda yoniq kompyuter yo'q — video klubdagi ClubPass o'rnatilgan kompyuter orqali uzatiladi",
+  'cameras.err.MEDIA_DISABLED': 'Media server sozlanmagan',
+  'cameras.err.NO_STREAM': 'Video kelmadi — kompyuter kameraga ulana olmayapti yoki agent eski',
+  'cameras.err.WEBRTC': 'Brauzer video serverga ulana olmadi (tarmoq/firewall)',
+  'cameras.err.ERROR': 'Kamera bilan ulanishda xatolik',
+  'audit.action.cameras.create': "Kamera qo'shildi",
+  'audit.action.cameras.update': "Kamera o'zgartirildi",
+  'audit.action.cameras.remove': "Kamera o'chirildi",
+  'audit.action.cameras.watch': "Kamera ko'rildi",
+  'audit.action.cameras.probe': 'Kamera ulanishi tekshirildi',
+  'audit.action.cameras.discover': 'Kameralar qidirildi',
+  'audit.action.cameras.reorder': 'Kameralar tartibi',
 } as const;
 
 export type TextKey = keyof typeof uz;
