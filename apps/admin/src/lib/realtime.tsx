@@ -107,7 +107,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       qc.setQueryData<Pc[]>(clubKey(clubId, 'pcs'), (list) =>
         list?.map((pc) =>
-          pc.id === p.pcId ? { ...pc, status: p.status, lastSeenAt: p.lastSeenAt } : pc,
+          pc.id === p.pcId
+            ? {
+                ...pc,
+                status: p.status,
+                lastSeenAt: p.lastSeenAt,
+                ...(p.online !== undefined && { online: p.online }),
+              }
+            : pc,
         ),
       );
     });

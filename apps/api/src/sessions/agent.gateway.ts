@@ -213,14 +213,13 @@ export class AgentGateway
     // Prisma allaqachon uzilgan bo'ladi) — shuning uchun xatoni shu yerda ushlaymiz.
     try {
       // Faol sessiya bo'lsa IN_USE qoladi: billing 3 daqiqa kutadi, qaytmasa AGENT_OFFLINE bilan yopadi
-      const res = await this.prisma.pc.updateMany({
+      await this.prisma.pc.updateMany({
         where: { id: pcId, status: PcStatus.IDLE },
         data: { status: PcStatus.OFFLINE },
       });
-      if (res.count === 1) {
-        const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
-        this.sessions.emitPc(pcId, clubId, pc.status, pc.lastSeenAt);
-      }
+      // MAINTENANCE/IN_USE holati saqlanadi, lekin panel agent uzilganini bilishi kerak
+      const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
+      this.sessions.emitPc(pcId, clubId, pc.status, pc.lastSeenAt);
     } catch (err) {
       this.logger.warn('PC ' + pcId + " OFFLINE holatiga o'tkazilmadi: " + (err as Error).message);
     }

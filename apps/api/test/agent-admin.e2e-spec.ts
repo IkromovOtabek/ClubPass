@@ -253,6 +253,27 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
       const again = await connect(agentKey);
       expect(again.maintenance).toBe(true);
     });
+
+    it("texnik rejimdagi PC agenti uzilsa ro'yxatda online: false, holat saqlanadi", async () => {
+      const { agentKey, auth, club, pc } = await setup();
+      const agent = await connect(agentKey);
+      await http
+        .patch('/clubs/' + club.id + '/pcs/' + pc.id)
+        .set(auth)
+        .send({ maintenance: true })
+        .expect(200);
+      const list = () => http.get('/clubs/' + club.id + '/pcs').set(auth).expect(200);
+      expect((await list()).body[0]).toMatchObject({ status: 'MAINTENANCE', online: true });
+
+      agent.disconnect();
+      let row: { status: string; online: boolean } | undefined;
+      for (let i = 0; i < 30; i++) {
+        row = (await list()).body[0];
+        if (row?.online === false) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(row).toMatchObject({ status: 'MAINTENANCE', online: false });
+    });
   });
 
   describe("texnik rejim PIN'i", () => {

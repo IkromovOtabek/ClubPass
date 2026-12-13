@@ -146,6 +146,8 @@ export interface Pc {
   status: PcStatus;
   lastSeenAt: string | null;
   hasAgent: boolean;
+  /** Agent hozir serverga ulanganmi */
+  online?: boolean;
   /** Wake-on-LAN uchun */
   macAddress: string | null;
   /** Agentning oxirgi holati (agent.health) */

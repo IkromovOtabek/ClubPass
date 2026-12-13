@@ -784,7 +784,12 @@ function PcCard({
             {!pc.hasAgent && <div className="text-muted-foreground text-xs">{t('pc.noAgent')}</div>}
           </div>
         </div>
-        <Badge tone={statusTone[pc.status]}>{t(`pc.status.${pc.status}`)}</Badge>
+        <div className="flex flex-col items-end gap-1">
+          <Badge tone={statusTone[pc.status]}>{t(`pc.status.${pc.status}`)}</Badge>
+          {pc.hasAgent && pc.online === false && pc.status !== 'OFFLINE' && (
+            <Badge tone="red">{t('pc.agentDisconnected')}</Badge>
+          )}
+        </div>
       </div>
 
       {issues.length > 0 && (

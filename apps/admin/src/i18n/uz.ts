@@ -70,6 +70,7 @@ export const uz = {
   'pc.status.MAINTENANCE': 'Texnik rejim',
   'pc.title': 'PC #{n}',
   'pc.noAgent': "Agent o'rnatilmagan",
+  'pc.agentDisconnected': 'Ulanmagan',
 
   'hall.title': 'Zal',
   'hall.pcsInZone': '{n} ta PC',

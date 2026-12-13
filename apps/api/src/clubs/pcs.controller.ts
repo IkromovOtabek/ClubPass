@@ -93,7 +93,11 @@ export class PcsController {
       select: { ...pcSelect, agentKeyHash: true },
     });
     // Kalit hash'i chiqmaydi — faqat agent ro'yxatdan o'tganmi
-    return pcs.map(({ agentKeyHash, ...pc }) => ({ ...pc, hasAgent: agentKeyHash !== null }));
+    return pcs.map(({ agentKeyHash, ...pc }) => ({
+      ...pc,
+      hasAgent: agentKeyHash !== null,
+      online: this.realtime.isAgentOnline(pc.id),
+    }));
   }
 
   @Post()

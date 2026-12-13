@@ -72,6 +72,7 @@ export const ru: Dictionary = {
   'pc.status.MAINTENANCE': 'Тех. режим',
   'pc.title': 'ПК #{n}',
   'pc.noAgent': 'Агент не установлен',
+  'pc.agentDisconnected': 'Не подключён',
 
   'hall.title': 'Зал',
   'hall.pcsInZone': '{n} ПК',

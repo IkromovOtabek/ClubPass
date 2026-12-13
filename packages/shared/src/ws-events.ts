@@ -400,6 +400,8 @@ export const pcStatusSchema = z.object({
   clubId: z.uuid(),
   status: z.enum(PcStatusValues),
   lastSeenAt: isoDate.nullable(),
+  /** Agent hozir serverga ulanganmi (MAINTENANCE/IN_USE holatida ham uzilgan bo'lishi mumkin) */
+  online: z.boolean().optional(),
 });
 export type PcStatusPayload = z.infer<typeof pcStatusSchema>;
 

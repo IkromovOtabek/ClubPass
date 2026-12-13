@@ -1001,6 +1001,7 @@ export class SessionsService {
       clubId,
       status,
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
+      online: this.realtime.isAgentOnline(pcId),
     });
   }
 
