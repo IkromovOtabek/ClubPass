@@ -101,7 +101,7 @@ export function PcAppsDialog({
   const { club, base } = useClub();
   const live = useQuery({
     queryKey: clubKey(club.id, 'pcApps', pcId),
-    queryFn: () => api<{ apps: string[]; at: string | null }>(base + '/pcs/' + pcId + '/apps'),
+    queryFn: () => api<{ apps: string[]; at: string | null; online?: boolean }>(base + '/pcs/' + pcId + '/apps'),
     refetchInterval: 30_000,
   });
   const kill = useClubMutation<string, { sent: boolean }>(
@@ -129,6 +129,11 @@ export function PcAppsDialog({
       {live.isError && <ErrorBox error={live.error} />}
       {live.data && (
         <>
+          {live.data.online === false && (
+            <div className="border-warning/40 bg-warning/10 text-warning-foreground mb-2 rounded-lg border px-3 py-2 text-sm">
+              {t('programs.pcOffline')}
+            </div>
+          )}
           <p className="text-muted-foreground mb-2 text-xs">
             {live.data.at
               ? t('programs.updatedAt', { t: formatDateTime(live.data.at) })

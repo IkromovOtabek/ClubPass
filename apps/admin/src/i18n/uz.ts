@@ -1214,6 +1214,8 @@ export const uz = {
   'programs.kill': 'Yopish',
   'programs.killSent': "Yopish buyrug'i yuborildi",
   'programs.offline': 'Kompyuter ulanmagan',
+  'programs.pcOffline':
+    "Kompyuter ulanmagan — ishlayotgan dasturlar ro'yxati agent ulangach, bir daqiqa ichida chiqadi",
   'programs.topTitle': "Eng ko'p o'ynalgan dasturlar",
   'programs.topHint': 'Sessiya vaqtida ishlagan dasturlar (agent har daqiqalik hisoboti)',
   'programs.pcs': '{n} ta PC',

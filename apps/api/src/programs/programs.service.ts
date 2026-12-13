@@ -105,10 +105,11 @@ export class ProgramsService {
       ON CONFLICT ("pcId", "day", "exe") DO UPDATE SET "minutes" = "AppUsageDaily"."minutes" + 1`;
   }
 
-  async live(pcId: string): Promise<{ apps: string[]; at: string | null }> {
+  async live(pcId: string): Promise<{ apps: string[]; at: string | null; online: boolean }> {
+    const online = this.realtime.isAgentOnline(pcId);
     const raw = await this.redis.get(liveKey(pcId));
-    if (!raw) return { apps: [], at: null };
-    return JSON.parse(raw) as { apps: string[]; at: string };
+    if (!raw) return { apps: [], at: null, online };
+    return { ...(JSON.parse(raw) as { apps: string[]; at: string }), online };
   }
 
   killProcess(pcId: string, exe: string): { sent: boolean } {

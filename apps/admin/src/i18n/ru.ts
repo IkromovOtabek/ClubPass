@@ -1212,6 +1212,8 @@ export const ru: Dictionary = {
   'programs.kill': 'Закрыть',
   'programs.killSent': 'Команда закрытия отправлена',
   'programs.offline': 'Компьютер не подключён',
+  'programs.pcOffline':
+    'Компьютер не подключён — список программ появится в течение минуты после подключения агента',
   'programs.topTitle': 'Самые популярные программы',
   'programs.topHint': 'Программы, работавшие во время сессий (ежеминутный отчёт агента)',
   'programs.pcs': '{n} ПК',
