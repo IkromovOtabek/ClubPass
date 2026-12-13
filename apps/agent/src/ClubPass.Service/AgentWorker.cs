@@ -107,6 +107,17 @@ internal sealed class AgentWorker(
             if (!pipe.RequestScreenshot(id))
                 _ = connection.SendScreenshotAsync(new AgentScreenshotPayload(id, Error: "Ekran oynasi (Shell) ulanmagan"));
         };
+        // Jonli ekran: oqim va kiritish foydalanuvchi sessiyasida (Shell) bajariladi
+        connection.ScreenStreamRequested += p =>
+        {
+            if (!pipe.SendToShell(ServiceMessage.ScreenStream, p))
+            {
+                _ = connection.SendScreenStatusAsync(new AgentScreenStatusPayload(
+                    ScreenState.Error, ScreenError.NoShell, "Ekran oynasi (Shell) ulanmagan"));
+            }
+        };
+        connection.ScreenStopRequested += () => pipe.SendToShell(ServiceMessage.ScreenStop, new { });
+        connection.InputRequested += p => pipe.SendToShell(ServiceMessage.Input, p);
         core.KillProcessRequested += exe => _ = Task.Run(() => policy.KillByName(watchdog.ActiveSessionId, exe), ct);
         // Masofadan yangilash: mijoz o'tirgan / texnik rejim paytida kutadi
         AgentInstaller.Cleanup(log);
@@ -361,6 +372,10 @@ internal sealed class AgentWorker(
                 break;
             case ShellMessage.ChatClose:
                 core.SetChatOpen(false);
+                break;
+            case ShellMessage.ScreenStatus:
+                if (IpcChannel.Read<AgentScreenStatusPayload>(msg) is { } screen)
+                    await connection.SendScreenStatusAsync(screen);
                 break;
             case ShellMessage.ScreenshotResult:
                 if (IpcChannel.Read<ScreenshotResultData>(msg) is { } shot)

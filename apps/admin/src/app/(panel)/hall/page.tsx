@@ -10,6 +10,7 @@ import {
   Banknote,
   CalendarClock,
   Camera,
+  MonitorPlay,
   CircleStop,
   Gamepad2,
   Gift,
@@ -47,6 +48,7 @@ import { clubHm } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { BlockGrid } from '@/components/block-grid';
 import { PcAppsDialog, ScreenshotDialog } from '@/components/programs';
+import { RemoteScreenDialog } from '@/components/remote-screen';
 import { useToast } from '@/components/toast';
 import { HallMap } from './hall-map';
 import { pcIssues } from '@clubpass/shared';
@@ -515,6 +517,7 @@ function PcCard({
   const [sessionDialog, setSessionDialog] = useState<SessionDialogMode | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
   const [shotOpen, setShotOpen] = useState(false);
+  const [screenOpen, setScreenOpen] = useState(false);
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
@@ -647,6 +650,13 @@ function PcCard({
       color: 'pink',
       run: () => setSessionDialog('free'),
       show: isManager && !!session,
+    },
+    {
+      label: t('screen.menu'),
+      icon: MonitorPlay,
+      color: 'blue',
+      run: () => setScreenOpen(true),
+      show: isManager && pc.status !== 'OFFLINE',
     },
     {
       label: t('screenshot.menu'),
@@ -962,7 +972,18 @@ function PcCard({
           )}
         </div>
       )}
-      {shotOpen && <ScreenshotDialog pcId={pc.id} n={n} onClose={() => setShotOpen(false)} />}
+      {shotOpen && (
+        <ScreenshotDialog
+          pcId={pc.id}
+          n={n}
+          onClose={() => setShotOpen(false)}
+          onRemote={() => {
+            setShotOpen(false);
+            setScreenOpen(true);
+          }}
+        />
+      )}
+      {screenOpen && <RemoteScreenDialog pcId={pc.id} n={n} onClose={() => setScreenOpen(false)} />}
       {appsOpen && <PcAppsDialog pcId={pc.id} n={n} onClose={() => setAppsOpen(false)} />}
       {sessionDialog && session && (
         <SessionActionDialog

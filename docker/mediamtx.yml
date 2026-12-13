@@ -36,8 +36,11 @@ webrtcIPsFromInterfaces: false
 webrtcAdditionalHosts: [127.0.0.1]
 
 paths:
-  # Faqat cam/<uuid>; boshqa yo'llar yo'q
+  # Faqat cam/<uuid> (kameralar) va scr/<uuid> (kompyuter ekrani); boshqa yo'llar yo'q
   '~^cam/[0-9a-f-]{36}$':
     source: publisher
     # Relay almashsa yangisi eskisining o'rnini oladi
+    overridePublisher: true
+  '~^scr/[0-9a-f-]{36}$':
+    source: publisher
     overridePublisher: true

@@ -27,6 +27,9 @@ internal sealed partial class ServiceLink : IAsyncDisposable
     public event Action<CodeLoginResultData>? CodeLoginResult;
     public event Action<ChatResultData>? ChatResult;
     public event Action<ScreenshotRequestData>? ScreenshotRequested;
+    public event Action<Core.Protocol.PcScreenStreamPayload>? ScreenStreamRequested;
+    public event Action? ScreenStopRequested;
+    public event Action<Core.Protocol.PcInputPayload>? InputRequested;
 
     public void Start() => _ = RunAsync(_cts.Token);
 
@@ -76,6 +79,15 @@ internal sealed partial class ServiceLink : IAsyncDisposable
                             break;
                         case ServiceMessage.Screenshot when IpcChannel.Read<ScreenshotRequestData>(msg) is { } shot:
                             ScreenshotRequested?.Invoke(shot);
+                            break;
+                        case ServiceMessage.ScreenStream when IpcChannel.Read<Core.Protocol.PcScreenStreamPayload>(msg) is { } stream:
+                            ScreenStreamRequested?.Invoke(stream);
+                            break;
+                        case ServiceMessage.ScreenStop:
+                            ScreenStopRequested?.Invoke();
+                            break;
+                        case ServiceMessage.Input when IpcChannel.Read<Core.Protocol.PcInputPayload>(msg) is { } input:
+                            InputRequested?.Invoke(input);
                             break;
                     }
                 }

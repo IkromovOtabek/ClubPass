@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using ClubPass.Core.Ipc;
+using ClubPass.Core.Screen;
 using ClubPass.Core.State;
 
 namespace ClubPass.Shell;
@@ -25,6 +26,8 @@ public partial class App : Application
     private bool _serviceConnected;
     private PinWindow? _pin;
     private readonly TimeAlerts _alerts = new();
+    private ScreenStreamer? _screen;
+    private RemoteIndicator? _remoteBadge;
     private bool _wasUnlocked;
     private bool _wasTechMode;
 
@@ -98,6 +101,18 @@ public partial class App : Application
             var result = ScreenCapture.Capture(r.RequestId);
             _ = _link.SendAsync(ShellMessage.ScreenshotResult, result);
         });
+        // Jonli ekran: ffmpeg shu sessiyada ekranni yozadi; kiritish faqat boshqaruv ijarasi bilan
+        _remoteBadge = new RemoteIndicator();
+        _screen = new ScreenStreamer(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+            s => _link?.SendAsync(ShellMessage.ScreenStatus, s) ?? Task.CompletedTask);
+        _screen.StateChanged += (active, control) => Dispatcher.BeginInvoke(() => _remoteBadge?.Set(active, control));
+        _link.ScreenStreamRequested += p => _screen.Start(p);
+        _link.ScreenStopRequested += () => _screen.Stop();
+        _link.InputRequested += p =>
+        {
+            if (_screen.ControlAllowed) RemoteInput.Apply(p.Events);
+        };
         _link.Start();
 
         Render(_view, connected: false);
@@ -107,6 +122,7 @@ public partial class App : Application
         keepOnTop.Tick += (_, _) =>
         {
             if (_lock.IsVisible && _pin is null) _lock.BringToFront();
+            _remoteBadge?.BringToFront();
         };
         keepOnTop.Start();
     }
@@ -221,6 +237,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         QuickSettings.Reset();
+        _screen?.Dispose();
         _hook?.Dispose();
         _single?.Dispose();
         base.OnExit(e);

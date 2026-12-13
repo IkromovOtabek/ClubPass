@@ -83,6 +83,15 @@ internal sealed class ShellPipeServer(ILogger<ShellPipeServer> log)
         return true;
     }
 
+    /// <summary>Ulangan Shell'ga yuborish (ekran oqimi, kiritish); Shell yo'q bo'lsa false</summary>
+    public bool SendToShell<T>(string type, T data)
+    {
+        var client = _clients.Keys.FirstOrDefault();
+        if (client is null) return false;
+        _ = SafeSend(client, type, data);
+        return true;
+    }
+
     public void PublishChat(ChatView chat)
     {
         _chat = chat;

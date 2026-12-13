@@ -1,11 +1,19 @@
 import { Logger } from '@nestjs/common';
-import { OnGatewayConnection, OnGatewayInit, WebSocketGateway } from '@nestjs/websockets';
-import { WsNamespace } from '@clubpass/shared';
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+} from '@nestjs/websockets';
+import { AdminToServerEvent, WsNamespace, screenInputSchema } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import { AdminTokensService } from '../auth/admin-tokens.service';
 import { clubStaffAccessError, clubStaffAccessSelect } from '../auth/guards/club-roles.guard';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { ScreenViewService } from '../programs/screen-view.service';
 import {
   adminUserRoom,
   clubRoom,
@@ -23,6 +31,7 @@ export class AdminGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
     private readonly clock: ClockService,
+    private readonly screen: ScreenViewService,
   ) {}
 
   afterInit(ns: Namespace): void {
@@ -85,5 +94,18 @@ export class AdminGateway implements OnGatewayInit, OnGatewayConnection {
       this.logger.warn('Admin WS rad etildi: ' + (err as Error).message);
       socket.disconnect();
     }
+  }
+
+  /**
+   * Masofadan boshqarish: sichqoncha/klaviatura. Rol va klub HTTP `screen/watch`da tekshirilgan —
+   * bu yerda faqat shu xodim boshqaruv ijarasi egasimi (Redis) tekshiriladi.
+   */
+  @SubscribeMessage(AdminToServerEvent.ScreenInput)
+  async screenInput(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown) {
+    const auth = socket.data.authorization as { userId: string; revision: number } | undefined;
+    if (!auth || auth.revision !== this.realtime.adminAccessRevision) return { ok: false };
+    const parsed = screenInputSchema.safeParse(body);
+    if (!parsed.success) return { ok: false };
+    return { ok: await this.screen.input(parsed.data.pcId, auth.userId, parsed.data.events) };
   }
 }

@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { mediaAuthRequestSchema } from '@clubpass/shared';
+import { ScreenViewService } from '../programs/screen-view.service';
 import { timingSafeEqual } from 'node:crypto';
 import type { Env } from '../config/env';
 import { CamerasService } from './cameras.service';
@@ -29,6 +30,7 @@ function sameSecret(a: string, b: string): boolean {
 export class MediaAuthController {
   constructor(
     private readonly cameras: CamerasService,
+    private readonly screen: ScreenViewService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -40,9 +42,18 @@ export class MediaAuthController {
       throw new UnauthorizedException();
     }
     const parsed = mediaAuthRequestSchema.safeParse(body);
-    if (!parsed.success || !(await this.cameras.authorizeMedia(parsed.data))) {
-      throw new UnauthorizedException();
-    }
+    if (!parsed.success) throw new UnauthorizedException();
+    const req = parsed.data;
+    // Kompyuter ekrani: scr/<pcId>
+    const scr = /^scr\/([0-9a-f-]{36})$/.exec(req.path);
+    const ok = scr
+      ? await this.screen.authorizeMedia(req.action, scr[1]!, req.user, [
+          req.password,
+          req.token,
+          new URLSearchParams(req.query).get('token') ?? '',
+        ])
+      : await this.cameras.authorizeMedia(req);
+    if (!ok) throw new UnauthorizedException();
     return { ok: true };
   }
 }

@@ -47,13 +47,13 @@ function waitIce(pc: RTCPeerConnection): Promise<void> {
   });
 }
 
-class WhepError extends Error {
+export class WhepError extends Error {
   constructor(readonly status: number) {
     super('WHEP ' + status);
   }
 }
 
-async function whep(
+export async function whep(
   url: string,
   token: string,
   video: HTMLVideoElement,

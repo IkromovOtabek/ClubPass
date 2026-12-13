@@ -2,12 +2,13 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { io } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 import {
   desktopWakeSchema,
   ServerToAdminEvent,
   WsNamespace,
   type CameraStatusChangedPayload,
+  type ScreenStatusChangedPayload,
   type EnrollmentChangedPayload,
   type LanUpdatedPayload,
 } from '@clubpass/shared';
@@ -34,6 +35,8 @@ const RealtimeContext = createContext({
   connected: false,
   sound: true,
   setSound: (_v: boolean) => {},
+  /** Admin WS orqali yuborish (javob kutiladi); ulanmagan bo'lsa — null */
+  emitWithAck: (_event: string, _payload: unknown): Promise<unknown> => Promise.resolve(null),
 });
 
 /** Sessiya tugash sababi → ovozli xabar turi (admin yopgani va sinov tozalashlari — jim) */
@@ -67,6 +70,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const seenOrders = useRef(new Set<string>());
   const seenEnds = useRef(new Set<string>());
   const lastPower = useRef(new Map<string, { on: boolean; at: number }>());
+  const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
     const clubId = club.id;
@@ -75,6 +79,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         done({ token: getToken(), desktopWakeClubId: canRelayWake() ? clubId : undefined }),
       transports: ['websocket'],
     });
+    socketRef.current = socket;
     socket.on('connect', () => {
       setConnected(true);
       // Uzilish paytida o'tkazib yuborilgan o'zgarishlar
@@ -222,8 +227,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    // Kompyuter ekrani oqimi holati (agentdan)
+    socket.on(ServerToAdminEvent.ScreenStatus, (s: ScreenStatusChangedPayload) => {
+      if (s.clubId !== clubId) return;
+      qc.setQueryData(clubKey(clubId, 'screenStatus', s.pcId), {
+        state: s.state,
+        error: s.error ?? null,
+        message: s.message ?? null,
+        at: Date.now(),
+      });
+    });
+
     return () => {
       window.clearTimeout(reconnect);
+      socketRef.current = null;
       socket.disconnect();
       setConnected(false);
     };
@@ -233,6 +250,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     <RealtimeContext.Provider
       value={{
         connected,
+        emitWithAck: (event, payload) => {
+          const s = socketRef.current;
+          if (!s?.connected) return Promise.resolve(null);
+          return s
+            .timeout(5000)
+            .emitWithAck(event, payload)
+            .catch(() => null);
+        },
         sound,
         setSound: (v) => {
           try {

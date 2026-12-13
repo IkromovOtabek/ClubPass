@@ -51,6 +51,14 @@ public static class ServiceMessage
 
     /// <summary>Ekran rasmini olish (<see cref="ScreenshotRequestData"/>) — javob <see cref="ShellMessage.ScreenshotResult"/></summary>
     public const string Screenshot = "screenshot";
+
+    /// <summary>Ekranni media serverga uzatish (<see cref="Protocol.PcScreenStreamPayload"/>) — holat <see cref="ShellMessage.ScreenStatus"/></summary>
+    public const string ScreenStream = "screenStream";
+
+    public const string ScreenStop = "screenStop";
+
+    /// <summary>Masofadan boshqarish (<see cref="Protocol.PcInputPayload"/>) — Shell faqat boshqaruv ijarasi bo'lsa bajaradi</summary>
+    public const string Input = "input";
 }
 
 /// <summary>Shell → Service</summary>
@@ -80,6 +88,9 @@ public static class ShellMessage
 
     /// <summary><see cref="ScreenshotResultData"/></summary>
     public const string ScreenshotResult = "screenshotResult";
+
+    /// <summary><see cref="Protocol.AgentScreenStatusPayload"/></summary>
+    public const string ScreenStatus = "screenStatus";
 }
 
 public sealed record IpcEnvelope(string Type, JsonElement? Data);

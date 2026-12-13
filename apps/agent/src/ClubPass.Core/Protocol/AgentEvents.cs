@@ -50,6 +50,15 @@ public static class ServerToAgent
 
     /// <summary>Agentni yangilash <see cref="PcAgentUpdatePayload"/> — holat `agent.updateStatus` bilan</summary>
     public const string PcAgentUpdate = "pc.agentUpdate";
+
+    /// <summary>Ekranni media serverga uzatish / ijarani uzaytirish <see cref="PcScreenStreamPayload"/></summary>
+    public const string PcScreenStream = "pc.screenStream";
+
+    /// <summary>Ekran oqimini to'xtatish</summary>
+    public const string PcScreenStop = "pc.screenStop";
+
+    /// <summary>Sichqoncha/klaviatura <see cref="PcInputPayload"/> (faqat boshqaruv ruxsati bilan)</summary>
+    public const string PcInput = "pc.input";
 }
 
 public static class AgentToServer
@@ -96,6 +105,9 @@ public static class AgentToServer
 
     /// <summary>Yangilanish holati <see cref="AgentUpdateStatusPayload"/> — `pc.agentUpdate` javobi</summary>
     public const string UpdateStatus = "agent.updateStatus";
+
+    /// <summary>Ekran oqimi holati <see cref="AgentScreenStatusPayload"/></summary>
+    public const string ScreenStatus = "agent.screenStatus";
 }
 
 public static class AgentProtocol

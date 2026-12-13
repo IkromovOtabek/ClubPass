@@ -11,6 +11,8 @@ import { LanService } from '../enrollment/lan.service';
 import { ProgramsController } from '../programs/programs.controller';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
+import { ScreenController } from '../programs/screen.controller';
+import { ScreenViewService } from '../programs/screen-view.service';
 import { GameScanService } from '../programs/game-scan.service';
 import { AgentUpdateController } from '../programs/agent-update.controller';
 import { AgentUpdateService } from '../programs/agent-update.service';
@@ -37,6 +39,7 @@ import { SessionsService } from './sessions.service';
     CamerasController,
     MediaAuthController,
     PowerController,
+    ScreenController,
   ],
   providers: [
     RealtimeService,
@@ -54,6 +57,7 @@ import { SessionsService } from './sessions.service';
     AgentUpdateService,
     CamerasService,
     SmartPlugService,
+    ScreenViewService,
     ClubScopeService,
     { provide: TUYA_CLIENT, useFactory: () => new TuyaClient() },
   ],

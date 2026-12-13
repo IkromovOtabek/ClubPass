@@ -15,6 +15,7 @@ export * from './platform';
 export * from './pc-security';
 export * from './pricing';
 export * from './schemas';
+export * from './screen';
 export * from './security';
 export * from './smart-plugs';
 export * from './voice';

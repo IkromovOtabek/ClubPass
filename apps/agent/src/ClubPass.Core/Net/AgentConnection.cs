@@ -75,6 +75,13 @@ public sealed class AgentConnection
     /// <summary>Server agentni yangilashni so'radi (`pc.agentUpdate`)</summary>
     public event Action<PcAgentUpdatePayload>? UpdateRequested;
 
+    /// <summary>`pc.screenStream` / `pc.screenStop` / `pc.input` — xizmat Shell'ga uzatadi</summary>
+    public event Action<PcScreenStreamPayload>? ScreenStreamRequested;
+
+    public event Action? ScreenStopRequested;
+
+    public event Action<PcInputPayload>? InputRequested;
+
     /// <summary>To'xtatilguncha ishlaydi.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -239,6 +246,20 @@ public sealed class AgentConnection
         if (client is { Connected: true }) await client.EmitAsync(AgentToServer.UpdateStatus, payload).ConfigureAwait(false);
     }
 
+    public async Task SendScreenStatusAsync(AgentScreenStatusPayload payload)
+    {
+        var client = _client;
+        if (client is not { Connected: true }) return;
+        try
+        {
+            await client.EmitAsync(AgentToServer.ScreenStatus, payload).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            _log.LogDebug("Ekran holati yuborilmadi: {Message}", e.Message);
+        }
+    }
+
     public async Task SendScreenshotAsync(AgentScreenshotPayload payload)
     {
         var client = _client;
@@ -359,6 +380,9 @@ public sealed class AgentConnection
         Handle<CameraStreamPayload>(client, ServerToAgent.CameraStream, _cameras.Start);
         Handle<CameraStreamStopPayload>(client, ServerToAgent.CameraStreamStop, p => _cameras.Stop(p.CameraId));
         Handle<PcAgentUpdatePayload>(client, ServerToAgent.PcAgentUpdate, p => UpdateRequested?.Invoke(p));
+        Handle<PcScreenStreamPayload>(client, ServerToAgent.PcScreenStream, p => ScreenStreamRequested?.Invoke(p));
+        client.On(ServerToAgent.PcScreenStop, _ => ScreenStopRequested?.Invoke());
+        Handle<PcInputPayload>(client, ServerToAgent.PcInput, p => InputRequested?.Invoke(p));
         return client;
     }
 

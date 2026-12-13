@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   ServerToAdminEvent,
   type CameraStatusChangedPayload,
+  type ScreenStatusChangedPayload,
   type ChatUpdatedPayload,
   type DesktopWakePayload,
   type EnrollmentChangedPayload,
@@ -146,6 +147,10 @@ export class RealtimeService {
 
   cameraStatus(payload: CameraStatusChangedPayload): void {
     this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.CameraStatus, payload);
+  }
+
+  screenStatus(payload: ScreenStatusChangedPayload): void {
+    this.adminNs?.to(clubRoom(payload.clubId)).emit(ServerToAdminEvent.ScreenStatus, payload);
   }
 
   pcInfo(pcId: string, clubId: string): void {

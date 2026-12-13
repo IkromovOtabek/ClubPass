@@ -48,6 +48,12 @@ export const ServerToAgentEvent = {
   CameraStreamStop: 'camera.streamStop',
   /** Agentni yangi versiyaga yangilash (PcAgentUpdatePayload) — holat `agent.updateStatus` bilan */
   PcAgentUpdate: 'pc.agentUpdate',
+  /** Ekranni media serverga uzatish yoki ijarasini uzaytirish (PcScreenStreamPayload) */
+  PcScreenStream: 'pc.screenStream',
+  /** Ekran oqimini to'xtatish */
+  PcScreenStop: 'pc.screenStop',
+  /** Sichqoncha/klaviatura hodisalari (PcInputPayload) — faqat boshqaruv ruxsati bilan */
+  PcInput: 'pc.input',
 } as const;
 
 export const AgentToServerEvent = {
@@ -84,6 +90,8 @@ export const AgentToServerEvent = {
   CameraStatus: 'agent.cameraStatus',
   /** Yangilanish holati (AgentUpdateStatusPayload) — `pc.agentUpdate` javobi */
   UpdateStatus: 'agent.updateStatus',
+  /** Ekran oqimi holati (AgentScreenStatusPayload) */
+  ScreenStatus: 'agent.screenStatus',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -104,6 +112,14 @@ export const ServerToAdminEvent = {
   ChatUpdated: 'chat.updated',
   /** Kamera oqimi holati o'zgardi (CameraStatusChangedPayload) */
   CameraStatus: 'camera.status',
+  /** Ekran oqimi holati (ScreenStatusChangedPayload) */
+  ScreenStatus: 'screen.status',
+} as const;
+
+/** Admin panel → server (admin WS) */
+export const AdminToServerEvent = {
+  /** Masofadan boshqarish: sichqoncha/klaviatura (ScreenInputPayload) */
+  ScreenInput: 'screen.input',
 } as const;
 
 export type ServerToAgentEventName = (typeof ServerToAgentEvent)[keyof typeof ServerToAgentEvent];

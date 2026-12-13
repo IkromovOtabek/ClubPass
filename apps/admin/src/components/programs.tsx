@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AppWindow, Ban, Camera, RefreshCw, Trash2, X } from 'lucide-react';
+import { AppWindow, Ban, Camera, MonitorPlay, RefreshCw, Trash2, X } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { formatDateTime, formatMinutes } from '@/lib/money';
@@ -218,10 +218,13 @@ export function ScreenshotDialog({
   pcId,
   n,
   onClose,
+  onRemote,
 }: {
   pcId: string;
   n: number;
   onClose: () => void;
+  /** Jonli ko'rish va boshqarishga o'tish */
+  onRemote?: () => void;
 }) {
   const { base } = useClub();
   const shot = useMutation({
@@ -246,6 +249,12 @@ export function ScreenshotDialog({
             <Camera className="h-4 w-4" />
             {t('screenshot.again')}
           </Button>
+          {onRemote && (
+            <Button variant="blue" onClick={onRemote}>
+              <MonitorPlay className="h-4 w-4" />
+              {t('screenshot.remote')}
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>

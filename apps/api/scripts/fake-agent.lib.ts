@@ -15,6 +15,8 @@ import {
   lanScanRequestSchema,
   pcKillProcessSchema,
   pcScreenshotSchema,
+  pcScreenStreamSchema,
+  pcInputSchema,
   pcAgentUpdateSchema,
   cameraDiscoverRequestSchema,
   cameraProbeRequestSchema,
@@ -184,6 +186,23 @@ export class FakeAgent extends EventEmitter {
         const p = cameraStreamStopSchema.parse(raw);
         this.record('camera.streamStop', p.cameraId);
         this.emit('camera.streamStop', p);
+      });
+      socket.on(ServerToAgentEvent.PcScreenStream, (raw: unknown) => {
+        const p = pcScreenStreamSchema.parse(raw);
+        this.record(
+          'pc.screenStream',
+          (p.control ? 'boshqaruv' : "ko'rish") + ' ' + p.leaseSec + ' s',
+        );
+        this.emit('pc.screenStream', p);
+      });
+      socket.on(ServerToAgentEvent.PcScreenStop, () => {
+        this.record('pc.screenStop', "ekran oqimi to'xtadi");
+        this.emit('pc.screenStop');
+      });
+      socket.on(ServerToAgentEvent.PcInput, (raw: unknown) => {
+        const p = pcInputSchema.parse(raw);
+        this.record('pc.input', p.events.length + ' hodisa');
+        this.emit('pc.input', p);
       });
       socket.on(ServerToAgentEvent.PcLanScan, (raw: unknown) => {
         const p = lanScanRequestSchema.parse(raw);

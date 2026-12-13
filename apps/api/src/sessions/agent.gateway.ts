@@ -29,6 +29,7 @@ import {
   type AgentReadyPayload,
   agentAppUsageSchema,
   agentScreenshotSchema,
+  agentScreenStatusSchema,
   gamesScanResultSchema,
   parsePcSecurity,
   cameraDiscoverResultSchema,
@@ -42,6 +43,7 @@ import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
+import { ScreenViewService } from '../programs/screen-view.service';
 import { GameScanService } from '../programs/game-scan.service';
 import { GameAutoImportService } from '../programs/game-auto-import.service';
 import { AgentUpdateService } from '../programs/agent-update.service';
@@ -90,6 +92,7 @@ export class AgentGateway
     private readonly chat: ChatService,
     private readonly programs: ProgramsService,
     private readonly screenshots: ScreenshotService,
+    private readonly screen: ScreenViewService,
     private readonly gameScan: GameScanService,
     private readonly autoImport: GameAutoImportService,
     private readonly agentUpdates: AgentUpdateService,
@@ -323,6 +326,16 @@ export class AgentGateway
     const parsed = agentScreenshotSchema.safeParse(body);
     if (!parsed.success || !socket.data.pcId) return { ok: false };
     return { ok: this.screenshots.resolve(socket.data.pcId, parsed.data) };
+  }
+
+  /** Ekran oqimi holati (`pc.screenStream` javobi). */
+  @SubscribeMessage(AgentToServerEvent.ScreenStatus)
+  screenStatus(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentScreenStatusSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    this.screen.status(pcId, clubId, parsed.data);
+    return { ok: true };
   }
 
   /** O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi). */
