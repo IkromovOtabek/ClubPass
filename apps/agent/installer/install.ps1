@@ -152,7 +152,8 @@ if (-not (Test-Path (Join-Path $source 'ClubPass.Service.exe'))) {
 
 Remove-ClubPassService
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item (Join-Path $source '*.exe') $InstallDir -Force
+# ClubPass-ulash*.exe ichida klub tokeni bor — Program Files'ga (mijoz o'qiy oladigan joyga) ko'chirilmaydi
+Copy-Item (Join-Path $source '*.exe') $InstallDir -Force -Exclude 'ClubPass-ulash*'
 Copy-Item (Join-Path $source '*.dll') $InstallDir -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $source '*.json') $InstallDir -Force -ErrorAction SilentlyContinue
 

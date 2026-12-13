@@ -789,7 +789,7 @@ export const uz = {
   'connect.seen': "So'nggi aloqa: {at}",
   'connect.m1.title': '1-usul. Ulash fayli (tavsiya)',
   'connect.m1.hint':
-    "Bitta fayl barcha kompyuterlar uchun. Agent papkasiga (install.ps1 yoniga) qo'ying va har kompyuterda administrator sifatida ishga tushiring.",
+    "Bitta fayl barcha kompyuterlar uchun: fleshkadan har kompyuterda ishga tushiring — agentni o'zi yuklab, o'rnatadi va klubga ulaydi.",
   'connect.m1.create': 'Ulash faylini yaratish',
   'connect.m1.hours': 'Amal qilish muddati',
   'connect.m1.h24': '24 soat',
@@ -797,6 +797,8 @@ export const uz = {
   'connect.m1.h168': '7 kun',
   'connect.m1.ready': "Fayl tayyor. Token faqat hozir ko'rsatiladi — faylni saqlab oling.",
   'connect.m1.download': 'ClubPass-ulash.cmd yuklab olish',
+  'connect.m1.downloadExe': 'ClubPass-ulash.exe yuklab olish',
+  'connect.m1.exeFailed': "Ulash exe'sini olib bo'lmadi — .cmd fayl yuklandi",
   'connect.m1.command': "Yoki PowerShell'da (administrator):",
   'connect.m1.copy': 'Nusxalash',
   'connect.m1.copied': 'Nusxalandi',
@@ -839,9 +841,9 @@ export const uz = {
   'connect.howto.result': "Nima bo'ladi",
   'connect.howto.command': "PowerShell buyrug'i (administrator):",
   'connect.m1.steps.admin':
-    "«Amal qilish muddati»ni tanlang (bugun o'rnatsangiz — 24 soat) va «Ulash faylini yaratish»ni bosing.\n«ClubPass-ulash.cmd yuklab olish» — faylni agent arxivi bilan birga fleshkaga yozing. Token faqat shu daqiqada ko'rinadi.",
+    "«Amal qilish muddati»ni tanlang (bugun o'rnatsangiz — 24 soat) va «Ulash faylini yaratish»ni bosing.\n«ClubPass-ulash.exe yuklab olish» — faylni fleshkaga yozing. Token faqat shu daqiqada ko'rinadi.",
   'connect.m1.steps.pc':
-    "Windows'ga administrator huquqli akkaunt bilan kiring.\nAgent arxivini (ClubPassAgent-win-x64.zip) Yuklamalar papkasiga ko'chiring → o'ng tugma → «Extract All» (Barchasini chiqarish).\nClubPass-ulash.cmd faylini chiqarilgan papkaga, install.ps1 yoniga qo'ying.\nClubPass-ulash.cmd ustida o'ng tugma → «Run as administrator». «Windows protected your PC» chiqsa: «More info» → «Run anyway».\nQora oynada «ClubPass o'rnatildi va ishga tushdi» yozuvi chiqqach, istalgan tugmani bosib yoping.",
+    "Windows'ga administrator huquqli akkaunt bilan kiring, kompyuter internetga ulangan bo'lsin.\nClubPass-ulash.exe'ni (ClubPass logosi bilan) ikki marta bosing va «Ha» (Yes) bilan administrator ruxsatini bering. «Windows protected your PC» chiqsa: «More info» → «Run anyway».\nFayl agentni serverdan o'zi yuklab, o'rnatadi (internet sekin bo'lsa — agent arxivini chiqarib, exe'ni install.ps1 yoniga qo'ysangiz, yuklamaydi).\nOynada «Tayyor» yozuvi chiqqach, istalgan tugmani bosib yoping.",
   'connect.m1.steps.result':
     "Kompyuter ekrani qulflanadi va «So'rov yuborildi — admin tasdiqlashini kuting» yozuvi chiqadi.\nKompyuter shu sahifadagi «Yangi kompyuterlar» ro'yxatida paydo bo'ladi: zona va raqamni tanlab «Tasdiqlash»ni bosing (ko'p bo'lsa — «Hammasini tasdiqlash»).\nBir necha soniyada kompyuterda QR ekrani chiqadi — kompyuter ishga tayyor.\nBitta fayl muddati tugaguncha istalgan sondagi kompyuterda ishlaydi. Fayl begona qo'lga tushsa — pastdagi ro'yxatdan tokenni «Bekor qilish» (ulangan kompyuterlar ishlayveradi).",
   'connect.m2.steps.pc':

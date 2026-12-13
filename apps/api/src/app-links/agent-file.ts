@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { Env } from '../config/env';
 
 export type AgentSource =
@@ -16,6 +16,20 @@ export function agentSource(
   try {
     const st = statSync(path);
     return st.isFile() ? { kind: 'file', path, size: st.size, mtimeMs: st.mtimeMs } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ulash exe'si (`ClubPass-ulash.exe`): AGENT_DOWNLOAD_FILE arxivi yonida (publish.sh yozadi).
+ * Ichida sir yo'q — klub tokenini panel brauzerda exe oxiriga qo'shadi.
+ */
+export function agentConnectorPath(env: Pick<Env, 'AGENT_DOWNLOAD_FILE'>): string | null {
+  if (!env.AGENT_DOWNLOAD_FILE) return null;
+  const path = join(dirname(resolve(process.cwd(), env.AGENT_DOWNLOAD_FILE)), 'ClubPass-ulash.exe');
+  try {
+    return statSync(path).isFile() ? path : null;
   } catch {
     return null;
   }
