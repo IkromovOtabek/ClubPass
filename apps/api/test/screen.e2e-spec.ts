@@ -118,6 +118,32 @@ describe('Kompyuter ekranini jonli ko‘rish va boshqarish (e2e)', () => {
   const media = (body: Record<string, unknown>) =>
     http.post('/media/auth').query({ secret: TEST_MEDIA_SECRET }).send(body);
 
+  it('eski agentga oqim boshlamaydi, yangilangan agentga ruxsat beradi', async () => {
+    const { pc, agentKey, owner, base } = await setup();
+    const agent = await connect(agentKey);
+    const watch = () =>
+      http
+        .post(base + '/watch')
+        .set(owner.auth)
+        .send({ reason: 'versiya tekshiruvi' });
+    const started = vi.fn();
+    agent.on('pc.screenStream', started);
+    for (const agentVersion of ['0.1.4', '0.1.6']) {
+      await prisma.pc.update({ where: { id: pc.id }, data: { agentVersion } });
+      const res = await watch().expect(422);
+      expect(res.body).toMatchObject({
+        code: 'SCREEN_AGENT_OUTDATED',
+        message: expect.stringContaining('0.1.7'),
+      });
+    }
+    expect(started).not.toHaveBeenCalled();
+    await prisma.pc.update({ where: { id: pc.id }, data: { agentVersion: '0.1.7' } });
+    const stream = waitFor(agent, 'pc.screenStream');
+    await watch().expect(200);
+    await stream;
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
   it('ko‘rish → oqim buyrug‘i, media tokenlari, audit; boshqaruvsiz kiritish o‘tmaydi', async () => {
     const { club, pc, agentKey, owner, base } = await setup();
     // Agent ulanmagan — 409

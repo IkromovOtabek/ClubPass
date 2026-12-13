@@ -33,8 +33,8 @@ export class ScreenController {
     @CurrentAdmin() admin: AdminPrincipal,
     @Body(new ZodValidationPipe(screenWatchSchema)) body: ScreenWatchInput,
   ) {
-    await this.scope.pc(clubId, pcId);
-    return this.screen.watch(pcId, admin.userId, body.control ?? false);
+    const pc = await this.scope.pc(clubId, pcId);
+    return this.screen.watch(pc, admin.userId, body.control ?? false);
   }
 
   @Post('keepalive')

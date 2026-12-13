@@ -1,4 +1,10 @@
-import { ConflictException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import {
@@ -7,6 +13,7 @@ import {
   SCREEN_STREAM_LEASE_SEC,
   SCREEN_VIEW_TOKEN_TTL_SEC,
   ServerToAgentEvent,
+  isAgentOutdated,
   screenMediaPath,
   type AgentScreenStatusPayload,
   type PcInputPayload,
@@ -19,6 +26,8 @@ import { MEDIA_PUBLISH_USER } from '../cameras/cameras.service';
 import type { Env } from '../config/env';
 import { REDIS } from '../infra/infra.module';
 import { RealtimeService } from '../realtime/realtime.service';
+
+const FIRST_SCREEN_AGENT = '0.1.7';
 
 export const screenPubKey = (pcId: string) => 'scr:pub:' + pcId;
 export const screenViewKey = (token: string) => 'scr:view:' + token;
@@ -49,14 +58,26 @@ export class ScreenViewService {
   }
 
   /** Ko'rishni (va ixtiyoriy boshqarishni) boshlaydi; panelga media server tokeni beriladi. */
-  async watch(pcId: string, userId: string, control: boolean): Promise<ScreenWatchResult> {
+  async watch(
+    { id: pcId, agentVersion }: { id: string; agentVersion: string | null },
+    userId: string,
+    control: boolean,
+  ): Promise<ScreenWatchResult> {
+    if (!this.realtime.isAgentOnline(pcId)) throw new ConflictException('Kompyuter ulanmagan');
+    // Agent ulanish paytida versiyasini hali yubormagan bo'lishi mumkin.
+    if (agentVersion && isAgentOutdated(agentVersion, FIRST_SCREEN_AGENT)) {
+      throw new UnprocessableEntityException({
+        code: 'SCREEN_AGENT_OUTDATED',
+        message: `Jonli ekran uchun ushbu kompyuterdagi ClubPass Agentni ${FIRST_SCREEN_AGENT} yoki undan yangi versiyaga yangilang.`,
+      });
+    }
     if (!this.mediaEnabled) {
       throw new ServiceUnavailableException({
-        message: "Media server sozlanmagan (MEDIA_AUTH_SECRET) — jonli ko'rish o'chiq",
+        message:
+          'Jonli ekran uchun media server sozlanmagan. Tizim administratoriga murojaat qiling.',
         code: 'MEDIA_DISABLED',
       });
     }
-    if (!this.realtime.isAgentOnline(pcId)) throw new ConflictException('Kompyuter ulanmagan');
     if (control) await this.takeControl(pcId, userId);
     await this.sendStream(pcId, control);
 
