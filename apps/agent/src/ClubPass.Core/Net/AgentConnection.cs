@@ -72,6 +72,9 @@ public sealed class AgentConnection
     /// <summary>Launcher o'yinlari va menyu keldi (ulanganda va `catalog.updated`da)</summary>
     public event Action<CatalogPayload>? CatalogReceived;
 
+    /// <summary>Server agentni yangilashni so'radi (`pc.agentUpdate`)</summary>
+    public event Action<PcAgentUpdatePayload>? UpdateRequested;
+
     /// <summary>To'xtatilguncha ishlaydi.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
@@ -229,6 +232,13 @@ public sealed class AgentConnection
     }
 
     /// <summary>`agent.screenshot`: ekran rasmi yoki sabab (aloqa bo'lmasa — o'tkazib yuboriladi)</summary>
+    /// <summary>Yangilanish holati (`agent.updateStatus`); aloqa yo'q bo'lsa — tashlab yuboriladi</summary>
+    public async Task SendUpdateStatusAsync(AgentUpdateStatusPayload payload)
+    {
+        var client = _client;
+        if (client is { Connected: true }) await client.EmitAsync(AgentToServer.UpdateStatus, payload).ConfigureAwait(false);
+    }
+
     public async Task SendScreenshotAsync(AgentScreenshotPayload payload)
     {
         var client = _client;
@@ -348,6 +358,7 @@ public sealed class AgentConnection
         Handle<CameraDiscoverRequestPayload>(client, ServerToAgent.CameraDiscover, p => StartCameraDiscover(client, p.RequestId));
         Handle<CameraStreamPayload>(client, ServerToAgent.CameraStream, _cameras.Start);
         Handle<CameraStreamStopPayload>(client, ServerToAgent.CameraStreamStop, p => _cameras.Stop(p.CameraId));
+        Handle<PcAgentUpdatePayload>(client, ServerToAgent.PcAgentUpdate, p => UpdateRequested?.Invoke(p));
         return client;
     }
 

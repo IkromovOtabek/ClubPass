@@ -15,6 +15,7 @@ import {
   lanScanRequestSchema,
   pcKillProcessSchema,
   pcScreenshotSchema,
+  pcAgentUpdateSchema,
   cameraDiscoverRequestSchema,
   cameraProbeRequestSchema,
   cameraStreamSchema,
@@ -22,6 +23,7 @@ import {
   type CameraDiscoverResultPayload,
   type CameraProbeResultPayload,
   type CameraStatusPayload,
+  type AgentUpdateStatusPayload,
   pcWakeSchema,
   qrTokenSchema,
   sessionEndSchema,
@@ -149,6 +151,12 @@ export class FakeAgent extends EventEmitter {
         const p = raw as { requestId: string };
         this.record('pc.scanGames', p.requestId);
         this.emit('pc.scanGames', p);
+      });
+
+      socket.on(ServerToAgentEvent.PcAgentUpdate, (raw: unknown) => {
+        const p = pcAgentUpdateSchema.parse(raw);
+        this.record('pc.agentUpdate', p.version);
+        this.emit('pc.agentUpdate', p);
       });
 
       socket.on(ServerToAgentEvent.PcScreenshot, (raw: unknown) => {
@@ -353,6 +361,11 @@ export class FakeAgent extends EventEmitter {
 
   async cameraStatus(payload: CameraStatusPayload): Promise<{ ok: boolean }> {
     return this.ack(AgentToServerEvent.CameraStatus, payload);
+  }
+
+  /** Agent yangilanishi holati (agent.updateStatus) */
+  async updateStatus(payload: AgentUpdateStatusPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.UpdateStatus, payload);
   }
 
   private async ack(event: string, payload: unknown): Promise<{ ok: boolean }> {

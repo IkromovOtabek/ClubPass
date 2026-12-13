@@ -3,9 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
 import { AGENT_DOWNLOAD_FILE_NAME, type AgentDownloadInfo } from '@clubpass/shared';
 import type { Response } from 'express';
-import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { Env } from '../config/env';
+import { agentSource } from './agent-file';
 
 export type MobilePlatform = 'ios' | 'android' | 'other';
 
@@ -63,18 +62,10 @@ export class AppLinksController {
     res.download(src.path, AGENT_DOWNLOAD_FILE_NAME);
   }
 
-  private agentSource():
-    { kind: 'url'; url: string } | { kind: 'file'; path: string; size: number } | null {
-    const url = this.config.get('AGENT_DOWNLOAD_URL', { infer: true });
-    if (url) return { kind: 'url', url };
-    const file = this.config.get('AGENT_DOWNLOAD_FILE', { infer: true });
-    if (!file) return null;
-    const path = resolve(process.cwd(), file);
-    try {
-      const st = statSync(path);
-      return st.isFile() ? { kind: 'file', path, size: st.size } : null;
-    } catch {
-      return null;
-    }
+  private agentSource() {
+    return agentSource({
+      AGENT_DOWNLOAD_URL: this.config.get('AGENT_DOWNLOAD_URL', { infer: true }),
+      AGENT_DOWNLOAD_FILE: this.config.get('AGENT_DOWNLOAD_FILE', { infer: true }),
+    });
   }
 }

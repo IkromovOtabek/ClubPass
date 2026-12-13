@@ -34,6 +34,7 @@ import {
   cameraDiscoverResultSchema,
   cameraProbeResultSchema,
   cameraStatusSchema,
+  agentUpdateStatusSchema,
 } from '@clubpass/shared';
 import type { Namespace, Socket } from 'socket.io';
 import type { Env } from '../config/env';
@@ -43,6 +44,7 @@ import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
 import { GameScanService } from '../programs/game-scan.service';
 import { GameAutoImportService } from '../programs/game-auto-import.service';
+import { AgentUpdateService } from '../programs/agent-update.service';
 import { CamerasService } from '../cameras/cameras.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
@@ -90,6 +92,7 @@ export class AgentGateway
     private readonly screenshots: ScreenshotService,
     private readonly gameScan: GameScanService,
     private readonly autoImport: GameAutoImportService,
+    private readonly agentUpdates: AgentUpdateService,
     private readonly cameras: CamerasService,
   ) {}
 
@@ -274,6 +277,20 @@ export class AgentGateway
     await this.lan.saveInfo(pcId, clubId, parsed.data, socket.data.publicIp ?? null);
     // Haqiqiy (Windows) agent — o'yinlarni avtomatik topib katalogga qo'shamiz (12 soatda bir)
     await this.autoImport.onAgentInfo(pcId, clubId).catch(() => undefined);
+    // «Yangilash» so'ralgan bo'lsa va versiya eski — buyruq (oflayn paytda bosilgan bo'lishi mumkin)
+    await this.agentUpdates
+      .onAgentConnected(pcId, clubId, parsed.data.agentVersion)
+      .catch(() => undefined);
+    return { ok: true };
+  }
+
+  /** Agent yangilanishi holati (`pc.agentUpdate` javobi) */
+  @SubscribeMessage(AgentToServerEvent.UpdateStatus)
+  async updateStatus(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = agentUpdateStatusSchema.safeParse(body);
+    const { pcId, clubId } = socket.data;
+    if (!parsed.success || !pcId || !clubId) return { ok: false };
+    await this.agentUpdates.recordStatus(pcId, clubId, parsed.data);
     return { ok: true };
   }
 

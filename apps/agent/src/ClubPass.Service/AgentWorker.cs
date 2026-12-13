@@ -5,6 +5,7 @@ using ClubPass.Core.Protocol;
 using ClubPass.Core.Security;
 using ClubPass.Core.State;
 using ClubPass.Core.Time;
+using ClubPass.Core.Update;
 
 namespace ClubPass.Service;
 
@@ -107,6 +108,17 @@ internal sealed class AgentWorker(
                 _ = connection.SendScreenshotAsync(new AgentScreenshotPayload(id, Error: "Ekran oynasi (Shell) ulanmagan"));
         };
         core.KillProcessRequested += exe => _ = Task.Run(() => policy.KillByName(watchdog.ActiveSessionId, exe), ct);
+        // Masofadan yangilash: mijoz o'tirgan / texnik rejim paytida kutadi
+        AgentInstaller.Cleanup(log);
+        var updater = new AgentUpdater(
+            settings.ServerUrl,
+            version,
+            AgentInstaller.WorkDir,
+            busy: () => core.View.Mode is ShellMode.InSession or ShellMode.TechMode or ShellMode.AdminUnlocked or ShellMode.Paused,
+            install: (zip, ver, token) => AgentInstaller.InstallAsync(zip, ver, log, token),
+            report: connection.SendUpdateStatusAsync,
+            log);
+        connection.UpdateRequested += p => updater.Request(p, ct);
         connection.CatalogReceived += pipe.PublishCatalog;
         connection.CatalogReceived += guard.SetCatalog;
         core.ChatChanged += pipe.PublishChat;

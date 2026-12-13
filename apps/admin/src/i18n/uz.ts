@@ -1335,6 +1335,32 @@ export const uz = {
   'audit.action.cameras.probe': 'Kamera ulanishi tekshirildi',
   'audit.action.cameras.discover': 'Kameralar qidirildi',
   'audit.action.cameras.reorder': 'Kameralar tartibi',
+  'agentUpd.title': 'Agentlar versiyasi',
+  'agentUpd.hint':
+    "Kompyuterlardagi ClubPass dasturi. Yangilash mijoz o'tirmagan paytda bajariladi, kalit va sozlamalar saqlanadi.",
+  'agentUpd.latest': 'Serverdagi versiya: {v}',
+  'agentUpd.noLatest': "Serverda yangilash arxivi yo'q — avval agentni yig'ib serverga joylang.",
+  'agentUpd.allFresh': 'Barcha kompyuterlar oxirgi versiyada.',
+  'agentUpd.outdatedCount': '{n} ta kompyuter eski versiyada',
+  'agentUpd.updateAll': 'Hammasini yangilash',
+  'agentUpd.update': 'Yangilash',
+  'agentUpd.started': 'Yangilash yuborildi: {sent} ta hozir, {queued} ta yoqilganda',
+  'agentUpd.rollout':
+    "{v} versiyasiga yangilash yoqilgan — o'chiq kompyuterlar ulanganda yangilanadi.",
+  'agentUpd.pc': 'PC',
+  'agentUpd.version': 'Versiya',
+  'agentUpd.status': 'Holat',
+  'agentUpd.unknown': "noma'lum",
+  'agentUpd.offline': 'Oflayn',
+  'agentUpd.fresh': 'Yangi',
+  'agentUpd.old': 'Eski',
+  'agentUpd.state.WAITING': 'Mijoz chiqishini kutmoqda',
+  'agentUpd.state.DOWNLOADING': 'Yuklanmoqda',
+  'agentUpd.state.INSTALLING': "O'rnatilmoqda",
+  'agentUpd.state.FAILED': 'Xato',
+  'agentUpd.oldNoAuto':
+    "0.1.4 va undan eski agent avto-yangilanishni bilmaydi — bir marta qo'lda (upgrade.ps1) yangilang.",
+  'audit.action.agentUpdate.start': 'Agentlarni yangilash',
 } as const;
 
 export type TextKey = keyof typeof uz;

@@ -182,6 +182,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on(ServerToAdminEvent.PcInfo, (p: { pcId: string; clubId: string }) => {
       if (p.clubId !== clubId) return;
       void qc.invalidateQueries({ queryKey: clubKey(clubId, 'pcs') });
+      void qc.invalidateQueries({ queryKey: clubKey(clubId, 'agent-update') });
     });
 
     socket.on(ServerToAdminEvent.OrderUpdated, (o: OrderView) => {

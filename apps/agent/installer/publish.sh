@@ -13,7 +13,7 @@ for p in ClubPass.Service ClubPass.Shell; do
   "$DOTNET" publish "$ROOT/src/$p" -c Release -r "win-$ARCH" --self-contained \
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$OUT"
 done
-cp "$ROOT/installer/install.ps1" "$OUT/"
+cp "$ROOT/installer/install.ps1" "$ROOT/installer/upgrade.ps1" "$OUT/"
 # Kameralar relay'i uchun ffmpeg.exe (LGPL/GPL build, masalan gyan.dev "essentials"): FFMPEG_EXE=<yo'l>
 # yoki installer/ffmpeg/ffmpeg.exe. Bo'lmasa agent kamerani tekshiradi, lekin video uzatmaydi (FFMPEG_MISSING).
 FFMPEG_SRC="${FFMPEG_EXE:-$ROOT/installer/ffmpeg/ffmpeg.exe}"
@@ -34,4 +34,7 @@ cp -R "$OUT" "$STAGE/$NAME"
 rm -f "$ZIP"
 (cd "$STAGE" && zip -qr "$ZIP" "$NAME")
 rm -rf "$STAGE"
-echo "Arxiv: $ZIP"
+# Avto-yangilash uchun versiya (server sha256'ni o'zi hisoblaydi): arxiv bilan birga serverga ko'chiriladi
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/Directory.Build.props" | head -1)"
+printf '{"version":"%s"}\n' "$VERSION" > "$ZIP.json"
+echo "Arxiv: $ZIP (versiya $VERSION; serverga $NAME.zip.json bilan birga joylang)"

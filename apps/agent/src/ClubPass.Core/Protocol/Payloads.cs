@@ -189,6 +189,20 @@ public sealed record PcScanGamesPayload(string RequestId);
 /// <param name="Args">Yorliqdagi ishga tushirish parametrlari (masalan "-game cstrike"), bo'lmasa null</param>
 public sealed record ScannedGame(string Name, string ExePath, string? Source, string? Args = null);
 
+/// <summary>Agentni yangilash: arxiv `GET app/agent/download`dan, Sha256 — kichik harfli hex</summary>
+public sealed record PcAgentUpdatePayload(string Version, string Sha256);
+
+/// <summary>Yangilanish bosqichi (<see cref="AgentUpdateState"/>)</summary>
+public sealed record AgentUpdateStatusPayload(string Version, string State, string? Error = null);
+
+public static class AgentUpdateState
+{
+    public const string Waiting = "WAITING";
+    public const string Downloading = "DOWNLOADING";
+    public const string Installing = "INSTALLING";
+    public const string Failed = "FAILED";
+}
+
 /// <summary>O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi)</summary>
 public sealed record GamesScanResultPayload(string RequestId, IReadOnlyList<ScannedGame> Games, string? Error = null);
 

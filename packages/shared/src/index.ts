@@ -7,6 +7,7 @@ export * from './enrollment';
 export * from './format';
 export * from './health';
 export * from './launch-args';
+export * from './agent-update';
 export * from './loyalty';
 export * from './money';
 export * from './news';

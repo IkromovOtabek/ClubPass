@@ -30,6 +30,7 @@ import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
 import { PricingCard } from './pricing-card';
 import { PcSecurityCard } from './pc-security-card';
+import { AgentUpdateCard } from './agent-update-card';
 import { ImportCard } from './import-card';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
@@ -102,6 +103,12 @@ export default function SettingsPage() {
             title: t('pcsec.title'),
             span: 6,
             node: <PcSecurityCard />,
+          },
+          {
+            id: 'agentUpdate',
+            title: t('agentUpd.title'),
+            span: 6,
+            node: <AgentUpdateCard />,
           },
           {
             id: 'blockedApps',

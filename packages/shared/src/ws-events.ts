@@ -46,6 +46,8 @@ export const ServerToAgentEvent = {
   CameraStream: 'camera.stream',
   /** Kamera oqimini to'xtatish (CameraStreamStopPayload) */
   CameraStreamStop: 'camera.streamStop',
+  /** Agentni yangi versiyaga yangilash (PcAgentUpdatePayload) — holat `agent.updateStatus` bilan */
+  PcAgentUpdate: 'pc.agentUpdate',
 } as const;
 
 export const AgentToServerEvent = {
@@ -80,6 +82,8 @@ export const AgentToServerEvent = {
   CameraDiscoverResult: 'agent.cameraDiscoverResult',
   /** Kamera oqimi holati (CameraStatusPayload) */
   CameraStatus: 'agent.cameraStatus',
+  /** Yangilanish holati (AgentUpdateStatusPayload) — `pc.agentUpdate` javobi */
+  UpdateStatus: 'agent.updateStatus',
 } as const;
 
 export const ServerToAdminEvent = {
@@ -559,3 +563,21 @@ export const gamesScanResultSchema = z.object({
   error: z.string().max(200).nullish(),
 });
 export type GamesScanResultPayload = z.infer<typeof gamesScanResultSchema>;
+
+/** Agentni yangilash: arxiv `GET app/agent/download`dan, sha256 mos kelmasa o'rnatilmaydi */
+export const pcAgentUpdateSchema = z.object({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type PcAgentUpdatePayload = z.infer<typeof pcAgentUpdateSchema>;
+
+/** Yangilanish bosqichlari: sessiya tugashini kutish → yuklash → o'rnatish (yoki xato) */
+export const AgentUpdateStateValues = ['WAITING', 'DOWNLOADING', 'INSTALLING', 'FAILED'] as const;
+export type AgentUpdateState = (typeof AgentUpdateStateValues)[number];
+
+export const agentUpdateStatusSchema = z.object({
+  version: z.string().max(32),
+  state: z.enum(AgentUpdateStateValues),
+  error: z.string().max(300).nullish(),
+});
+export type AgentUpdateStatusPayload = z.infer<typeof agentUpdateStatusSchema>;

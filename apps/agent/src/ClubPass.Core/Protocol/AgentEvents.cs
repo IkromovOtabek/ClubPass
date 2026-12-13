@@ -47,6 +47,9 @@ public static class ServerToAgent
 
     /// <summary>Kamera oqimini to'xtatish</summary>
     public const string CameraStreamStop = "camera.streamStop";
+
+    /// <summary>Agentni yangilash <see cref="PcAgentUpdatePayload"/> — holat `agent.updateStatus` bilan</summary>
+    public const string PcAgentUpdate = "pc.agentUpdate";
 }
 
 public static class AgentToServer
@@ -90,6 +93,9 @@ public static class AgentToServer
 
     /// <summary>Kamera oqimi holati <see cref="CameraStatusPayload"/></summary>
     public const string CameraStatus = "agent.cameraStatus";
+
+    /// <summary>Yangilanish holati <see cref="AgentUpdateStatusPayload"/> — `pc.agentUpdate` javobi</summary>
+    public const string UpdateStatus = "agent.updateStatus";
 }
 
 public static class AgentProtocol
