@@ -5,6 +5,9 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <AssemblyName>ClubPass.Service</AssemblyName>
+    <!-- Explorer, vazifalar paneli va xususiyatlarda ClubPass logosi -->
+    <ApplicationIcon>../../assets/clubpass.ico</ApplicationIcon>
+    <AssemblyTitle>ClubPass Agent xizmati</AssemblyTitle>
     <RootNamespace>ClubPass.Service</RootNamespace>
     <UserSecretsId>clubpass-agent-service</UserSecretsId>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
