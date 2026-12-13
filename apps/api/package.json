@@ -34,9 +34,9 @@
     "bullmq": "~5.81.6",
     "grammy": "^1.48.0",
     "ioredis": "^5.11.1",
+    "jimp": "2.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "0.35.6",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },

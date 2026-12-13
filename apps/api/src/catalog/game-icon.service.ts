@@ -7,6 +7,7 @@ import type { Env } from '../config/env';
 import { REDIS } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogService } from './catalog.service';
+import { sniffImage } from '../clubs/club-assets.controller';
 import { neonCover, normalizeCover } from './game-cover';
 
 export type CoverSource = 'steam' | 'ai' | 'neon' | 'cache';
@@ -148,7 +149,13 @@ export class GameIconService {
   private async attach(clubId: string, gameId: string, data: Buffer): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const asset = await tx.clubAsset.create({
-        data: { clubId, kind: 'GAME_ICON', mime: 'image/jpeg', size: data.length, data: new Uint8Array(data) },
+        data: {
+          clubId,
+          kind: 'GAME_ICON',
+          mime: sniffImage(data) ?? 'image/jpeg',
+          size: data.length,
+          data: new Uint8Array(data),
+        },
         select: { id: true },
       });
       const res = await tx.game.updateMany({
@@ -209,7 +216,7 @@ export class GameIconService {
     if (len > DOWNLOAD_LIMIT_BYTES) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > DOWNLOAD_LIMIT_BYTES) return null;
-    return normalizeCover(buf);
+    return (await normalizeCover(buf))?.data ?? null;
   }
 
   // ---------------- OpenAI ----------------
@@ -229,7 +236,7 @@ export class GameIconService {
       body: JSON.stringify(
         dalle
           ? { model, prompt, n: 1, size: '1024x1792', response_format: 'b64_json' }
-          : { model, prompt, n: 1, size: '1024x1536', quality: 'medium' },
+          : { model, prompt, n: 1, size: '1024x1536', quality: 'medium', output_format: 'jpeg' },
       ),
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
@@ -240,6 +247,6 @@ export class GameIconService {
     const body = (await res.json()) as { data?: { b64_json?: string }[] };
     const b64 = body.data?.[0]?.b64_json;
     if (!b64) return null;
-    return normalizeCover(Buffer.from(b64, 'base64'));
+    return (await normalizeCover(Buffer.from(b64, 'base64')))?.data ?? null;
   }
 }

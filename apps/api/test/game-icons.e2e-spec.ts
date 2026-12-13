@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import sharp from 'sharp';
+import { Jimp, JimpMime } from 'jimp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -58,15 +58,11 @@ describe("O'yin rasmlari — istalgan format va avtomatik muqova (e2e)", () => {
     expect(auto).toMatch(/^asset:/);
     const img = await http.get('/assets/' + auto.slice('asset:'.length)).expect(200);
     expect(img.headers['content-type']).toBe('image/jpeg');
-    const meta = await sharp(img.body as Buffer).metadata();
-    expect([meta.width, meta.height]).toEqual([600, 900]);
+    const meta = await Jimp.read(img.body as Buffer);
+    expect([meta.bitmap.width, meta.bitmap.height]).toEqual([600, 900]);
 
     // GIF yuklash — JPEG bo'lib saqlanadi, avtomatik muqova o'chadi
-    const gif = await sharp({
-      create: { width: 40, height: 60, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 1 } },
-    })
-      .gif()
-      .toBuffer();
+    const gif = await new Jimp({ width: 40, height: 60, color: 0xff0000ff }).getBuffer(JimpMime.gif);
     const up = await http
       .post(`${base}/${game.body.id}/icon`)
       .set(auth)

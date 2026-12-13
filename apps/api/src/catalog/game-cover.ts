@@ -1,33 +1,51 @@
-import sharp from 'sharp';
+import { HorizontalAlign, Jimp, JimpMime, VerticalAlign, loadFont } from 'jimp';
+import { SANS_32_WHITE, SANS_64_WHITE } from 'jimp/fonts';
+
+// Rasm ishlovi sof JS (jimp): prod VPS protsessori (QEMU, SSE4'siz) native kutubxonalarni
+// (sharp/libvips) yurgiza olmaydi — bu kod istalgan x86/ARM'da ishlaydi.
 
 /** O'yin rasmi: launcher kartasi tik (2:3); kattaroq rasm shu chegaraga kichraytiriladi */
 export const GAME_COVER_MAX_W = 600;
 export const GAME_COVER_MAX_H = 900;
 /** Yuklanadigan xom fayl chegarasi (telefon rasmi, GIF va h.k.) — saqlanadigani ancha kichik */
 export const MAX_GAME_ICON_UPLOAD_BYTES = 15 * 1024 * 1024;
+/** Juda katta o'lchamli rasm xotirani to'ldirmasin (piksellar soni) */
+const MAX_INPUT_PIXELS = 40_000_000;
+
+export interface Cover {
+  data: Buffer;
+  mime: 'image/jpeg' | 'image/webp';
+}
+
+function isWebp(buf: Buffer): boolean {
+  return (
+    buf.length >= 12 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  );
+}
 
 /**
- * Istalgan rasm formatini (JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF, SVG) launcher uchun yagona
- * JPEG'ga aylantiradi: Windows agenti (WPF) har qanday Windows'da qo'shimcha kodeksiz ochadi.
- * Rasm o'qilmasa — null (400 beriladi). Shaffof joylar to'q fonga yotqiziladi.
+ * Istalgan rasmni (JPG, PNG, GIF, BMP, TIFF, ICO) launcher uchun yagona JPEG'ga aylantiradi:
+ * Windows agenti (WPF) har qanday Windows'da qo'shimcha kodeksiz ochadi. WEBP o'zgarishsiz
+ * saqlanadi (sof JS dekoderi yo'q; Windows 10+ va brauzerlar ochadi). O'qilmasa — null.
  */
-export async function normalizeCover(input: Buffer): Promise<Buffer | null> {
+export async function normalizeCover(input: Buffer): Promise<Cover | null> {
+  if (isWebp(input)) return { data: input, mime: 'image/webp' };
   try {
-    return await sharp(input, { animated: false, limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize(GAME_COVER_MAX_W, GAME_COVER_MAX_H, { fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#0b1020' })
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer();
+    const img = await Jimp.read(input);
+    if (img.bitmap.width * img.bitmap.height > MAX_INPUT_PIXELS) return null;
+    if (img.bitmap.width > GAME_COVER_MAX_W || img.bitmap.height > GAME_COVER_MAX_H) {
+      img.scaleToFit({ w: GAME_COVER_MAX_W, h: GAME_COVER_MAX_H });
+    }
+    // Shaffof joylar to'q fonga yotqiziladi (JPEG'da alfa yo'q)
+    const out = new Jimp({ width: img.bitmap.width, height: img.bitmap.height, color: 0x0b1020ff });
+    out.composite(img, 0, 0);
+    const data = await out.getBuffer(JimpMime.jpeg, { quality: 85 });
+    return { data, mime: 'image/jpeg' };
   } catch {
     return null;
   }
-}
-
-function escapeXml(s: string): string {
-  return s.replace(/[<>&'"]/g, (c) =>
-    c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c === "'" ? '&apos;' : '&quot;',
-  );
 }
 
 /** Nomni qatorlarga bo'ladi (taxminiy kenglik bo'yicha), uzun so'zni kesadi */
@@ -60,57 +78,141 @@ function hue(name: string): number {
   return h;
 }
 
+function hsl(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+
+type Font = Awaited<ReturnType<typeof loadFont>>;
+let fonts: Promise<{ big: Font; small: Font }> | null = null;
+function loadFonts() {
+  fonts ??= Promise.all([loadFont(SANS_64_WHITE), loadFont(SANS_32_WHITE)]).then(
+    ([big, small]) => ({ big, small }),
+  );
+  return fonts;
+}
+
+/** Yumaloq to'rtburchak konturi (SVG path) */
+function roundRect(x: number, y: number, w: number, h: number, r: number): string {
+  return (
+    `M${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + h - r} ` +
+    `A${r} ${r} 0 0 1 ${x + w - r} ${y + h} H${x + r} A${r} ${r} 0 0 1 ${x} ${y + h - r} ` +
+    `V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} Z`
+  );
+}
+
+/** Gamepad konturi (180×140 katakda), (x, y) ga siljitilgan */
+function gamepadPath(x: number, y: number): string {
+  const p = (px: number, py: number) => `${px + x} ${py + y}`;
+  return (
+    `M${p(40, 20)} L${p(140, 20)} C${p(170, 20)} ${p(180, 60)} ${p(180, 95)} ` +
+    `C${p(180, 125)} ${p(165, 140)} ${p(150, 140)} C${p(135, 140)} ${p(125, 115)} ${p(110, 110)} ` +
+    `L${p(70, 110)} C${p(55, 115)} ${p(45, 140)} ${p(30, 140)} C${p(15, 140)} ${p(0, 125)} ${p(0, 95)} ` +
+    `C${p(0, 60)} ${p(10, 20)} ${p(40, 20)} Z`
+  );
+}
+
+type Img = InstanceType<typeof Jimp>;
+
 /**
- * Rasm topilmagan o'yin uchun neon muqova (SVG → JPEG). Nom katta harflar bilan o'rtada,
- * neon ramka va gamepad belgisi. Serverda biror sans-serif shrift bo'lishi kerak (fontconfig).
+ * Rasm topilmagan o'yin uchun neon muqova (JPEG 600×900): to'q gradient fon, nur sochuvchi ramka,
+ * gamepad belgisi va o'rtada o'yin nomi (jimp ichidagi Open Sans — serverda shrift shart emas).
  */
 export async function neonCover(name: string): Promise<Buffer> {
   const w = GAME_COVER_MAX_W;
   const h = GAME_COVER_MAX_H;
   const a = hue(name);
-  const c1 = `hsl(${a},90%,60%)`;
-  const c2 = `hsl(${(a + 140) % 360},85%,62%)`;
-  const lines = wrapTitle(name.toUpperCase(), 16, 4);
-  // Eng uzun qator ramkaga sig'adigan shrift o'lchami (katta harf ~0.66em)
-  const longest = Math.max(...lines.map((l) => l.length), 1);
-  const size = Math.max(36, Math.min(76, Math.floor(520 / (longest * 0.66))));
-  const startY = 560 - ((lines.length - 1) * size * 1.1) / 2;
-  const text = lines
-    .map(
-      (l, i) =>
-        `<text x="${w / 2}" y="${Math.round(startY + i * size * 1.1)}" text-anchor="middle" ` +
-        `font-family="Segoe UI, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-weight="900" ` +
-        `font-size="${size}" fill="#ffffff" filter="url(#glow)">${escapeXml(l)}</text>`,
-    )
-    .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#070b18"/>
-      <stop offset="0.55" stop-color="hsl(${a},60%,12%)"/>
-      <stop offset="1" stop-color="#05060d"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${c1}"/>
-      <stop offset="1" stop-color="${c2}"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="6" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-  <rect width="${w}" height="${h}" fill="url(#bg)"/>
-  <g opacity="0.12" stroke="${c1}" stroke-width="1">
-    ${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="${i * 80}" x2="${w}" y2="${i * 80 + 120}"/>`).join('')}
-  </g>
-  <rect x="22" y="22" width="${w - 44}" height="${h - 44}" rx="30" fill="none" stroke="url(#edge)" stroke-width="6" filter="url(#glow)"/>
-  <g transform="translate(${w / 2 - 90},170)" fill="none" stroke="${c1}" stroke-width="10" stroke-linecap="round" filter="url(#glow)">
-    <path d="M40 20 H140 C170 20 180 60 180 95 C180 125 165 140 150 140 C135 140 125 115 110 110 H70 C55 115 45 140 30 140 C15 140 0 125 0 95 C0 60 10 20 40 20 Z"/>
-    <line x1="45" y1="60" x2="45" y2="95"/><line x1="28" y1="78" x2="62" y2="78"/>
-    <circle cx="128" cy="65" r="6" fill="${c2}" stroke="${c2}"/><circle cx="148" cy="88" r="6" fill="${c2}" stroke="${c2}"/>
-  </g>
-  ${text}
-  <rect x="${w / 2 - 70}" y="${h - 120}" width="140" height="6" rx="3" fill="url(#edge)" filter="url(#glow)"/>
-</svg>`;
-  return sharp(Buffer.from(svg)).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  const c1 = hsl(a, 0.9, 0.6);
+  const c2 = hsl((a + 140) % 360, 0.85, 0.62);
+
+  const img: Img = new Jimp({ width: w, height: h, color: 0x070b18ff });
+  img.drawRect({
+    x: 0,
+    y: 0,
+    w,
+    h,
+    fill: {
+      type: 'linear',
+      x1: 0,
+      y1: 0,
+      x2: w,
+      y2: h,
+      stops: [
+        { offset: 0, color: '#070b18' },
+        { offset: 0.55, color: hsl(a, 0.6, 0.12) },
+        { offset: 1, color: '#05060d' },
+      ],
+    },
+  });
+  for (let i = 0; i < 12; i++) {
+    img.drawLine({ x1: 0, y1: i * 80, x2: w, y2: i * 80 + 120, color: c1 + '1f', width: 1 });
+  }
+
+  const gx = w / 2 - 90;
+  const gy = 170;
+  const neon = (layer: Img, width: number) => {
+    layer.drawPath({ path: roundRect(22, 22, w - 44, h - 44, 30), stroke: c1, strokeWidth: width });
+    layer.drawPath({ path: gamepadPath(gx, gy), stroke: c1, strokeWidth: width + 4, join: 'round' });
+    layer.drawLine({
+      x1: gx + 45,
+      y1: gy + 60,
+      x2: gx + 45,
+      y2: gy + 95,
+      color: c1,
+      width: width + 4,
+      cap: 'round',
+    });
+    layer.drawLine({
+      x1: gx + 28,
+      y1: gy + 78,
+      x2: gx + 62,
+      y2: gy + 78,
+      color: c1,
+      width: width + 4,
+      cap: 'round',
+    });
+    layer.drawEllipse({ cx: gx + 128, cy: gy + 65, rx: 7, ry: 7, fill: c2 });
+    layer.drawEllipse({ cx: gx + 148, cy: gy + 88, rx: 7, ry: 7, fill: c2 });
+    layer.drawRect({ x: w / 2 - 70, y: h - 120, w: 140, h: 6, radius: 3, fill: c2 });
+  };
+  // Nur: qalin chiziqlar xiralashtirilib ostiga, ustidan aniq chiziq
+  const glow: Img = new Jimp({ width: w, height: h, color: 0x00000000 });
+  neon(glow, 14);
+  glow.blur(10);
+  img.composite(glow, 0, 0);
+  neon(img, 6);
+
+  // Nom: 64px'ga sig'masa — 32px
+  const { big, small } = await loadFonts();
+  let lines = wrapTitle(name.toUpperCase(), 14, 3);
+  let font = big;
+  if (lines.some((l) => l.length > 13) || lines.length > 3) {
+    lines = wrapTitle(name.toUpperCase(), 26, 5);
+    font = small;
+  }
+  const text: Img = new Jimp({ width: w, height: 360, color: 0x00000000 });
+  text.print({
+    font,
+    x: 40,
+    y: 0,
+    maxWidth: w - 80,
+    maxHeight: 360,
+    text: {
+      text: lines.join('\n'),
+      alignmentX: HorizontalAlign.CENTER,
+      alignmentY: VerticalAlign.MIDDLE,
+    },
+  });
+  const textGlow = text.clone().blur(6);
+  img.composite(textGlow, 0, 400);
+  img.composite(text, 0, 400);
+
+  return img.getBuffer(JimpMime.jpeg, { quality: 88 });
 }

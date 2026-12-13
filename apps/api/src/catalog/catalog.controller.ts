@@ -139,14 +139,14 @@ export class GamesController {
   ) {
     await this.catalog.game(clubId, gameId);
     if (!file) throw new BadRequestException('Fayl yuborilmadi (maydon nomi: file)');
-    // Istalgan format (JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF, SVG) → launcher uchun JPEG
-    const data = await normalizeCover(file.buffer);
-    if (!data) {
+    // JPG, PNG, GIF, BMP, TIFF, ICO → launcher uchun JPEG; WEBP o'zgarishsiz
+    const cover = await normalizeCover(file.buffer);
+    if (!cover) {
       throw new BadRequestException(
-        "Rasm o'qilmadi. JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF yoki SVG fayl yuklang",
+        "Rasm o'qilmadi. JPG, PNG, WEBP, GIF, BMP, TIFF yoki ICO fayl yuklang",
       );
     }
-    const mime = 'image/jpeg';
+    const { data, mime } = cover;
     const game = await this.prisma.$transaction(async (tx) => {
       const current = await tx.game.findUniqueOrThrow({
         where: { id: gameId },
