@@ -17,6 +17,22 @@ ilova ham avtomatik yangi ko'rinishni oladi.
 | Avtomatik yangilanish | `electron-updater`, generic provider. Har 4 soatda tekshiradi, yuklab oladi va keyingi ishga tushishda o'rnatadi (tray'dan darhol ham mumkin).                                                                                                                                                           |
 | Xavfsizlik            | `contextIsolation` + `sandbox`. Boshqa saytlar tizim brauzerida ochiladi. IPC faqat sozlangan origin'dan (bildirishnoma) va lokal sozlash sahifasidan qabul qilinadi; ruxsatlar (bildirishnoma, clipboard) faqat server origin'iga beriladi.                                                             |
 
+## O‘yin kompyuterlarini yoqish
+
+1. Admin panelning kirish sahifasi yoki yon menyusidan **Desktopni yuklash**ni bosing.
+   Windows x64 yoki Apple Silicon uchun macOS o‘rnatuvchisini tanlang.
+2. Ilovani klubning o‘yin kompyuterlari bilan bir tarmoqdagi admin kompyuteriga o‘rnating.
+   Yuklash oynasidagi server manzilini kiriting, tizimga kiring va klubni tanlang.
+   Mahalliy tarmoqqa ruxsat bering va ilovani ochiq qoldiring. Tray rejimi ham ishlaydi.
+3. PC uchun BIOS va Ethernet adapterida Wake-on-LAN yoqilgan, MAC manzili saqlangan bo‘lsin.
+   **Zal → Yoqish** buyrug‘ini Desktop yoki brauzerdan berish mumkin. **Yoqib ochish**
+   buyrug‘i agent qayta ulanganda naqd sessiyani ham boshlaydi.
+
+Klubda boshqa agent onlayn bo‘lmasa, API tanlangan klubga ruxsati bor Desktop ilovalariga
+`desktop.wake` hodisasini yuboradi. Electron faqat sozlangan panelning asosiy oynasidan MAC
+manzilini qabul qiladi. UDP paketlarini mahalliy IPv4 tarmoqlariga 9 va 7-portlar orqali yuboradi.
+Tasdiq paket yuborilganini bildiradi. Kompyuter ishga tushganini agent qayta ulanganda tekshiring.
+
 ## Buyruqlar
 
 ```bash
@@ -56,7 +72,7 @@ va kirish saqlanadi. Manzilni almashtirish: yig'ishda `DESKTOP_UPDATE_URL`, ishg
 `CLUBPASS_UPDATE_URL` yoki `config.json`dagi `updateUrl` (statik papka — nginx/S3 ham bo'ladi).
 GitHub ko'p diapazonli so'rovni qo'llamaydi — differensial yuklash o'rniga to'liq yuklanadi (~120 MB).
 
-macOS'da avtomatik yangilanish faqat **imzolangan** ilovada ishlaydi (hozircha `.dmg`ni qo'lda o'rnatish).
+macOS uchun sertifikatsiz yig‘ilmada ad-hoc imzo ishlatiladi. Developer ID bilan imzolangunga qadar yangilanishni `.dmg` orqali qo‘lda o‘rnating.
 
 ## Jurnal
 

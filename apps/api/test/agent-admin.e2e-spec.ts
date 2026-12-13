@@ -4,7 +4,8 @@ import { LedgerType, SessionStatus } from '@prisma/client';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
-import { DEFAULT_PC_SECURITY } from '@clubpass/shared';
+import { DEFAULT_PC_SECURITY, ServerToAdminEvent, WsNamespace } from '@clubpass/shared';
+import { io, type Socket } from 'socket.io-client';
 import { FakeAgent } from '../scripts/fake-agent.lib';
 import { AppModule } from '../src/app.module';
 import { verifyAgentPin } from '../src/clubs/agent-pin';
@@ -31,6 +32,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
   let serverUrl: string;
   let http: ReturnType<typeof request>;
   const agents: FakeAgent[] = [];
+  const desktops: Socket[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -45,6 +47,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
   });
 
   afterEach(async () => {
+    for (const socket of desktops.splice(0)) socket.disconnect();
     for (const a of agents.splice(0)) a.disconnect();
     await prisma.session.updateMany({
       where: { status: SessionStatus.ACTIVE },
@@ -72,9 +75,8 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
   async function connect(agentKey: string) {
     const agent = new FakeAgent({ serverUrl, agentKey, timers: false });
     agents.push(agent);
-    const qr = waitFor(agent, 'qr');
     const ready = await agent.connect();
-    if (ready.status === 'IDLE') await qr;
+    if (ready.status === 'IDLE' && !agent.qr) await waitFor(agent, 'qr');
     return agent;
   }
 
@@ -262,7 +264,11 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .set(auth)
         .send({ maintenance: true })
         .expect(200);
-      const list = () => http.get('/clubs/' + club.id + '/pcs').set(auth).expect(200);
+      const list = () =>
+        http
+          .get('/clubs/' + club.id + '/pcs')
+          .set(auth)
+          .expect(200);
       expect((await list()).body[0]).toMatchObject({ status: 'MAINTENANCE', online: true });
 
       agent.disconnect();
@@ -460,6 +466,75 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .expect(200);
       expect(res.body.relayPcIds).toEqual([relayPc.pc.id]);
       expect(await wake).toEqual({ targetPcId: pc.id, mac: 'AA:BB:CC:DD:EE:07' });
+    });
+
+    async function desktop(auth: { Authorization: string }, desktopWakeClubId?: string) {
+      const socket = io(serverUrl + WsNamespace.Admin, {
+        auth: { token: auth.Authorization.slice(7), desktopWakeClubId },
+        transports: ['websocket'],
+        reconnection: false,
+      });
+      desktops.push(socket);
+      await new Promise<void>((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('connect_error', reject);
+      });
+      return socket;
+    }
+
+    it('faqat ruxsatli, shu klubni tanlagan Desktop signal oladi', async () => {
+      const { auth, pc, club, base } = await setup();
+      const other = await setup();
+      const mac = 'AA:BB:CC:DD:EE:10';
+      await prisma.pc.update({ where: { id: pc.id }, data: { macAddress: mac } });
+      const unexpected = vi.fn();
+      (await desktop(auth)).on(ServerToAdminEvent.DesktopWake, unexpected);
+      (await desktop(other.auth, club.id)).on(ServerToAdminEvent.DesktopWake, unexpected);
+      const wake = () =>
+        http
+          .post(base + '/command')
+          .set(auth)
+          .send({ action: 'wake' });
+      expect((await wake().expect(409)).body.code).toBe('WAKE_NO_RELAY');
+
+      const relay = await desktop(auth, club.id);
+      let received: unknown;
+      relay.on(ServerToAdminEvent.DesktopWake, (payload, ack) => {
+        received = payload;
+        ack(true);
+      });
+      // Ikkinchi Desktop xatosi birinchi muvaffaqiyatni bekor qilmaydi.
+      (await desktop(auth, club.id)).on(ServerToAdminEvent.DesktopWake, (_, ack) => ack(false));
+      expect((await wake().expect(200)).body).toMatchObject({ desktopRelay: true, relayPcIds: [] });
+      expect(received).toEqual({ clubId: club.id, targetPcId: pc.id, mac });
+      expect(unexpected).not.toHaveBeenCalled();
+    });
+
+    it('Desktop xatosi yoki javobsiz qolishi sessiya saqlamaydi, qayta urinish ochadi', async () => {
+      const { agentKey, auth, pc, club, base } = await setup();
+      await prisma.pc.update({ where: { id: pc.id }, data: { macAddress: 'AA:BB:CC:DD:EE:10' } });
+      await http
+        .post('/clubs/' + club.id + '/shifts')
+        .set(auth)
+        .send({})
+        .expect(201);
+      const relay = await desktop(auth, club.id);
+      const start = () =>
+        http
+          .post(base + '/cash-session')
+          .set(auth)
+          .send({ prepaidMinutes: 10 });
+      relay.once(ServerToAdminEvent.DesktopWake, (_, ack) => ack(false));
+      expect((await start().expect(409)).body.code).toBe('WAKE_DESKTOP_FAILED');
+      expect((await start().expect(409)).body.code).toBe('WAKE_DESKTOP_FAILED');
+      relay.once(ServerToAdminEvent.DesktopWake, (_, ack) => ack(true));
+      expect((await start().expect(201)).body).toMatchObject({ pending: true, desktopRelay: true });
+      await start().expect(409);
+      const agent = new FakeAgent({ serverUrl, agentKey, timers: false });
+      agents.push(agent);
+      const unlocked = waitFor(agent, 'unlocked');
+      await agent.connect();
+      expect(await unlocked).toMatchObject({ payMode: 'CASH', prepaidMinutes: 10 });
     });
 
     it("o'chiq PC'ga naqd sessiya: yoqiladi, agent ulanganda avtomatik ochiladi", async () => {

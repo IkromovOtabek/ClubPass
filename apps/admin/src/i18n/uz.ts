@@ -41,6 +41,17 @@ export const uz = {
   'common.all': 'Hammasi',
   'common.more': "Ko'proq",
 
+  'desktop.download': 'Desktopni yuklash',
+  'desktop.wakeHint':
+    'Klub tarmog‘idagi admin kompyuterida ilovani oching va klubni tanlang. Barcha o‘yin kompyuterlari o‘chiq bo‘lsa ham, ularni Zaldan yoqa olasiz.',
+  'desktop.setup': 'Birinchi ishga tushirishda ushbu server manzilini kiriting',
+  'desktop.copy': 'Manzilni nusxalash',
+  'desktop.copied': 'Manzil nusxalandi',
+  'desktop.noRelay':
+    'Boshqa kompyuter onlayn emas. Klub tarmog‘ida ClubPass Desktop ilovasini ochib, shu klubni tanlang.',
+  'desktop.failed':
+    'Desktop signal yuborganini tasdiqlamadi. Tarmoq va ilova ruxsatlarini tekshiring.',
+
   'login.title': 'Admin panelga kirish',
   'login.login': 'Login',
   'login.password': 'Parol',
@@ -130,7 +141,7 @@ export const uz = {
   'hall.removeConfirm':
     "PC #{n} ro'yxatdan butkul o'chirilsinmi? Sessiyalar tarixi saqlanadi, kompyuter qayta ulansa yangi sifatida qo'shiladi.",
   'hall.removed': "PC #{n} ro'yxatdan o'chirildi",
-  'hall.wakeSent': 'PC #{n}: yoqish signali yuborildi (1–2 daqiqada ulanadi)',
+  'hall.wakeSent': 'PC #{n}: yoqish signali yuborildi. PC ulanishini kuting.',
   'hall.wakingOpen': 'PC #{n} yoqilmoqda — ulanganda sessiya avtomatik ochiladi',
   'issue.DISK_LOW': "Disk to'lgan",
   'issue.CPU_HOT': 'Protsessor qizigan',
@@ -518,7 +529,7 @@ export const uz = {
   'guide.s7.title': 'Masofadan yoqish (Wake-on-LAN)',
   'guide.s7.summary': 'BIOS va tarmoq kartasi sozlamasi — admin paneldan «Yoqish» uchun',
   'guide.s7.body':
-    "BIOS/UEFI: «Wake on LAN» yoki «Power On By PCI-E» ni yoqing (Enabled).\nWindows: Qurilmalar dispetcheri → Tarmoq adapteri → Xususiyatlar → «Quvvat boshqaruvi»: «Bu qurilma kompyuterni uyg'ota oladi»ni belgilang; «Qo'shimcha»: «Wake on Magic Packet» = Enabled.\nBoshqaruv paneli → Quvvat → «Tez ishga tushirish»ni o'chiring.\nMAC manzilni agent o'zi yuboradi; kerak bo'lsa Sozlamalar → Kompyuterlar'da qo'lda kiriting.\nYoqish uchun shu tarmoqda kamida bitta yoniq kompyuter bo'lishi kerak — signal u orqali yuboriladi.",
+    "BIOS/UEFI: «Wake on LAN» yoki «Power On By PCI-E» ni yoqing (Enabled).\nWindows: Qurilmalar dispetcheri → Tarmoq adapteri → Xususiyatlar → «Quvvat boshqaruvi»: «Bu qurilma kompyuterni uyg'ota oladi»ni belgilang; «Qo'shimcha»: «Wake on Magic Packet» = Enabled.\nBoshqaruv paneli → Quvvat → «Tez ishga tushirish»ni o'chiring.\nMAC manzilni agent o'zi yuboradi; kerak bo'lsa Sozlamalar → Kompyuterlar'da qo'lda kiriting.\nSignal shu tarmoqdagi boshqa onlayn agent orqali yuboriladi. Barcha o‘yin kompyuterlari o‘chiq bo‘lsa, admin kompyuterida ClubPass Desktop ilovasini oching, klubga kiring va ilovani ochiq qoldiring.",
   'guide.s8.title': "O'yinlar katalogi va bar menyusi",
   'guide.s8.summary': 'Mijoz ekranida faqat shu o‘yinlar; bar buyurtmalari',
   'guide.s8.body':

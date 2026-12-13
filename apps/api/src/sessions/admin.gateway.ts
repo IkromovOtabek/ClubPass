@@ -6,7 +6,12 @@ import { AdminTokensService } from '../auth/admin-tokens.service';
 import { clubStaffAccessError, clubStaffAccessSelect } from '../auth/guards/club-roles.guard';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
-import { adminUserRoom, clubRoom, RealtimeService } from '../realtime/realtime.service';
+import {
+  adminUserRoom,
+  clubRoom,
+  desktopWakeRoom,
+  RealtimeService,
+} from '../realtime/realtime.service';
 
 /** Admin panel: `auth: { token }` (admin JWT). Xodim o'z klublari xonalariga qo'shiladi. */
 @WebSocketGateway({ namespace: WsNamespace.Admin, cors: { origin: true } })
@@ -23,7 +28,10 @@ export class AdminGateway implements OnGatewayInit, OnGatewayConnection {
   afterInit(ns: Namespace): void {
     this.realtime.bindAdminNamespace(ns);
     ns.use((socket, next) => {
-      void this.authorize(socket).then(() => next(), () => next(new Error('ADMIN_WS_FORBIDDEN')));
+      void this.authorize(socket).then(
+        () => next(),
+        () => next(new Error('ADMIN_WS_FORBIDDEN')),
+      );
     });
   }
 
@@ -46,17 +54,30 @@ export class AdminGateway implements OnGatewayInit, OnGatewayConnection {
       }
     }
     if (validFor <= 0) throw new Error('Kirish muddati tugagan');
-    socket.data.authorization = { userId: payload.sub, rooms: allowed.map((s) => clubRoom(s.clubId)), validFor, revision };
+    const rooms = allowed.map((s) => clubRoom(s.clubId));
+    const wakeClub: unknown = socket.handshake.auth?.desktopWakeClubId;
+    if (typeof wakeClub === 'string' && allowed.some((s) => s.clubId === wakeClub)) {
+      rooms.push(desktopWakeRoom(wakeClub));
+    }
+    socket.data.authorization = { userId: payload.sub, rooms, validFor, revision };
   }
 
   async handleConnection(socket: Socket): Promise<void> {
     try {
-      const authorization = socket.data.authorization as { userId: string; rooms: string[]; validFor: number; revision: number };
+      const authorization = socket.data.authorization as {
+        userId: string;
+        rooms: string[];
+        validFor: number;
+        revision: number;
+      };
       if (authorization.revision !== this.realtime.adminAccessRevision) {
         socket.disconnect();
         return;
       }
-      const expiry = setTimeout(() => socket.disconnect(), Math.min(authorization.validFor, 2_147_483_647));
+      const expiry = setTimeout(
+        () => socket.disconnect(),
+        Math.min(authorization.validFor, 2_147_483_647),
+      );
       expiry.unref();
       socket.once('disconnect', () => clearTimeout(expiry));
       await socket.join([adminUserRoom(authorization.userId), ...authorization.rooms]);

@@ -3,6 +3,7 @@ import {
   ServerToAdminEvent,
   type CameraStatusChangedPayload,
   type ChatUpdatedPayload,
+  type DesktopWakePayload,
   type EnrollmentChangedPayload,
   type LanUpdatedPayload,
   type OrderView,
@@ -15,6 +16,7 @@ import type { Namespace } from 'socket.io';
 
 export const pcRoom = (pcId: string) => 'pc:' + pcId;
 export const clubRoom = (clubId: string) => 'club:' + clubId;
+export const desktopWakeRoom = (clubId: string) => 'desktop-wake:' + clubId;
 export const adminUserRoom = (userId: string) => 'admin:' + userId;
 /** Agent namespace'idagi klub xonasi (klub sozlamasini barcha agentlarga yuborish uchun) */
 export const clubAgentsRoom = (clubId: string) => 'club-agents:' + clubId;
@@ -73,6 +75,26 @@ export class RealtimeService {
 
   onlinePcIds(): string[] {
     return [...this.agents.keys()];
+  }
+
+  /** Desktop faqat tanlangan klub uchun ulanadi. Birortasi yuborsa, qolganlarini kutmaymiz. */
+  async wakeViaDesktop(payload: DesktopWakePayload): Promise<'sent' | 'unavailable' | 'failed'> {
+    const ns = this.adminNs;
+    const ids = ns?.adapter.rooms.get(desktopWakeRoom(payload.clubId));
+    if (!ns || !ids?.size) return 'unavailable';
+    const attempts = [...ids].map(async (id) => {
+      const socket = ns.sockets.get(id);
+      const sent: unknown = await socket
+        ?.timeout(3000)
+        .emitWithAck(ServerToAdminEvent.DesktopWake, payload);
+      if (sent !== true) throw new Error('Desktop UDP yubormadi');
+    });
+    try {
+      await Promise.any(attempts);
+      return 'sent';
+    } catch {
+      return 'failed';
+    }
   }
 
   disconnectAgent(pcId: string): void {

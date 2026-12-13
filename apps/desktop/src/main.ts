@@ -26,6 +26,7 @@ import { loadConfig, normalizeServerUrl, saveConfig, type DesktopConfig } from '
 import { texts } from './i18n';
 import { log } from './log';
 import { Updater } from './updater';
+import { sendWake } from './wake';
 
 declare const __UPDATE_URL__: string;
 
@@ -272,6 +273,15 @@ function fromSetup(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
 }
 
 function setupIpc(): void {
+  ipcMain.handle('desktop:wake', async (e, mac: unknown) => {
+    if (!fromPanel(e) || e.sender !== win?.webContents || e.senderFrame !== e.sender.mainFrame) {
+      return false;
+    }
+    const sent = await sendWake(mac).catch(() => false);
+    log('[wake]', sent ? 'UDP yuborildi' : 'UDP yuborilmadi');
+    return sent;
+  });
+
   ipcMain.on('desktop:notify', (e, payload: unknown) => {
     if (!fromPanel(e)) return;
     const p = payload as { title?: unknown; body?: unknown };

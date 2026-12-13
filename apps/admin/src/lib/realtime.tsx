@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import {
+  desktopWakeSchema,
   ServerToAdminEvent,
   WsNamespace,
   type CameraStatusChangedPayload,
@@ -14,7 +15,7 @@ import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
 import { announceEvent } from './speech';
-import { desktopNotify } from './desktop';
+import { canRelayWake, desktopNotify, desktopWake } from './desktop';
 import { clubKey, useClub } from './club';
 import type { ChatUpdatedPayload } from '@clubpass/shared';
 import type {
@@ -70,7 +71,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const clubId = club.id;
     const socket = io(WS_URL + WsNamespace.Admin, {
-      auth: (done) => done({ token: getToken() }),
+      auth: (done) =>
+        done({ token: getToken(), desktopWakeClubId: canRelayWake() ? clubId : undefined }),
       transports: ['websocket'],
     });
     socket.on('connect', () => {
@@ -87,6 +89,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           if (getToken()) socket.connect();
         }, 1000);
       }
+    });
+
+    socket.on(ServerToAdminEvent.DesktopWake, (raw: unknown, ack: (sent: boolean) => void) => {
+      if (typeof ack !== 'function') return;
+      const p = desktopWakeSchema.safeParse(raw);
+      if (!p.success || p.data.clubId !== clubId || !getToken()) return ack(false);
+      void desktopWake(p.data.mac).then(ack);
     });
 
     socket.on(ServerToAdminEvent.PcStatus, (p: PcStatusPayload) => {

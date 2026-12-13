@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 const TOKEN_KEY = 'clubpass.admin.token';
 
 export class ApiError extends Error {
@@ -77,7 +79,11 @@ export async function api<T>(
           ? opts.body
           : JSON.stringify(opts.body),
   });
-  if (res.status === 401 && token === getToken() && !CREDENTIAL_PATHS.some((p) => path.startsWith(p))) {
+  if (
+    res.status === 401 &&
+    token === getToken() &&
+    !CREDENTIAL_PATHS.some((p) => path.startsWith(p))
+  ) {
     setToken(null);
     window.location.href = '/login';
   }
@@ -97,5 +103,7 @@ export async function api<T>(
 }
 
 export function errorText(err: unknown): string {
+  if (err instanceof ApiError && err.code === 'WAKE_NO_RELAY') return t('desktop.noRelay');
+  if (err instanceof ApiError && err.code === 'WAKE_DESKTOP_FAILED') return t('desktop.failed');
   return err instanceof Error ? err.message : String(err);
 }

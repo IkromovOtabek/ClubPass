@@ -87,6 +87,8 @@ export const AgentToServerEvent = {
 } as const;
 
 export const ServerToAdminEvent = {
+  /** Faqat tanlangan klubning Desktop ilovasi. ACK true — UDP yuborildi. */
+  DesktopWake: 'desktop.wake',
   PcStatus: 'pc.status',
   /** PC nosozliklari o'zgardi */
   PcHealth: 'pc.health',
@@ -382,6 +384,8 @@ export type PcHealthPayload = z.infer<typeof pcHealthSchema>;
 /** `pc.wake` — relay agentga: shu MAC'ga magic packet yuborsin */
 export const pcWakeSchema = z.object({ targetPcId: z.uuid(), mac: macAddressSchema });
 export type PcWakePayload = z.infer<typeof pcWakeSchema>;
+export const desktopWakeSchema = pcWakeSchema.extend({ clubId: z.uuid() });
+export type DesktopWakePayload = z.infer<typeof desktopWakeSchema>;
 
 export const sessionEndRequestSchema = z.object({ sessionId: z.uuid() });
 export type SessionEndRequestPayload = z.infer<typeof sessionEndRequestSchema>;

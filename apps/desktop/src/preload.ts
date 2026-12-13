@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 if (location.protocol === 'http:' || location.protocol === 'https:') {
   contextBridge.exposeInMainWorld('clubpassDesktop', {
     isDesktop: true,
+    wake: (mac: string) => ipcRenderer.invoke('desktop:wake', mac),
     notify: (title: string, body: string) => ipcRenderer.send('desktop:notify', { title, body }),
   });
 }

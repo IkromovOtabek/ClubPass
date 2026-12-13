@@ -9,6 +9,7 @@ import { api, ApiError, errorText, setToken } from '@/lib/api';
 import { t } from '@/i18n';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { LanguageSwitch } from '@/components/locale';
+import { DesktopDownload } from '@/components/desktop-download';
 import { Logo } from '@/components/logo';
 
 export default function LoginPage() {
@@ -144,6 +145,9 @@ export default function LoginPage() {
             {t('login.register')}
           </Link>
         </p>
+        <div className="mt-5 empty:hidden">
+          <DesktopDownload />
+        </div>
       </Card>
     </main>
   );

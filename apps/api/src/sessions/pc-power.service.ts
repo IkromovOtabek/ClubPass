@@ -27,7 +27,7 @@ const pendingKey = (pcId: string) => 'pc:pending-cash:' + pcId;
 /**
  * Kompyuterni yoqish (Wake-on-LAN) va "yoqib ochish".
  * Server bulutda — magic packet'ni faqat shu tarmoqdagi kompyuter yubora oladi, shuning uchun
- * buyruq klubdagi boshqa onlayn agentga (relay) beriladi.
+ * buyruq klubdagi boshqa onlayn agentga yoki ClubPass Desktop ilovasiga beriladi.
  */
 @Injectable()
 export class PcPowerService {
@@ -44,11 +44,7 @@ export class PcPowerService {
    * O'chiq PC'ni uyg'otadi. Signal shu klubdagi 3 tagacha yoniq PC orqali yuboriladi
    * (magic packet takrorlansa zarari yo'q, bittasi uzatmasa ham ishonchliroq).
    */
-  async wake(pcId: string): Promise<{ relayPcIds: string[] }> {
-    return this.sendWake(await this.prepareWake(pcId));
-  }
-
-  private async prepareWake(pcId: string) {
+  async wake(pcId: string) {
     const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
     if (this.realtime.isAgentOnline(pcId))
       throw new ConflictException('Kompyuter allaqachon yoniq');
@@ -62,18 +58,28 @@ export class PcPowerService {
       take: MAX_WAKE_RELAYS,
       select: { id: true },
     });
-    if (relays.length === 0) {
-      throw new ConflictException(
-        "Klubda yoniq kompyuter yo'q — uyg'otish signali shu tarmoqdagi boshqa kompyuter orqali yuboriladi",
-      );
-    }
     const payload: PcWakePayload = { targetPcId: pcId, mac: pc.macAddress };
-    return { relayPcIds: relays.map((r) => r.id), payload };
-  }
-
-  private sendWake({ relayPcIds, payload }: { relayPcIds: string[]; payload: PcWakePayload }) {
-    for (const id of relayPcIds) this.realtime.toAgent(id, ServerToAgentEvent.PcWake, payload);
-    return { relayPcIds };
+    const relayPcIds = relays.map((r) => r.id);
+    if (relayPcIds.length) {
+      for (const id of relayPcIds) this.realtime.toAgent(id, ServerToAgentEvent.PcWake, payload);
+      return { relayPcIds };
+    }
+    const result = await this.realtime.wakeViaDesktop({ ...payload, clubId: pc.clubId });
+    if (result === 'unavailable') {
+      throw new ConflictException({
+        code: 'WAKE_NO_RELAY',
+        message:
+          'Klubda boshqa agent onlayn emas. Shu tarmoqda ClubPass Desktop ilovasini ochib, klubni tanlang.',
+      });
+    }
+    if (result === 'failed') {
+      throw new ConflictException({
+        code: 'WAKE_DESKTOP_FAILED',
+        message:
+          'Desktop signal yuborganini tasdiqlamadi. Mahalliy tarmoq va ilova ruxsatlarini tekshiring.',
+      });
+    }
+    return { relayPcIds, desktopRelay: true };
   }
 
   /** O'chiq PC'ga naqd sessiya: yoqiladi, agent ulanganda sessiya avtomatik ochiladi. */
@@ -88,7 +94,11 @@ export class PcPowerService {
       bookingId?: string;
     },
   ) {
-    const wake = await this.prepareWake(pcId);
+    if (await this.redis.exists(pendingKey(pcId))) {
+      throw new ConflictException('Kompyuterni yoqish jarayoni boshlangan');
+    }
+    // Desktop tasdiqlamaguncha keyingi ulanishda pul yechadigan sessiya saqlanmaydi.
+    const wake = await this.wake(pcId);
     const pending: PendingCashStart = {
       staffUserId: start.staffUserId,
       shiftId: start.shiftId,
@@ -105,7 +115,7 @@ export class PcPowerService {
       'NX',
     );
     if (!saved) throw new ConflictException('Kompyuterni yoqish jarayoni boshlangan');
-    // Agent signalni yuborishdan oldin ham ulanib ulgurgan bo'lishi mumkin.
+    // Desktop javobi kutilayotganda agent allaqachon ulanishi mumkin.
     if (this.realtime.isAgentOnline(pcId)) {
       const pc = await this.prisma.pc.findUniqueOrThrow({
         where: { id: pcId },
@@ -113,10 +123,9 @@ export class PcPowerService {
       });
       await this.onAgentReady(pcId, pc.status);
     }
-    const res = this.sendWake(wake);
     return {
       pending: true as const,
-      relayPcIds: res.relayPcIds,
+      ...wake,
       expiresInSec: PENDING_START_TTL_SEC,
     };
   }

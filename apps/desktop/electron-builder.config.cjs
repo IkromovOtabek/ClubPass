@@ -36,10 +36,14 @@ module.exports = {
   mac: {
     target: [{ target: 'dmg' }, { target: 'zip' }],
     category: 'public.app-category.business',
+    extendInfo: {
+      NSLocalNetworkUsageDescription:
+        'ClubPass klub kompyuterlarini yoqish uchun mahalliy tarmoq orqali Wake-on-LAN signalini yuboradi.',
+    },
     icon: 'build/icon.png',
     artifactName: 'ClubPass-Admin-${version}-${arch}.${ext}',
-    // Imzo bo'lmasa (CSC_LINK/CSC_NAME yo'q) imzosiz yig'iladi — macOS avtoyangilanishi faqat imzo bilan
-    identity: macSigned ? undefined : null,
+    // Apple Silicon uchun sertifikatsiz yig'ishda ham paket yaxlitligini ad-hoc imzo bilan saqlaymiz.
+    identity: macSigned ? undefined : '-',
     hardenedRuntime: macSigned,
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',

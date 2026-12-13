@@ -48,6 +48,7 @@ import { Button, ErrorBox, Select, Spinner } from '@/components/ui';
 import { IdleLock } from '@/components/idle-lock';
 import { LanguageSwitch } from '@/components/locale';
 import { SecurityCard } from '@/components/security-card';
+import { DesktopDownload } from '@/components/desktop-download';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme';
 import { AccessCodeDialog } from './cash/access-codes';
@@ -247,6 +248,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
       </nav>
       <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
+        <DesktopDownload />
         <div className="flex items-center justify-between px-3 py-1.5">
           <span className="text-xs">{t('theme.label')}</span>
           <ThemeSwitch />
