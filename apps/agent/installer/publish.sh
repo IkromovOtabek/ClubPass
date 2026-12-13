@@ -37,4 +37,9 @@ rm -rf "$STAGE"
 # Avto-yangilash uchun versiya (server sha256'ni o'zi hisoblaydi): arxiv bilan birga serverga ko'chiriladi
 VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/Directory.Build.props" | head -1)"
 printf '{"version":"%s"}\n' "$VERSION" > "$ZIP.json"
+# Logoli ulash exe'si (.NET Framework 4.8, ~80 KB): panel klub tokenini oxiriga yozib beradi.
+# Serverga arxiv yoniga joylanadi (GET app/agent/connector).
+"$DOTNET" build "$ROOT/src/ClubPass.Ulash" -c Release -o "$ROOT/publish/ulash"
+cp "$ROOT/publish/ulash/ClubPass-ulash.exe" "$ROOT/publish/ClubPass-ulash.exe"
+echo "Ulash: $ROOT/publish/ClubPass-ulash.exe (arxiv yoniga joylang)"
 echo "Arxiv: $ZIP (versiya $VERSION; serverga $NAME.zip.json bilan birga joylang)"

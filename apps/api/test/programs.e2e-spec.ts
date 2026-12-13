@@ -114,7 +114,7 @@ describe('Dasturlar: taqiqlash, jonli ro‘yxat, yopish, statistika (e2e)', () =
       .get(base + '/pcs/' + pc.id + '/apps')
       .set(auth)
       .expect(200);
-    expect(live.body.apps).toEqual(['cs2', 'steam']);
+    expect(live.body).toMatchObject({ apps: ['cs2', 'steam'], online: true });
     expect(await prisma.appUsageDaily.count({ where: { pcId: pc.id } })).toBe(0);
 
     // Sessiya: har hisobot (≥ 50 s oraliq) — 1 daqiqa

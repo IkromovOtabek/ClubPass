@@ -31,6 +31,7 @@ import { PromoCodesCard } from './promo-card';
 import { PricingCard } from './pricing-card';
 import { PcSecurityCard } from './pc-security-card';
 import { AgentUpdateCard } from './agent-update-card';
+import { SmartPlugsCard } from './smart-plugs-card';
 import { ImportCard } from './import-card';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
@@ -109,6 +110,12 @@ export default function SettingsPage() {
             title: t('agentUpd.title'),
             span: 6,
             node: <AgentUpdateCard />,
+          },
+          {
+            id: 'smartPlugs',
+            title: t('plugs.title'),
+            span: 6,
+            node: <SmartPlugsCard />,
           },
           {
             id: 'blockedApps',

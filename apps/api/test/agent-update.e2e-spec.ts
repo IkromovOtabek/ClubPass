@@ -23,6 +23,7 @@ const AGENT_FILE = vi.hoisted(() => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cp-agent-')), 'agent.zip');
   fs.writeFileSync(file, 'PK-fake-agent-zip-' + Date.now());
   fs.writeFileSync(file + '.json', JSON.stringify({ version: '0.2.0' }));
+  fs.writeFileSync(path.join(path.dirname(file), 'ClubPass-ulash.exe'), 'MZ-fake-connector');
   process.env.AGENT_DOWNLOAD_FILE = file;
   return file;
 });
@@ -87,6 +88,14 @@ describe('Agentni masofadan yangilash (e2e)', () => {
     agent.on('pc.agentUpdate', (p: PcAgentUpdatePayload) => got.push(p));
     return { agent, got };
   }
+
+  it('ulash exe shabloni: mavjudligi va ochiq yuklab olish', async () => {
+    const info = await http.get('/app/agent').expect(200);
+    expect(info.body.data ?? info.body).toMatchObject({ available: true, connectorAvailable: true });
+    const res = await http.get('/app/agent/connector').responseType('blob').expect(200);
+    expect(res.headers['content-disposition']).toContain('ClubPass-ulash.exe');
+    expect(Buffer.from(res.body as Buffer).toString()).toBe('MZ-fake-connector');
+  });
 
   it("eskirgan onlayn PC'ga darhol, oflaynga ulanganda yuboradi; yangisi tegilmaydi; holat ko'rinadi", async () => {
     const { club, auth } = await login('OWNER');

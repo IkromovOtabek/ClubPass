@@ -28,6 +28,8 @@ OutputBaseFilename=ClubPassAgentSetup-{#Arch}
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayName=ClubPass Agent
+SetupIconFile=..\assets\clubpass.ico
+UninstallDisplayIcon={app}\ClubPass.Service.exe
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"

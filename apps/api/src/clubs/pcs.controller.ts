@@ -66,6 +66,7 @@ const pcSelect = {
   hardware: true,
   hardwareAt: true,
   hardwareChangedAt: true,
+  plugDeviceId: true,
   mapX: true,
   mapY: true,
   createdAt: true,
@@ -254,8 +255,12 @@ export class PcsController {
   ) {
     const pc = await this.scope.pc(clubId, pcId);
     const shift = await this.shifts.requireOpen(clubId);
-    // O'chiq PC (MAC ma'lum): avval yoqiladi, agent ulanganda sessiya avtomatik ochiladi
-    if (pc.status === PcStatus.OFFLINE && !this.realtime.isAgentOnline(pcId) && pc.macAddress) {
+    // O'chiq PC (MAC yoki aqlli rozetka): avval yoqiladi, agent ulanganda sessiya avtomatik ochiladi
+    if (
+      pc.status === PcStatus.OFFLINE &&
+      !this.realtime.isAgentOnline(pcId) &&
+      (pc.macAddress || pc.plugDeviceId)
+    ) {
       return this.power.wakeAndStartCash(pcId, {
         staffUserId: admin.userId,
         shiftId: shift.id,

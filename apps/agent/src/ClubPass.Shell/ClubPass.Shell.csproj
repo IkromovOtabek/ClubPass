@@ -6,6 +6,9 @@
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <UseWPF>true</UseWPF>
     <AssemblyName>ClubPass.Shell</AssemblyName>
+    <!-- Explorer, vazifalar paneli va xususiyatlarda ClubPass logosi -->
+    <ApplicationIcon>../../assets/clubpass.ico</ApplicationIcon>
+    <AssemblyTitle>ClubPass mijoz ekrani</AssemblyTitle>
     <RootNamespace>ClubPass.Shell</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

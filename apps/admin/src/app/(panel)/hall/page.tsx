@@ -523,14 +523,23 @@ function PcCard({
     (v) => ({ path: `/pcs/${pc.id}/command`, body: typeof v === 'string' ? { action: v } : v }),
     {
       invalidate: ['pcs', 'activeSessions', 'sessions'],
-      success: (_r, v) => (v === 'wake' ? t('hall.wakeSent', { n }) : t('hall.done')),
+      success: (r, v) =>
+        v === 'wake'
+          ? t(
+              (r as { method?: string } | null)?.method === 'plug'
+                ? 'hall.plugCycled'
+                : 'hall.wakeSent',
+              { n },
+            )
+          : t('hall.done'),
     },
   );
   const remove = useClubMutation<void>(() => ({ path: `/pcs/${pc.id}`, method: 'DELETE' }), {
     invalidate: ['pcs'],
     success: t('hall.removed', { n }),
   });
-  const offlineWithMac = pc.status === 'OFFLINE' && !!pc.macAddress;
+  // O'chiq PC'ni yoqish mumkin: Wake-on-LAN (MAC) yoki aqlli rozetka
+  const offlineWithMac = pc.status === 'OFFLINE' && (!!pc.macAddress || !!pc.plugDeviceId);
   const issues = pc.status === 'OFFLINE' ? [] : pcIssues(pc.health);
   const maintenance = useClubMutation<boolean>(
     (on) => ({ path: `/pcs/${pc.id}`, method: 'PATCH', body: { maintenance: on } }),

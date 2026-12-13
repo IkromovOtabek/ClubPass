@@ -18,6 +18,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import { AGENT_CONNECTOR_FILE_NAME, AGENT_CONNECTOR_MAGIC } from '@clubpass/shared';
 import { useClub } from '@/lib/club';
 import { formatDateTime } from '@/lib/money';
 import {
@@ -450,8 +451,26 @@ function cmdFile(token: string, clubName: string): string {
   ].join('\r\n');
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
+/**
+ * Logoli ulash exe'si: serverdagi shablon + oxiriga `server\ntoken`, uzunlik (4 bayt LE) va belgi.
+ * Token serverga qayta yuborilmaydi — fayl brauzerda yig'iladi.
+ */
+async function connectorFile(token: string): Promise<Blob> {
+  const res = await fetch('/api/app/agent/connector', { cache: 'no-store' });
+  if (!res.ok) throw new Error(String(res.status));
+  const exe = await res.arrayBuffer();
+  const cfg = new TextEncoder().encode(SERVER_URL + '\n' + token);
+  const len = new Uint8Array(4);
+  new DataView(len.buffer).setInt32(0, cfg.length, true);
+  return new Blob([exe, cfg, len, new TextEncoder().encode(AGENT_CONNECTOR_MAGIC)], {
+    type: 'application/octet-stream',
+  });
+}
+
+function download(name: string, data: string | Blob) {
+  const blob =
+    typeof data === 'string' ? new Blob([data], { type: 'application/octet-stream' }) : data;
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -461,6 +480,10 @@ function download(name: string, text: string) {
 
 function TokenCard() {
   const { club } = useClub();
+  const toast = useToast();
+  const agent = useAgentDownload();
+  const useExe = agent.data?.connectorAvailable === true;
+  const [downloading, setDownloading] = useState(false);
   const tokens = useEnrollTokens();
   const [hours, setHours] = useState(24);
   const [created, setCreated] = useState<{ token: string; expiresAt: string } | null>(null);
@@ -504,10 +527,25 @@ function TokenCard() {
             <p className="text-sm">{t('connect.m1.ready')}</p>
             <Button
               variant="sky"
-              onClick={() => download('ClubPass-ulash.cmd', cmdFile(created.token, club.name))}
+              loading={downloading}
+              onClick={async () => {
+                if (!useExe) {
+                  download('ClubPass-ulash.cmd', cmdFile(created.token, club.name));
+                  return;
+                }
+                setDownloading(true);
+                try {
+                  download(AGENT_CONNECTOR_FILE_NAME, await connectorFile(created.token));
+                } catch {
+                  toast(t('connect.m1.exeFailed'), 'error');
+                  download('ClubPass-ulash.cmd', cmdFile(created.token, club.name));
+                } finally {
+                  setDownloading(false);
+                }
+              }}
             >
               <FileDown className="h-4 w-4" />
-              {t('connect.m1.download')}
+              {t(useExe ? 'connect.m1.downloadExe' : 'connect.m1.download')}
             </Button>
             <p className="text-muted-foreground text-xs">{t('connect.m1.command')}</p>
             <CopyCode text={command} />

@@ -77,6 +77,10 @@ export class RealtimeService {
     return [...this.agents.keys()];
   }
 
+  hasWakeDesktop(clubId: string): boolean {
+    return !!this.adminNs?.adapter.rooms.get(desktopWakeRoom(clubId))?.size;
+  }
+
   /** Desktop faqat tanlangan klub uchun ulanadi. Birortasi yuborsa, qolganlarini kutmaymiz. */
   async wakeViaDesktop(payload: DesktopWakePayload): Promise<'sent' | 'unavailable' | 'failed'> {
     const ns = this.adminNs;

@@ -1,10 +1,14 @@
 import { Controller, Get, Headers, NotFoundException, Redirect, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
-import { AGENT_DOWNLOAD_FILE_NAME, type AgentDownloadInfo } from '@clubpass/shared';
+import {
+  AGENT_CONNECTOR_FILE_NAME,
+  AGENT_DOWNLOAD_FILE_NAME,
+  type AgentDownloadInfo,
+} from '@clubpass/shared';
 import type { Response } from 'express';
 import type { Env } from '../config/env';
-import { agentSource } from './agent-file';
+import { agentConnectorPath, agentSource } from './agent-file';
 
 export type MobilePlatform = 'ios' | 'android' | 'other';
 
@@ -49,6 +53,7 @@ export class AppLinksController {
       available: src !== null,
       fileName: AGENT_DOWNLOAD_FILE_NAME,
       sizeBytes: src?.kind === 'file' ? src.size : null,
+      connectorAvailable: this.connectorPath() !== null,
     };
   }
 
@@ -60,6 +65,21 @@ export class AppLinksController {
     if (src.kind === 'url') return res.redirect(302, src.url);
     res.set('Cache-Control', 'no-store');
     res.download(src.path, AGENT_DOWNLOAD_FILE_NAME);
+  }
+
+  /** Logoli ulash exe'si (tokensiz shablon; panel klub tokenini oxiriga yozadi). */
+  @Get('agent/connector')
+  agentConnector(@Res() res: Response): void {
+    const path = this.connectorPath();
+    if (!path) throw new NotFoundException('Ulash fayli serverga joylanmagan');
+    res.set('Cache-Control', 'no-store');
+    res.download(path, AGENT_CONNECTOR_FILE_NAME);
+  }
+
+  private connectorPath() {
+    return agentConnectorPath({
+      AGENT_DOWNLOAD_FILE: this.config.get('AGENT_DOWNLOAD_FILE', { infer: true }),
+    });
   }
 
   private agentSource() {

@@ -188,4 +188,10 @@ export interface AgentDownloadInfo {
   fileName: string;
   /** Mahalliy fayl bo'lsa — hajmi (bayt); tashqi havolada null */
   sizeBytes: number | null;
+  /** Logoli `ClubPass-ulash.exe` serverda bormi (`GET app/agent/connector`) */
+  connectorAvailable: boolean;
 }
+
+/** Ulash exe'si: panel oxiriga `server\ntoken` + uzunlik (4 bayt LE) + shu belgini yozib beradi */
+export const AGENT_CONNECTOR_FILE_NAME = 'ClubPass-ulash.exe';
+export const AGENT_CONNECTOR_MAGIC = 'CPULASH1';
