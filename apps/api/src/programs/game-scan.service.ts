@@ -17,8 +17,8 @@ export const GAME_SCAN_TIMEOUT_MS = 30_000;
 
 interface Pending {
   pcId: string;
-  resolve: (p: GamesScanResultPayload) => void;
-  timer: NodeJS.Timeout;
+  /** Bir PC'ga bir vaqtda bitta skaner: keyingi so'rovlar shu javobni kutadi */
+  waiters: Set<(p: GamesScanResultPayload | null) => void>;
 }
 
 /**
@@ -34,14 +34,30 @@ export class GameScanService {
 
   async scan(pcId: string, timeoutMs = GAME_SCAN_TIMEOUT_MS): Promise<ScannedGame[]> {
     if (!this.realtime.isAgentOnline(pcId)) throw new ConflictException('Kompyuter ulanmagan');
-    const requestId = randomUUID();
-    const reply = await new Promise<GamesScanResultPayload | null>((resolve) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(requestId);
-        resolve(null);
-      }, timeoutMs);
-      this.pending.set(requestId, { pcId, resolve, timer });
+    // Avto-skaner ishlab turgan bo'lsa (agent ikkinchi so'rovni o'tkazib yuboradi) — o'shani kutamiz
+    let entry = [...this.pending.values()].find((p) => p.pcId === pcId);
+    if (!entry) {
+      const requestId = randomUUID();
+      entry = { pcId, waiters: new Set() };
+      this.pending.set(requestId, entry);
       this.realtime.toAgent(pcId, ServerToAgentEvent.PcScanGames, { requestId });
+    }
+    const waiters = entry.waiters;
+    const reply = await new Promise<GamesScanResultPayload | null>((resolve) => {
+      const done = (p: GamesScanResultPayload | null) => {
+        clearTimeout(timer);
+        waiters.delete(done);
+        resolve(p);
+      };
+      const timer = setTimeout(() => {
+        done(null);
+        // Hech kim kutmayapti — so'rovni unutamiz (kech javob e'tiborsiz)
+        if (waiters.size === 0) {
+          for (const [id, p] of this.pending) if (p.waiters === waiters) this.pending.delete(id);
+        }
+      }, timeoutMs);
+      timer.unref();
+      waiters.add(done);
     });
     if (!reply) throw new GatewayTimeoutException('Kompyuter javob bermadi');
     if (reply.error) throw new BadGatewayException(reply.error);
@@ -52,9 +68,8 @@ export class GameScanService {
   resolve(pcId: string, payload: GamesScanResultPayload): boolean {
     const p = this.pending.get(payload.requestId);
     if (!p || p.pcId !== pcId) return false;
-    clearTimeout(p.timer);
     this.pending.delete(payload.requestId);
-    p.resolve(payload);
+    for (const w of [...p.waiters]) w(payload);
     return true;
   }
 }

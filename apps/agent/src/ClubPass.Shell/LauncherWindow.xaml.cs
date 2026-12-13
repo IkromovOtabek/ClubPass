@@ -270,6 +270,12 @@ public partial class LauncherWindow : Window
             MessageBox.Show(Texts.Get("launcher.notInstalled", game.Name), Texts.Get("confirm.title"));
             return;
         }
+        // O'yin allaqachon ochiq bo'lsa (Win+D bilan yig'ilgan) — yangisini ochmaymiz, o'shanga qaytamiz
+        if (TryReturnToRunning(game.ExePath))
+        {
+            ShowLaunchMessage("▶ " + game.Name);
+            return;
+        }
         try
         {
             var p = Process.Start(new ProcessStartInfo(game.ExePath, game.Args ?? "")
@@ -277,7 +283,7 @@ public partial class LauncherWindow : Window
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(game.ExePath) ?? "",
             });
-            LaunchMessage.Text = "▶ " + game.Name;
+            ShowLaunchMessage("▶ " + game.Name);
             // Kiosk: o'yin oynasini old planga chiqaramiz — aks holda Shell (launcher)
             // foreground qolib, klaviatura (va raw/DirectInput) o'yinga bormaydi.
             if (p is not null) BringGameToFront(p);
@@ -287,6 +293,92 @@ public partial class LauncherWindow : Window
             MessageBox.Show(Texts.Get("launcher.failed", game.Name) + "\n" + e.Message, Texts.Get("confirm.title"));
         }
     }
+
+    private System.Windows.Threading.DispatcherTimer? _launchMessageTimer;
+
+    /// <summary>"▶ O'yin" yozuvi 5 s ko'rinib yo'qoladi — doimiy qolib, kartalar ostida turmasin.</summary>
+    private void ShowLaunchMessage(string text)
+    {
+        LaunchMessage.Text = text;
+        _launchMessageTimer?.Stop();
+        _launchMessageTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _launchMessageTimer.Tick += (_, _) =>
+        {
+            _launchMessageTimer?.Stop();
+            LaunchMessage.Text = "";
+        };
+        _launchMessageTimer.Start();
+    }
+
+    /// <summary>
+    /// Shu exe'dan ishlayotgan, oynasi bor jarayon bo'lsa — oynasini tiklab (yig'ilgan bo'lsa)
+    /// old planga chiqaradi. Yo'l bo'yicha solishtiriladi (bir xil nomli boshqa dastur emas).
+    /// </summary>
+    private static bool TryReturnToRunning(string exePath)
+    {
+        Process[] list;
+        try { list = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exePath)); }
+        catch { return false; }
+        try
+        {
+            foreach (var p in list)
+            {
+                try
+                {
+                    var h = p.MainWindowHandle;
+                    if (h == IntPtr.Zero) continue;
+                    var path = p.MainModule?.FileName;
+                    if (path is not null && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    AllowSetForegroundWindow(-1);
+                    if (IsIconic(h)) ShowWindow(h, SwRestore);
+                    SetForegroundWindow(h);
+                    return true;
+                }
+                catch
+                {
+                    // 32/64-bit yoki ruxsat — keyingisini ko'ramiz
+                }
+            }
+        }
+        finally
+        {
+            foreach (var p in list) p.Dispose();
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Win+D: old plandagi begona oynani (o'yin) yig'adi va mijoz ekranini ko'rsatadi.
+    /// O'yin yopilmaydi — kartasini bosganda unga qaytiladi.
+    /// </summary>
+    public void ShowDesktop()
+    {
+        if (!IsVisible) return;
+        var fg = GetForegroundWindow();
+        if (fg != IntPtr.Zero)
+        {
+            _ = GetWindowThreadProcessId(fg, out var pid);
+            if (pid != (uint)Environment.ProcessId) ShowWindow(fg, SwMinimize);
+        }
+        Activate();
+    }
+
+    private const int SwRestore = 9, SwMinimize = 6;
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool IsIconic(IntPtr hWnd);
 
     /// <summary>O'yin oynasi ochilishini kutib, uni foreground + fokusga keltiradi (fonda, ~10 s).</summary>
     private static void BringGameToFront(Process p)

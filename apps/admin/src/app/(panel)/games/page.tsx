@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Gamepad2, Search } from 'lucide-react';
+import { Pencil, Plus, Gamepad2, Search, ImagePlus } from 'lucide-react';
 import { clubKey, useClub } from '@/lib/club';
 import { api, errorText } from '@/lib/api';
 import { useToast } from '@/components/toast';
@@ -10,10 +10,10 @@ import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
-import { suggestGameGroup } from '@clubpass/shared';
+import { fixLaunchArgs, suggestGameGroup } from '@clubpass/shared';
 
 /** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
-type ScannedGame = { name: string; exePath: string; source?: string | null };
+type ScannedGame = { name: string; exePath: string; source?: string | null; args?: string | null };
 import {
   Badge,
   Button,
@@ -39,6 +39,23 @@ export default function GamesPage() {
     (g) => ({ path: `/games/${g.id}`, method: 'PATCH', body: { isActive: !g.isActive } }),
     { invalidate: ['games'] },
   );
+  const qc = useQueryClient();
+  const { club } = useClub();
+  // Rasmlar serverda fonda qo'yiladi — ro'yxatni bir necha marta yangilaymiz
+  const autoIcons = useClubMutation<void, { missing: number }>(
+    () => ({ path: '/games/icons/auto', body: {} }),
+    {
+      success: (r) =>
+        r.missing > 0
+          ? t('games.autoIconsStarted').replace('{n}', String(r.missing))
+          : t('games.autoIconsNone'),
+      onSuccess: () => {
+        for (const ms of [2000, 6000, 15000, 40000, 90000]) {
+          setTimeout(() => void qc.invalidateQueries({ queryKey: clubKey(club.id, 'games') }), ms);
+        }
+      },
+    },
+  );
 
   return (
     <>
@@ -48,6 +65,10 @@ export default function GamesPage() {
         actions={
           isManager && (
             <div className="flex gap-2">
+              <Button variant="outline" loading={autoIcons.isPending} onClick={() => autoIcons.mutate()}>
+                <ImagePlus className="h-4 w-4" />
+                {t('games.autoIcons')}
+              </Button>
               <Button variant="sky" onClick={() => setScan(true)}>
                 <Search className="h-4 w-4" />
                 {t('games.scan')}
@@ -73,7 +94,7 @@ export default function GamesPage() {
                 <th className="px-4 py-2 font-medium">{t('games.group')}</th>
                 <th className="px-4 py-2 font-medium">{t('games.exePath')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('common.order')}</th>
-                <th className="px-4 py-2 font-medium">{t('common.active')}</th>
+                <th className="px-4 py-2 font-medium">{t('games.visible')}</th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
@@ -107,7 +128,7 @@ export default function GamesPage() {
                       checked={g.isActive}
                       disabled={!isManager || toggle.isPending}
                       onChange={() => toggle.mutate(g)}
-                      label={t('common.active')}
+                      label={t('games.visible')}
                     />
                   </td>
                   <td className="px-4 py-2 text-right">
@@ -180,7 +201,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
           body: {
             name: g.name.trim().slice(0, 80),
             exePath: g.exePath.trim(),
-            args: null,
+            args: g.args?.trim() || null,
             iconUrl: null,
             groupName: suggestGameGroup(g.exePath),
             sortOrder: order++,
@@ -314,6 +335,7 @@ function GameDialog({
   const [iconUrl, setIconUrl] = useState(game?.iconUrl ?? '');
   const [sortOrder, setSortOrder] = useState(String(game?.sortOrder ?? 0));
   const exeOk = EXE_RE.test(exePath.trim());
+  const fixedArgs = fixLaunchArgs(exePath, args);
   const valid = name.trim().length > 0 && exeOk;
 
   const save = useClubMutation<void>(
@@ -392,8 +414,20 @@ function GameDialog({
             ))}
           </datalist>
         </Field>
-        <Field label={t('games.args')}>
-          <Input value={args} maxLength={500} onChange={(e) => setArgs(e.target.value)} />
+        <Field
+          label={t('games.args')}
+          hint={
+            fixedArgs && fixedArgs !== args.trim()
+              ? t('games.argsFixed').replace('{args}', fixedArgs)
+              : t('games.argsHint')
+          }
+        >
+          <Input
+            className="font-mono"
+            value={args}
+            maxLength={500}
+            onChange={(e) => setArgs(e.target.value)}
+          />
         </Field>
         <Field label={t('games.icon')} hint={game ? t('games.iconHint') : undefined}>
           <div className="flex items-center gap-3">
@@ -413,7 +447,7 @@ function GameDialog({
                 <input
                   id="game-icon-file"
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/*,.svg,.bmp,.avif"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];

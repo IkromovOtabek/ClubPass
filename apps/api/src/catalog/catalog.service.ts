@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ServerToAgentEvent, type CatalogPayload } from '@clubpass/shared';
+import { ServerToAgentEvent, fixLaunchArgs, type CatalogPayload } from '@clubpass/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 
@@ -46,7 +46,8 @@ export class CatalogService {
         id: g.id,
         name: g.name,
         exePath: g.exePath,
-        args: g.args,
+        // Valve o'yinlarida + siz konsol buyruqlari ishlamaydi — tuzatib yuboramiz
+        args: fixLaunchArgs(g.exePath, g.args),
         iconUrl: g.iconUrl,
         group: g.groupName,
       })),

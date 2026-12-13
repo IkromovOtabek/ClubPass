@@ -17,3 +17,5 @@ allowBuilds:
   '@scarf/scarf': false
   # BullMQ: ixtiyoriy native tezlatkich, prebuilt binar yetarli
   msgpackr-extract: false
+  # sharp (o'yin rasmlari): platformaga mos prebuilt @img/sharp-* paketlari yetarli
+  sharp: false

@@ -17,9 +17,9 @@
         <DockPanel>
           <Button x:Name="CollapseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
                   Click="OnCollapse" />
-          <!-- Faqat texnik rejimda ko'rinadi: kartani butunlay yashiradi (admin ishiga xalal bermasligi uchun) -->
+          <!-- Kartani o'ng chetga butunlay yashiradi (o'yin yoki admin ishiga xalal bermasligi uchun) -->
           <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
-                  Margin="0,0,6,0" Visibility="Collapsed" Click="OnHideCard"
+                  Margin="0,0,6,0" Click="OnHideCard"
                   BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
           <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
         </DockPanel>
@@ -161,14 +161,12 @@
       </StackPanel>
     </StackPanel>
   </Border>
-  <!-- Texnik rejimda karta yashirilganda qoladigan kichik "Ko'rsatish" tugmasi (o'ng tepada) -->
-  <Border x:Name="TechPill" Margin="14" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
-          Background="{StaticResource Panel}" CornerRadius="14" BorderBrush="#5922D3EE" BorderThickness="1.5">
-    <Border.Effect>
-      <DropShadowEffect Color="#22D3EE" BlurRadius="20" ShadowDepth="0" Opacity="0.35" />
-    </Border.Effect>
-    <Button x:Name="ShowButton" Style="{StaticResource ChipButton}" Padding="12,8" Click="OnShowCard"
-            BorderBrush="{StaticResource Accent}" Foreground="{StaticResource Accent}" FontWeight="Bold" />
+  <!-- Karta yashirilganda o'ng chetda qoladigan ingichka til: bosilsa panel qaytadi -->
+  <Border x:Name="TechPill" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+          Margin="0,40,0,0" Opacity="0.8" Background="{StaticResource Panel}" CornerRadius="10,0,0,10"
+          BorderBrush="#5922D3EE" BorderThickness="1.5,1.5,0,1.5">
+    <Button x:Name="ShowButton" Style="{StaticResource ChipButton}" Padding="5,16" Click="OnShowCard" BorderThickness="0"
+            FontSize="20" Foreground="{StaticResource Accent}" FontWeight="Bold" />
   </Border>
   </Grid>
 </Window>

@@ -224,7 +224,7 @@ internal static class GameScanner
     /// O'yin exe'sini tanlaydi: avval nomi papka nomiga mos kelgani (eng ishonchli), bo'lmasa
     /// yordamchi bo'lmaganlaridan eng kattasi; hech biri yordamchi bo'lmasa — umuman eng kattasi.
     /// </summary>
-    private static string? BestExeForGame(string dir, string? gameName, int maxDepth = 2)
+    private static string? BestExeForGame(string dir, string? gameName, int maxDepth = 2, bool requireNameMatch = false)
     {
         var all = new List<(string Path, long Size)>();
         foreach (var exe in EnumerateExes(dir, maxDepth))
@@ -252,6 +252,7 @@ internal static class GameScanner
                 .FirstOrDefault();
             if (match.Path is not null) return match.Path;
         }
+        if (requireNameMatch) return null;
 
         return pool.OrderByDescending(e => e.Size).First().Path;
     }
@@ -341,18 +342,55 @@ internal static class GameScanner
 
     // ---------------- Disklardagi o'yin papkalari ----------------
 
-    /// <summary>Barcha qattiq disklardagi keng tarqalgan o'yin papkalari (D:\game, D:\games, C:\Games ...).
-    /// Har ichki papka — bitta o'yin; exe nomi papka nomiga qarab tanlanadi.</summary>
+    /// <summary>Windows yo'llari katta/kichik harfga befarq: "game" — Game/GAME ni ham qamraydi</summary>
+    private static readonly string[] GameFolderNames =
+    {
+        "game", "games", "igri", "igry", "игры", "oyinlar", "o'yinlar", "gaming", "my games",
+        "steamlibrary", "epic games", "riot games", "ubisoft", "ea games", "gog games", "repack", "repacks",
+    };
+
+    /// <summary>Disk ildizidagi o'yin bo'lmagan papkalar (tizim, drayver, foydalanuvchi)</summary>
+    private static readonly HashSet<string> RootSkip = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "$recycle.bin", "$windows.~bt", "$windows.~ws", "$sysreset", "system volume information", "windows",
+        "windows.old", "program files", "program files (x86)", "programdata", "users", "documents and settings",
+        "recovery", "perflogs", "boot", "efi", "msocache", "intel", "amd", "nvidia", "drivers", "config.msi",
+        "onedrivetemp", "temp", "tmp", "xboxgames", "inetpub", "clubpass", "backup", "backups", "downloads",
+        "documents", "music", "pictures", "videos", "photos", "films", "kino", "install", "soft", "distr",
+    };
+
+    /// <summary>
+    /// Barcha qattiq disklar (C:, D:, E: ...): 1) keng tarqalgan o'yin papkalari (D:\game, D:\games,
+    /// C:\Games ...) — har ichki papka bitta o'yin; 2) tizim diskidan boshqa disklarning ildizidagi
+    /// papkalar (D:\Ballance) — ichida mos exe bo'lsa o'yin. exe nomi papka nomiga qarab tanlanadi.
+    /// </summary>
     private static IEnumerable<ScannedGame> ScanFolders(ILogger log)
     {
-        // Windows yo'llari katta/kichik harfga befarq: "game" — Game/GAME ni ham qamraydi
-        string[] folderNames = { "game", "games", "igri", "oyinlar" };
+        var systemRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
+        var folderNames = GameFolderNames;
         foreach (var drive in DriveInfo.GetDrives())
         {
             if (drive.DriveType != DriveType.Fixed) continue;
             string root;
             try { if (!drive.IsReady) continue; root = drive.RootDirectory.FullName; }
             catch { continue; }
+
+            if (!string.Equals(root, systemRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                string[] tops;
+                try { tops = Directory.GetDirectories(root); }
+                catch { tops = []; }
+                foreach (var top in tops)
+                {
+                    var name = Path.GetFileName(top);
+                    if (RootSkip.Contains(name) || name.StartsWith('.') || name.StartsWith('$')) continue;
+                    if (Array.Exists(folderNames, f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase))) continue;
+                    try { if ((File.GetAttributes(top) & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue; }
+                    catch { continue; }
+                    var game = TryFolderGame(top, log, requireNameMatch: true);
+                    if (game is not null) yield return game;
+                }
+            }
 
             foreach (var folder in folderNames)
             {
@@ -370,13 +408,15 @@ internal static class GameScanner
         }
     }
 
-    private static ScannedGame? TryFolderGame(string dir, ILogger log)
+    /// <param name="requireNameMatch">Disk ildizidagi papka: exe nomi papka nomiga o'xshamasa — o'yin deb olinmaydi
+    /// (D:\Hujjatlar ichidagi tasodifiy setup.exe katalogga tushmasin)</param>
+    private static ScannedGame? TryFolderGame(string dir, ILogger log, bool requireNameMatch = false)
     {
         try
         {
             var name = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar));
             if (string.IsNullOrWhiteSpace(name)) return null;
-            var exe = BestExeForGame(dir, name, maxDepth: 3);
+            var exe = BestExeForGame(dir, name, maxDepth: 3, requireNameMatch);
             return exe is null ? null : new ScannedGame(name, exe, "Papka");
         }
         catch (Exception e) { log.LogDebug("Papka {Dir}: {Message}", dir, e.Message); return null; }
@@ -429,7 +469,10 @@ internal static class GameScanner
             if (!File.Exists(target) || IsNoise(target) || IsSystemPath(target)) return null;
             var name = Path.GetFileNameWithoutExtension(lnk);
             if (string.IsNullOrWhiteSpace(name)) return null;
-            return new ScannedGame(name, target, "Yorliq");
+            // Yorliqdagi parametrlar (masalan CS 1.6: -game cstrike) ham olinadi
+            string? args = (sc.Arguments as string)?.Trim();
+            if (string.IsNullOrEmpty(args) || args.Length > 500) args = null;
+            return new ScannedGame(name, target, "Yorliq", args);
         }
         catch (Exception e) { log.LogDebug("Yorliq {Lnk}: {Message}", lnk, e.Message); return null; }
     }

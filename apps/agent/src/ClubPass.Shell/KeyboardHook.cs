@@ -19,7 +19,7 @@ internal sealed partial class KeyboardHook : IDisposable
 {
     private const int WhKeyboardLl = 13;
     private const int VkTab = 0x09, VkEscape = 0x1B, VkF4 = 0x73, VkF12 = 0x7B, VkLWin = 0x5B, VkRWin = 0x5C;
-    private const int VkControl = 0x11, VkShift = 0x10, VkApps = 0x5D, VkP = 0x50;
+    private const int VkControl = 0x11, VkShift = 0x10, VkApps = 0x5D, VkP = 0x50, VkD = 0x44;
     private const uint LlkhfAltDown = 0x20;
     private const int WmKeyDown = 0x0100, WmSysKeyDown = 0x0104, WmKeyUp = 0x0101, WmSysKeyUp = 0x0105;
     private const uint WmQuit = 0x0012;
@@ -28,6 +28,8 @@ internal sealed partial class KeyboardHook : IDisposable
     private readonly Func<bool> _shouldBlock;
     private readonly Action? _onUnlockHotkey;
     private readonly Func<bool>? _hotkeyActive;
+    private readonly Action? _onShowDesktop;
+    private readonly Func<bool>? _exitHotkeyActive;
     private readonly ManualResetEventSlim _ready = new(false);
     private readonly Thread _thread;
     private volatile bool _winDown;
@@ -36,8 +38,13 @@ internal sealed partial class KeyboardHook : IDisposable
 
     /// <param name="onUnlockHotkey">Win+P bosilganda (texnik rejim PIN oynasi); UI oqimiga o'tkaziladi</param>
     /// <param name="hotkeyActive">Win+P qabul qilinadimi (qulf va sessiyada ha, texnik rejimda yo'q). null — faqat shouldBlock holatida</param>
-    public KeyboardHook(Func<bool> shouldBlock, Action? onUnlockHotkey = null, Func<bool>? hotkeyActive = null)
+    /// <param name="onShowDesktop">Win+D (sessiyada): o'yinni yig'ib, mijoz ekraniga qaytish; UI oqimiga o'tkaziladi</param>
+    /// <param name="exitHotkeyActive">Texnik rejimda Ctrl+Shift+P (Win'siz) ham <paramref name="onUnlockHotkey"/>ni chaqiradimi — mijoz ekraniga qaytish uchun</param>
+    public KeyboardHook(Func<bool> shouldBlock, Action? onUnlockHotkey = null, Func<bool>? hotkeyActive = null,
+        Action? onShowDesktop = null, Func<bool>? exitHotkeyActive = null)
     {
+        _onShowDesktop = onShowDesktop;
+        _exitHotkeyActive = exitHotkeyActive;
         _shouldBlock = shouldBlock;
         _onUnlockHotkey = onUnlockHotkey;
         _hotkeyActive = hotkeyActive;
@@ -111,19 +118,29 @@ internal sealed partial class KeyboardHook : IDisposable
             // darajasida qulflanib, hook'ga signal bermasligi mumkin — shuning uchun asosiy
             // hotkey Win'siz: Ctrl+Shift+P. Win+P va Ctrl+Shift+F12 ham qabul qilinadi.
             var hotkeyOn = _hotkeyActive?.Invoke() ?? _shouldBlock();
-            if (down && hotkeyOn)
+            // Texnik rejimda Win ushlanmaydi (admin Start menyusidan foydalanadi), shuning uchun
+            // chiqish uchun faqat Ctrl+Shift+P / Ctrl+Shift+F12
+            var exitOn = !hotkeyOn && _exitHotkeyActive?.Invoke() == true;
+            if (down && (hotkeyOn || exitOn))
             {
                 var ctrlDown = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
                 var shiftDown = (GetAsyncKeyState(VkShift) & 0x8000) != 0;
                 var hotkey =
                     (k.VkCode == VkP && ctrlDown && shiftDown) ||
-                    (k.VkCode == VkP && _winDown) ||
+                    (hotkeyOn && k.VkCode == VkP && _winDown) ||
                     (k.VkCode == VkF12 && ctrlDown && shiftDown);
                 if (hotkey)
                 {
                     _onUnlockHotkey?.Invoke();
                     return 1;
                 }
+            }
+            // Win+D — sessiyada Windows ish stoli yo'q (explorer o'chiq), shuning uchun o'zimiz
+            // o'yinni yig'ib mijoz ekraniga (launcher) qaytaramiz. Qulfda ishlamaydi.
+            if (down && hotkeyOn && _winDown && k.VkCode == VkD && !_shouldBlock())
+            {
+                _onShowDesktop?.Invoke();
+                return 1;
             }
             // Sessiya holatida Win tugmasining o'zini yutamiz (Win+P proyeksiya menyusi chiqmasin)
             if (hotkeyOn && k.VkCode is VkLWin or VkRWin)

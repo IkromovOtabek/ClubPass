@@ -18,6 +18,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
 import { ASSET_BACKGROUND_PREFIX } from '@clubpass/shared';
 import { sniffImage, MAX_BACKGROUND_BYTES } from '../clubs/club-assets.controller';
+import { MAX_GAME_ICON_UPLOAD_BYTES, normalizeCover } from './game-cover';
+import { GameIconService } from './game-icon.service';
 import {
   createGameSchema,
   createMenuCategorySchema,
@@ -71,6 +73,7 @@ export class GamesController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
+    private readonly icons: GameIconService,
   ) {}
 
   @Get()
@@ -91,7 +94,18 @@ export class GamesController {
   ) {
     const game = await uniqueName(this.prisma.game.create({ data: { ...body, clubId } }));
     this.catalog.changed(clubId);
+    // Rasmsiz o'yin qolmasin: Steam → AI → neon muqova (fonda)
+    if (!game.iconUrl) this.icons.fillMissingInBackground(clubId);
     return game;
+  }
+
+  /** Rasmi yo'q barcha o'yinlarga muqova topish/yasash (fonda; natija ro'yxatda ko'rinadi). */
+  @Post('icons/auto')
+  @AdminAuth(...MANAGERS)
+  async autoIcons(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    const missing = await this.prisma.game.count({ where: { clubId, iconUrl: null } });
+    if (missing > 0) this.icons.fillMissingInBackground(clubId);
+    return { missing };
   }
 
   @Patch(':gameId')
@@ -116,7 +130,7 @@ export class GamesController {
     schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
   })
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_BACKGROUND_BYTES, files: 1 } }),
+    FileInterceptor('file', { limits: { fileSize: MAX_GAME_ICON_UPLOAD_BYTES, files: 1 } }),
   )
   async uploadIcon(
     @Param('clubId', ParseUUIDPipe) clubId: string,
@@ -125,8 +139,14 @@ export class GamesController {
   ) {
     await this.catalog.game(clubId, gameId);
     if (!file) throw new BadRequestException('Fayl yuborilmadi (maydon nomi: file)');
-    const mime = sniffImage(file.buffer);
-    if (!mime) throw new BadRequestException('Faqat JPG, PNG yoki WEBP rasm');
+    // Istalgan format (JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF, SVG) → launcher uchun JPEG
+    const data = await normalizeCover(file.buffer);
+    if (!data) {
+      throw new BadRequestException(
+        "Rasm o'qilmadi. JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF yoki SVG fayl yuklang",
+      );
+    }
+    const mime = 'image/jpeg';
     const game = await this.prisma.$transaction(async (tx) => {
       const current = await tx.game.findUniqueOrThrow({
         where: { id: gameId },
@@ -137,8 +157,8 @@ export class GamesController {
           clubId,
           kind: 'GAME_ICON',
           mime,
-          size: file.size,
-          data: new Uint8Array(file.buffer),
+          size: data.length,
+          data: new Uint8Array(data),
         },
         select: { id: true },
       });

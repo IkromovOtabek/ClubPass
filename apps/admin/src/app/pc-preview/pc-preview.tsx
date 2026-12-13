@@ -412,6 +412,12 @@ function Desktop({
   chat: ChatFns;
 }) {
   const [launched, setLaunched] = useState<string | null>(null);
+  // "Ochildi" yozuvi qisqa ko'rinadi — doimiy qolib, o'yin kartalari ustida turmasin
+  useEffect(() => {
+    if (!launched) return;
+    const id = setTimeout(() => setLaunched(null), 5000);
+    return () => clearTimeout(id);
+  }, [launched]);
   const [filter, setFilter] = useState<string | null>(null);
   const games = useMemo(() => view.catalog?.games ?? [], [view.catalog]);
   // Guruhlar katalogdagi tartibda; guruhsizlar oxirida "Boshqa"

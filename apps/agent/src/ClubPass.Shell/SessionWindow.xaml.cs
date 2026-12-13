@@ -110,7 +110,8 @@ public partial class SessionWindow : Window
         CollapseButton.Content = Ico.Bound(_collapsed ? "" : "", 13, CollapseButton);
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
         HideButton.Content = Texts.Get("panel.hide");
-        ShowButton.Content = Texts.Get("panel.show");
+        ShowButton.Content = "‹";
+        ShowButton.ToolTip = Texts.Get("panel.show");
     }
 
     public void Render(ShellView v)
@@ -124,6 +125,12 @@ public partial class SessionWindow : Window
             SetTab(Tab.None);
             ChatBox.Text = "";
             SetChatMessage("", "Muted");
+            // Yangi mijoz panelni ko'rinadigan holatda oladi
+            if (_techHidden)
+            {
+                _techHidden = false;
+                ApplyTechHidden();
+            }
         }
         _view = v;
         // Server manzili endi ma'lum bo'ldi (yoki o'zgardi) — menyu rasmlarini qayta yechish uchun katalogni qayta chizamiz
@@ -197,16 +204,19 @@ public partial class SessionWindow : Window
         ActionButton.Content = v.Mode == ShellMode.TechMode ? Texts.Get("session.techExit") : Texts.Get("panel.exit");
         TabsGrid.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
 
-        // "Yashirish" faqat texnik rejimda (admin). Texnik rejimdan chiqilsa — holat tiklanadi.
-        // Faqat rejim o'zgarganda qo'llaymiz — har render'da emas (Topmost kartaning keraksiz
-        // qayta joylashishi to'laekran o'yinni minimize qilmasin).
+        // "Yashirish" hammaga (mijoz o'yin paytida panelni o'ng chetga yashiradi). Texnik rejimdan
+        // chiqilsa — holat tiklanadi. Faqat rejim o'zgarganda qo'llaymiz — har render'da emas
+        // (Topmost kartaning keraksiz qayta joylashishi to'laekran o'yinni minimize qilmasin).
         var tech = v.Mode == ShellMode.TechMode;
         if (_lastTech != tech)
         {
+            var wasTech = _lastTech == true;
             _lastTech = tech;
-            HideButton.Visibility = tech ? Visibility.Visible : Visibility.Collapsed;
-            if (!tech) _techHidden = false;
-            ApplyTechHidden();
+            if (wasTech && !tech && _techHidden)
+            {
+                _techHidden = false;
+                ApplyTechHidden();
+            }
         }
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
@@ -319,7 +329,8 @@ public partial class SessionWindow : Window
     public void PlaceInCorner()
     {
         var area = SystemParameters.WorkArea;
-        Left = area.Right - ActualWidth - 4;
+        // Yashirilganda til ekran chetiga yopishadi
+        Left = area.Right - ActualWidth - (_techHidden ? 0 : 4);
         Top = area.Top + 4;
     }
 
@@ -342,6 +353,7 @@ public partial class SessionWindow : Window
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mouse, "", "set.mouse"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Brightness, "", "set.brightness"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Keyboard, "", "set.layout"));
+        if (GpuButton() is { } gpu) SettingsIcons.Children.Add(gpu);
 
         SettingsContent.Children.Clear();
         SettingsBody.Visibility = _section == SettingsSection.None || _collapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -394,6 +406,33 @@ public partial class SessionWindow : Window
             default:
                 break;
         }
+    }
+
+    /// <summary>NVIDIA / AMD sozlamalari — brend rangidagi tugma (videokarta aniqlanmasa yo'q)</summary>
+    private Button? GpuButton()
+    {
+        var (vendor, _) = GpuPanel.Detect();
+        if (vendor == GpuPanel.Vendor.None) return null;
+        var nvidia = vendor == GpuPanel.Vendor.Nvidia;
+        var color = (Color)ColorConverter.ConvertFromString(nvidia ? "#76B900" : "#ED1C24");
+        var b = new Button
+        {
+            Style = (Style)FindResource("ChipButton"),
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = Texts.Get("set.gpu"),
+            Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
+            BorderBrush = new SolidColorBrush(color),
+            Foreground = new SolidColorBrush(color),
+            FontWeight = FontWeights.Black,
+            FontSize = 11,
+            Content = nvidia ? "NVIDIA" : "AMD",
+        };
+        b.Click += (_, _) =>
+        {
+            if (!GpuPanel.Open()) MessageBox.Show(Texts.Get("set.gpuMissing"), Texts.Get("confirm.title"));
+        };
+        return b;
     }
 
     private Button SettingsIcon(SettingsSection section, string glyph, string tooltipKey)

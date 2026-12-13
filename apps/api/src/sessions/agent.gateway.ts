@@ -42,6 +42,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
 import { GameScanService } from '../programs/game-scan.service';
+import { GameAutoImportService } from '../programs/game-auto-import.service';
 import { CamerasService } from '../cameras/cameras.service';
 import { clientIp } from '../common/client-ip';
 import { LanService } from '../enrollment/lan.service';
@@ -88,6 +89,7 @@ export class AgentGateway
     private readonly programs: ProgramsService,
     private readonly screenshots: ScreenshotService,
     private readonly gameScan: GameScanService,
+    private readonly autoImport: GameAutoImportService,
     private readonly cameras: CamerasService,
   ) {}
 
@@ -271,6 +273,8 @@ export class AgentGateway
     const { pcId, clubId } = socket.data;
     if (!parsed.success || !pcId || !clubId) return { ok: false };
     await this.lan.saveInfo(pcId, clubId, parsed.data, socket.data.publicIp ?? null);
+    // Haqiqiy (Windows) agent — o'yinlarni avtomatik topib katalogga qo'shamiz (12 soatda bir)
+    await this.autoImport.onAgentInfo(pcId, clubId).catch(() => undefined);
     return { ok: true };
   }
 

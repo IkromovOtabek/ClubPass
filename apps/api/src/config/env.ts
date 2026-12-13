@@ -31,6 +31,15 @@ const envSchema = z.object({
   UZBEKVOICE_API_KEY: z.string().min(1).optional(),
   UZBEKVOICE_MODEL: z.enum(['lola', 'shoira', 'kamola', 'jasur', 'sevinch']).default('lola'),
   UZBEKVOICE_URL: z.url().default('https://uzbekvoice.ai/api/v1/tts'),
+  /**
+   * O'yin rasmlari: rasmi yo'q o'yinga avval Steam do'konidan (kalitsiz), topilmasa OpenAI
+   * bilan yasaladi (kalit bo'lsa), oxiri — neon muqova. false — tarmoqqa chiqilmaydi (testlar).
+   */
+  GAME_ICON_ONLINE: z.enum(['true', 'false']).default('true'),
+  /** Agent ulanganda o'yinlarni avtomatik skanerlab katalogga (nofaol) qo'shish */
+  GAME_AUTO_IMPORT: z.enum(['true', 'false']).default('true'),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  OPENAI_IMAGE_MODEL: z.string().min(1).default('gpt-image-1'),
   APP_IOS_URL: z.url().optional(),
   APP_ANDROID_URL: z.url().optional(),
   /**

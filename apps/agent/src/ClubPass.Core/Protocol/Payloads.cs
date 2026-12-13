@@ -186,7 +186,8 @@ public sealed record PcScreenshotPayload(string RequestId);
 public sealed record PcScanGamesPayload(string RequestId);
 
 /// <summary>Skaner topgan bitta o'yin: nom, to'liq .exe yo'li, manba (Steam/Epic/Riot)</summary>
-public sealed record ScannedGame(string Name, string ExePath, string? Source);
+/// <param name="Args">Yorliqdagi ishga tushirish parametrlari (masalan "-game cstrike"), bo'lmasa null</param>
+public sealed record ScannedGame(string Name, string ExePath, string? Source, string? Args = null);
 
 /// <summary>O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi)</summary>
 public sealed record GamesScanResultPayload(string RequestId, IReadOnlyList<ScannedGame> Games, string? Error = null);

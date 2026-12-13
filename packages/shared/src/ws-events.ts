@@ -544,6 +544,8 @@ export const scannedGameSchema = z.object({
   exePath: z.string().min(1).max(500),
   /** Qayerdan topilgani: Steam | Epic | Riot | Registry */
   source: z.string().max(40).nullish(),
+  /** Yorliqdagi ishga tushirish parametrlari (masalan `-game cstrike`) */
+  args: z.string().max(500).nullish(),
 });
 export type ScannedGame = z.infer<typeof scannedGameSchema>;
 

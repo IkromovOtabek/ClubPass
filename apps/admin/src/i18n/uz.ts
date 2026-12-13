@@ -263,7 +263,7 @@ export const uz = {
 
   'games.title': "O'yinlar katalogi",
   'games.hint':
-    "Mijoz kompyuterida (o'yin ish stolida) faqat shu ro'yxatdagi faol o'yinlar ko'rinadi.",
+    "Mijoz ekranida faqat «Mijoz ekranida» yoqilgan o'yinlar ko'rinadi. Kompyuter ulanganda agent o'yinlarni o'zi topib qo'shadi (o'yinlar darhol ko'rinadi, boshqa dasturlar yashirin).",
   'games.exePath': '.exe yo‘li',
   'games.exeHint': 'Masalan: C:\\Games\\CS2\\cs2.exe',
   'games.group': 'Guruh',
@@ -271,8 +271,15 @@ export const uz = {
     "Masalan: Shooter, MOBA, Dasturlar. Kompyuter ekranida o'yinlar shu guruhlar bo'yicha ko'rsatiladi.",
   'games.noGroup': 'Boshqa',
   'games.args': 'Parametrlar',
+  'games.argsHint': 'Masalan CS 1.6: -game cstrike -freq 100 +fps_max 200',
+  'games.argsFixed': 'Kompyuterga shunday yuboriladi (konsol buyruqlari oldiga + qo‘yildi): {args}',
+  'games.visible': 'Mijoz ekranida',
+  'games.autoIcons': 'Rasmlarni topish',
+  'games.autoIconsStarted': '{n} ta o‘yinga rasm qidirilmoqda (Steam → AI → neon muqova)',
+  'games.autoIconsNone': 'Barcha o‘yinlarda rasm bor',
   'games.icon': 'Rasm (ikonka)',
-  'games.iconHint': 'Rasm faylini yuklang (JPG/PNG/WEBP). PC launcher ekranida ko‘rinadi.',
+  'games.iconHint':
+    'Istalgan rasm fayli (JPG, PNG, WEBP, GIF, BMP, AVIF, SVG). Rasm bo‘lmasa — Steam’dan, AI bilan yoki neon muqova avtomatik qo‘yiladi.',
   'games.iconUpload': 'Rasm yuklash',
   'games.iconUploaded': 'Rasm yuklandi',
   'games.iconUploadHint': 'Fayl yuklash uchun avval o‘yinni saqlang, so‘ng tahrirlashda yuklang.',

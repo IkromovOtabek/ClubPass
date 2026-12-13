@@ -34,6 +34,9 @@ public partial class App : Application
     /// <summary>Win+P texnik rejim PIN'ini ochadimi (qulf va sessiyada ha, texnik rejimda yo'q)</summary>
     private volatile bool _techHotkeyActive = true;
 
+    /// <summary>Texnik rejimda Ctrl+Shift+P mijoz ekraniga qaytaradimi</summary>
+    private volatile bool _techExitHotkeyActive;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -57,11 +60,14 @@ public partial class App : Application
         _session.ChatSendRequested += msg => _ = _link?.SendAsync(ShellMessage.ChatSend, msg);
         _launcher = new LauncherWindow();
 
-        // Win+P — texnik rejim PIN oynasi (qulf va sessiyada; UI oqimiga o'tkazamiz)
+        // Win+P / Ctrl+Shift+P — texnik rejim PIN oynasi (qulf va sessiyada); texnik rejimda
+        // Ctrl+Shift+P — mijoz ekraniga qaytish. Win+D — o'yinni yig'ib mijoz ekrani.
         _hook = new KeyboardHook(
             () => _blockKeys,
-            () => Dispatcher.BeginInvoke(new Action(ShowPin)),
-            () => _techHotkeyActive);
+            () => Dispatcher.BeginInvoke(new Action(OnTechHotkey)),
+            () => _techHotkeyActive,
+            () => Dispatcher.BeginInvoke(new Action(() => _launcher?.ShowDesktop())),
+            () => _techExitHotkeyActive);
 
         _link = new ServiceLink();
         _link.ViewReceived += v => Dispatcher.BeginInvoke(() => Render(v, _serviceConnected));
@@ -115,6 +121,7 @@ public partial class App : Application
         _blockKeys = locked;
         // Texnik rejimda Win+P ni o'chiramiz (allaqachon ichidamiz); qolgan hamma holatda yoqamiz
         _techHotkeyActive = connected && !techMode;
+        _techExitHotkeyActive = connected && techMode;
 
         _lock!.Render(view, connected);
         _session!.Render(view);
@@ -128,7 +135,8 @@ public partial class App : Application
             _wasUnlocked = !locked;
         }
         // Texnik rejimdan chiqildi — ochilgan Windows ish stolini (explorer) yopamiz
-        if (_wasTechMode && !techMode) KillExplorer();
+        var leftTechMode = _wasTechMode && !techMode;
+        if (leftTechMode) KillExplorer();
         _wasTechMode = techMode;
 
         if (locked)
@@ -160,7 +168,19 @@ public partial class App : Application
             _launcher.Cover();
             if (!_launcher.IsVisible) _launcher.Show();
             if (!_session.IsVisible) { _session.Show(); _session.PlaceInCorner(); }
+            // Texnik rejimdan qaytganda admin ochib qoldirgan oynalar ostida qolmasin
+            if (leftTechMode) _launcher.ShowDesktop();
         }
+    }
+
+    private void OnTechHotkey()
+    {
+        if (_view.Mode == ShellMode.TechMode)
+        {
+            if (_serviceConnected) _ = _link?.SendAsync(ShellMessage.TechModeExit);
+            return;
+        }
+        ShowPin();
     }
 
     /// <summary>Texnik rejimda haqiqiy ish stoli bo'lishi uchun explorer'ni ishga tushiradi.

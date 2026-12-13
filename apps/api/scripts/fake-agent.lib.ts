@@ -31,6 +31,7 @@ import {
   type AgentConfigPayload,
   type AgentHealthPayload,
   type AgentScreenshotPayload,
+  type GamesScanResultPayload,
   type DeviceInfo,
   type LanScanResultPayload,
   type CatalogPayload,
@@ -142,6 +143,12 @@ export class FakeAgent extends EventEmitter {
         const p = pcKillProcessSchema.parse(raw);
         this.record('pc.killProcess', p.exe);
         this.emit('pc.killProcess', p);
+      });
+
+      socket.on(ServerToAgentEvent.PcScanGames, (raw: unknown) => {
+        const p = raw as { requestId: string };
+        this.record('pc.scanGames', p.requestId);
+        this.emit('pc.scanGames', p);
       });
 
       socket.on(ServerToAgentEvent.PcScreenshot, (raw: unknown) => {
@@ -328,6 +335,11 @@ export class FakeAgent extends EventEmitter {
     const res = (await this.socket?.emitWithAck(AgentToServerEvent.Screenshot, payload)) as
       { ok: boolean } | undefined;
     return res ?? { ok: false };
+  }
+
+  /** O'rnatilgan o'yinlar ro'yxati (agent.gamesScanResult) */
+  async gamesScanResult(payload: GamesScanResultPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.GamesScanResult, payload);
   }
 
   /** Kamera tekshiruvi / qidiruvi / oqim holati javoblari */

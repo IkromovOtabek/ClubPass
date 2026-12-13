@@ -32,6 +32,9 @@ export function testEnv(): Record<string, string> {
     REDIS_URL: testRedisUrl(),
     // Billing testlarda processDue() soxta soat bilan qo'lda chaqiriladi
     BILLING_WORKER_ENABLED: 'false',
+    // O'yin rasmlari testlarda Steam/OpenAI'ga chiqmaydi — faqat neon muqova
+    GAME_ICON_ONLINE: 'false',
+    GAME_AUTO_IMPORT: 'false',
     JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
     TELEGRAM_BOT_TOKEN: TEST_BOT_TOKEN,
     // Testlarda Telegram'ga ulanilmaydi (dev .env'da polling yoqilgan bo'lsa ham)

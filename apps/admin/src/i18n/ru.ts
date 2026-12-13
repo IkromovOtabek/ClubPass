@@ -264,7 +264,7 @@ export const ru: Dictionary = {
 
   'games.title': 'Каталог игр',
   'games.hint':
-    'На компьютере клиента (игровом рабочем столе) видны только активные игры из этого списка.',
+    'На экране клиента видны только игры с включённым «На экране клиента». При подключении ПК агент сам находит игры и добавляет их (игры видны сразу, прочие программы скрыты).',
   'games.exePath': 'Путь к .exe',
   'games.exeHint': 'Например: C:\\Games\\CS2\\cs2.exe',
   'games.group': 'Группа',
@@ -272,8 +272,15 @@ export const ru: Dictionary = {
     'Например: Shooter, MOBA, Программы. На экране компьютера игры показываются по этим группам.',
   'games.noGroup': 'Другое',
   'games.args': 'Параметры',
+  'games.argsHint': 'Например CS 1.6: -game cstrike -freq 100 +fps_max 200',
+  'games.argsFixed': 'На компьютер будет отправлено (к консольным командам добавлен +): {args}',
+  'games.visible': 'На экране клиента',
+  'games.autoIcons': 'Найти изображения',
+  'games.autoIconsStarted': 'Ищем изображения для игр: {n} (Steam → ИИ → неоновая обложка)',
+  'games.autoIconsNone': 'У всех игр есть изображения',
   'games.icon': 'Изображение (иконка)',
-  'games.iconHint': 'Загрузите файл изображения (JPG/PNG/WEBP). Показывается на экране ПК.',
+  'games.iconHint':
+    'Любой файл изображения (JPG, PNG, WEBP, GIF, BMP, AVIF, SVG). Без изображения — подставится из Steam, ИИ или неоновая обложка.',
   'games.iconUpload': 'Загрузить изображение',
   'games.iconUploaded': 'Изображение загружено',
   'games.iconUploadHint':

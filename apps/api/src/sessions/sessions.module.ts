@@ -8,6 +8,7 @@ import { ProgramsController } from '../programs/programs.controller';
 import { ProgramsService } from '../programs/programs.service';
 import { ScreenshotService } from '../programs/screenshot.service';
 import { GameScanService } from '../programs/game-scan.service';
+import { GameAutoImportService } from '../programs/game-auto-import.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { WalletModule } from '../wallet/wallet.module';
 import { AccessCodesController } from './access-codes.controller';
@@ -41,6 +42,7 @@ import { SessionsService } from './sessions.service';
     ProgramsService,
     ScreenshotService,
     GameScanService,
+    GameAutoImportService,
     CamerasService,
   ],
   exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
