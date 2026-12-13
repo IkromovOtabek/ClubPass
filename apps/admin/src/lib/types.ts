@@ -150,6 +150,8 @@ export interface Pc {
   online?: boolean;
   /** Wake-on-LAN uchun */
   macAddress: string | null;
+  /** Aqlli rozetka (Tuya qurilma ID'si) — yoniq PC'siz yoqish uchun */
+  plugDeviceId?: string | null;
   /** Agentning oxirgi holati (agent.health) */
   health: PcHealth | null;
   healthAt: string | null;

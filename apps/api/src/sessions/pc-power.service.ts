@@ -3,6 +3,7 @@ import { PcStatus } from '@prisma/client';
 import { ServerToAgentEvent, type PcWakePayload } from '@clubpass/shared';
 import type Redis from 'ioredis';
 import { REDIS } from '../infra/infra.module';
+import { SmartPlugService } from '../power/smart-plug.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { SessionsService } from './sessions.service';
@@ -24,6 +25,16 @@ interface PendingCashStart {
 
 const pendingKey = (pcId: string) => 'pc:pending-cash:' + pcId;
 
+type WakePlan =
+  | { method: 'wol'; relayPcIds: string[]; payload: PcWakePayload }
+  | { method: 'plug'; pcId: string };
+
+export interface WakeResult {
+  /** wol — Wake-on-LAN relay orqali; plug — aqlli rozetka o'chirib-yoqildi */
+  method: 'wol' | 'plug';
+  relayPcIds: string[];
+}
+
 /**
  * Kompyuterni yoqish (Wake-on-LAN) va "yoqib ochish".
  * Server bulutda — magic packet'ni faqat shu tarmoqdagi kompyuter yubora oladi, shuning uchun
@@ -37,6 +48,7 @@ export class PcPowerService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
     private readonly sessions: SessionsService,
+    private readonly plugs: SmartPlugService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
@@ -44,36 +56,51 @@ export class PcPowerService {
    * O'chiq PC'ni uyg'otadi. Signal shu klubdagi 3 tagacha yoniq PC orqali yuboriladi
    * (magic packet takrorlansa zarari yo'q, bittasi uzatmasa ham ishonchliroq).
    */
-  async wake(pcId: string): Promise<{ relayPcIds: string[] }> {
+  async wake(pcId: string): Promise<WakeResult> {
     return this.sendWake(await this.prepareWake(pcId));
   }
 
-  private async prepareWake(pcId: string) {
+  /**
+   * Yoqish usuli: MAC ma'lum va klubda yoniq PC bor — Wake-on-LAN (relay orqali);
+   * aks holda PC'ga aqlli rozetka bog'langan bo'lsa — rozetkani o'chirib-yoqish.
+   */
+  private async prepareWake(pcId: string): Promise<WakePlan> {
     const pc = await this.prisma.pc.findUniqueOrThrow({ where: { id: pcId } });
     if (this.realtime.isAgentOnline(pcId))
       throw new ConflictException('Kompyuter allaqachon yoniq');
-    if (!pc.macAddress) {
-      throw new ConflictException("Kompyuterning MAC manzili noma'lum — Sozlamalar → Kompyuterlar");
-    }
     const online = new Set(this.realtime.onlinePcIds());
-    const relays = await this.prisma.pc.findMany({
-      where: { clubId: pc.clubId, id: { in: [...online].filter((id) => id !== pcId) } },
-      orderBy: { lastSeenAt: 'desc' },
-      take: MAX_WAKE_RELAYS,
-      select: { id: true },
-    });
-    if (relays.length === 0) {
+    const relays = pc.macAddress
+      ? await this.prisma.pc.findMany({
+          where: { clubId: pc.clubId, id: { in: [...online].filter((id) => id !== pcId) } },
+          orderBy: { lastSeenAt: 'desc' },
+          take: MAX_WAKE_RELAYS,
+          select: { id: true },
+        })
+      : [];
+    if (pc.macAddress && relays.length > 0) {
+      const payload: PcWakePayload = { targetPcId: pcId, mac: pc.macAddress };
+      return { method: 'wol', relayPcIds: relays.map((r) => r.id), payload };
+    }
+    if (await this.plugs.canCycle(pcId)) return { method: 'plug', pcId };
+    if (!pc.macAddress) {
       throw new ConflictException(
-        "Klubda yoniq kompyuter yo'q — uyg'otish signali shu tarmoqdagi boshqa kompyuter orqali yuboriladi",
+        "Kompyuterning MAC manzili noma'lum va aqlli rozetka bog'lanmagan — Sozlamalar",
       );
     }
-    const payload: PcWakePayload = { targetPcId: pcId, mac: pc.macAddress };
-    return { relayPcIds: relays.map((r) => r.id), payload };
+    throw new ConflictException(
+      "Klubda yoniq kompyuter yo'q — uyg'otish signali shu tarmoqdagi boshqa kompyuter orqali yuboriladi. Yoniq kompyuterisiz yoqish uchun aqlli rozetka ulang (Sozlamalar)",
+    );
   }
 
-  private sendWake({ relayPcIds, payload }: { relayPcIds: string[]; payload: PcWakePayload }) {
-    for (const id of relayPcIds) this.realtime.toAgent(id, ServerToAgentEvent.PcWake, payload);
-    return { relayPcIds };
+  private async sendWake(plan: WakePlan): Promise<WakeResult> {
+    if (plan.method === 'plug') {
+      await this.plugs.powerCycle(plan.pcId);
+      return { method: 'plug', relayPcIds: [] };
+    }
+    for (const id of plan.relayPcIds) {
+      this.realtime.toAgent(id, ServerToAgentEvent.PcWake, plan.payload);
+    }
+    return { method: 'wol', relayPcIds: plan.relayPcIds };
   }
 
   /** O'chiq PC'ga naqd sessiya: yoqiladi, agent ulanganda sessiya avtomatik ochiladi. */
@@ -113,9 +140,16 @@ export class PcPowerService {
       });
       await this.onAgentReady(pcId, pc.status);
     }
-    const res = this.sendWake(wake);
+    let res: WakeResult;
+    try {
+      res = await this.sendWake(wake);
+    } catch (err) {
+      await this.redis.del(pendingKey(pcId));
+      throw err;
+    }
     return {
       pending: true as const,
+      method: res.method,
       relayPcIds: res.relayPcIds,
       expiresInSec: PENDING_START_TTL_SEC,
     };

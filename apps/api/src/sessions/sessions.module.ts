@@ -3,6 +3,10 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { CamerasController } from '../cameras/cameras.controller';
 import { CamerasService } from '../cameras/cameras.service';
 import { MediaAuthController } from '../cameras/media-auth.controller';
+import { ClubScopeService } from '../clubs/club-scope.service';
+import { PowerController } from '../power/power.controller';
+import { SmartPlugService, TUYA_CLIENT } from '../power/smart-plug.service';
+import { TuyaClient } from '../power/tuya.client';
 import { LanService } from '../enrollment/lan.service';
 import { ProgramsController } from '../programs/programs.controller';
 import { ProgramsService } from '../programs/programs.service';
@@ -32,6 +36,7 @@ import { SessionsService } from './sessions.service';
     AgentUpdateController,
     CamerasController,
     MediaAuthController,
+    PowerController,
   ],
   providers: [
     RealtimeService,
@@ -48,6 +53,9 @@ import { SessionsService } from './sessions.service';
     GameAutoImportService,
     AgentUpdateService,
     CamerasService,
+    SmartPlugService,
+    ClubScopeService,
+    { provide: TUYA_CLIENT, useFactory: () => new TuyaClient() },
   ],
   exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
 })

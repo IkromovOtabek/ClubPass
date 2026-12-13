@@ -310,6 +310,7 @@ model Club {
   blockedApps    BlockedApp[]
   appUsage       AppUsageDaily[]
   cameras        Camera[]
+  powerIntegration PowerIntegration?
   customers      ClubCustomer[]
   walletDeposits ClubWalletDeposit[]
 }
@@ -423,6 +424,9 @@ model Pc {
   hardwareAt        DateTime?
   /// Protsessor/videokarta/RAM o'zgargan payt (admin ko'rib chiqqach null)
   hardwareChangedAt DateTime?
+  /// Aqlli rozetka (PowerIntegration provayderidagi qurilma ID'si va kalit kodi); null — rozetkasiz
+  plugDeviceId      String?
+  plugSwitch        String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
@@ -438,6 +442,8 @@ model Pc {
   @@unique([clubId, number])
   /// Bitta katakda bitta PC (NULL'lar cheklanmaydi)
   @@unique([clubId, mapX, mapY])
+  /// Bitta rozetka bitta PC'ga
+  @@unique([clubId, plugDeviceId])
 }
 
 model Session {
@@ -1100,4 +1106,21 @@ model Camera {
   relayPc Pc?  @relation(fields: [relayPcId], references: [id], onDelete: SetNull)
 
   @@index([clubId])
+}
+
+/// Aqlli rozetka bulut hisobi (klubga bitta): PC'ni rozetkani o'chirib-yoqish bilan yoqish uchun
+model PowerIntegration {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @unique @db.Uuid
+  /// POWER_PROVIDERS (TUYA)
+  provider  String
+  /// TUYA_REGIONS kaliti
+  region    String
+  clientId  String
+  /// AES-256-GCM ('power:' + JWT_SECRET); javobda qaytarilmaydi
+  secretEnc String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
 }
