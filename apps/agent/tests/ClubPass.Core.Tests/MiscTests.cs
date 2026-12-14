@@ -77,6 +77,35 @@ public class ProcessPolicyTests
         Assert.False(ProcessPolicy.ShouldKill("cs2", 2, 0));
         Assert.False(ProcessPolicy.ShouldKill("discord", 2, 2, ["Discord"]));
     }
+
+    private const string Install = @"C:\Program Files\ClubPass";
+    private const string Profile = @"C:\Users\mijoz";
+
+    [Fact]
+    public void ruxsat_nomi_soxta_joydan_bolsa_yopiladi()
+    {
+        bool Kill(string name, string? path, IEnumerable<string>? allow = null) =>
+            ProcessPolicy.ShouldKill(name, path, 2, 2, Install, Profile, allow);
+
+        Assert.False(Kill("ClubPass.Shell.exe", @"C:\Program Files\ClubPass\ClubPass.Shell.exe"));
+        Assert.True(Kill("ClubPass.Shell.exe", @"C:\Users\mijoz\Downloads\ClubPass.Shell.exe"));
+        Assert.True(Kill("svchost.exe", @"C:\Users\mijoz\AppData\Roaming\svchost.exe"));
+        Assert.False(Kill("svchost.exe", @"C:\Windows\System32\svchost.exe"));
+        Assert.False(Kill("svchost.exe", null)); // himoyalangan — yo'l o'qilmaydi
+        Assert.False(Kill("discord", @"C:\Users\mijoz\AppData\Local\Discord\Discord.exe", ["Discord"]));
+        Assert.True(Kill("cs2", @"D:\Games\cs2.exe"));
+        Assert.False(ProcessPolicy.ShouldKill("svchost", @"C:\Users\mijoz\svchost.exe", 1, 2, Install, Profile));
+    }
+
+    [Fact]
+    public void shell_faqat_ornatilgan_yoldan_haqiqiy()
+    {
+        var shell = @"C:\Program Files\ClubPass\ClubPass.Shell.exe";
+        Assert.True(ProcessPolicy.IsGenuineShell(@"c:\program files\clubpass\clubpass.shell.exe", shell));
+        Assert.True(ProcessPolicy.IsGenuineShell(@"\\?\C:\Program Files\ClubPass\ClubPass.Shell.exe", shell));
+        Assert.False(ProcessPolicy.IsGenuineShell(@"C:\Users\mijoz\Desktop\ClubPass.Shell.exe", shell));
+        Assert.False(ProcessPolicy.IsGenuineShell(null, shell));
+    }
 }
 
 public class SettingsStoreTests

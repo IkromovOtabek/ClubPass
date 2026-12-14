@@ -315,20 +315,22 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
             return;
         }
         var killed = new List<string>();
-        foreach (var p in Process.GetProcesses())
+        var allow = allowList?.ToList();
+        var profile = UserProfileDir;
+        // Nom emas, yo'l ham tekshiriladi: profildagi `svchost.exe` yoki soxta `ClubPass.Shell.exe` qolmasin
+        foreach (var p in ProcessSnapshot.Take(userSessionId))
         {
-            using (p)
+            if (!ProcessPolicy.ShouldKill(p.Name, p.Path, p.SessionId, userSessionId, AppContext.BaseDirectory, profile, allow))
+                continue;
+            try
             {
-                try
-                {
-                    if (!ProcessPolicy.ShouldKill(p.ProcessName, p.SessionId, userSessionId, allowList)) continue;
-                    p.Kill(entireProcessTree: true);
-                    killed.Add(p.ProcessName);
-                }
-                catch (Exception)
-                {
-                    // allaqachon yopilgan yoki ruxsat yo'q
-                }
+                using var process = Process.GetProcessById(p.Pid);
+                process.Kill(entireProcessTree: true);
+                killed.Add(AppPolicy.Normalize(p.Name));
+            }
+            catch (Exception)
+            {
+                // allaqachon yopilgan yoki ruxsat yo'q
             }
         }
         if (killed.Count > 0) log.LogInformation("Sessiyadan keyin yopildi: {Names}", string.Join(", ", killed.Distinct()));

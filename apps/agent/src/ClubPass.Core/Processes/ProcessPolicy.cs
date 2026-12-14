@@ -34,4 +34,35 @@ public static class ProcessPolicy
             : processName;
         return !(allowList ?? DefaultAllowList).Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// Yo'l bilan: ruxsat ro'yxatidagi nom ham soxta bo'lishi mumkin (profildagi `svchost.exe` keylogger,
+    /// o'zini `ClubPass.Shell.exe` deb atagan dastur). `clubpass*` faqat o'rnatish papkasidan, tizim
+    /// nomlari esa foydalanuvchi profilidan tashqarida ishonchli. Yo'l o'qilmasa (himoyalangan tizim
+    /// jarayoni) — nom bo'yicha qaror qoladi. Klub o'zi qo'shgan nomlarga yo'l cheklovi qo'yilmaydi.
+    /// </summary>
+    public static bool ShouldKill(
+        string processName,
+        string? path,
+        int processSessionId,
+        int userSessionId,
+        string? installDir,
+        string? userProfileDir,
+        IEnumerable<string>? allowList = null)
+    {
+        if (ShouldKill(processName, processSessionId, userSessionId, allowList)) return true;
+        if (processSessionId != userSessionId || userSessionId <= 0 || path is null) return false;
+        var name = AppPolicy.Normalize(processName);
+        if (name.StartsWith("clubpass", StringComparison.Ordinal))
+            return installDir is not null && !ProcessGuard.IsUnder(path, installDir);
+        var systemName = DefaultAllowList.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+        return systemName && userProfileDir is not null && ProcessGuard.IsUnder(path, userProfileDir);
+    }
+
+    /// <summary>Jarayon haqiqatan o'rnatilgan Shell'mi (nom emas, to'liq yo'l bo'yicha)</summary>
+    public static bool IsGenuineShell(string? imagePath, string shellPath)
+    {
+        var actual = ProcessGuard.NormalizePath(imagePath);
+        return actual is not null && actual == ProcessGuard.NormalizePath(shellPath);
+    }
 }

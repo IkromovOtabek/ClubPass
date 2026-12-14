@@ -58,7 +58,7 @@ internal static partial class ProcessSnapshot
         }
     }
 
-    private static string? ImagePath(uint pid)
+    internal static string? ImagePath(uint pid)
     {
         var h = OpenProcess(ProcessQueryLimitedInformation, false, pid);
         if (h == IntPtr.Zero) return null;

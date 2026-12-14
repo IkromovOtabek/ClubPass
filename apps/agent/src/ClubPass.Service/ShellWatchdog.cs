@@ -66,6 +66,43 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
         policy.ApplyForUser(identity.User?.Value, Native.IsAdministrator(userToken, identity), ShellPath);
     }
 
+    /// <summary>
+    /// Sessiyadagi `ClubPass.Shell` nomli jarayonlardan faqat o'rnatish papkasidagisi qabul qilinadi.
+    /// Nomni o'g'irlagan begona dastur (qulfni chetlab o'tish, `Local\ClubPass.Shell` mutex'ini egallash) yopiladi.
+    /// </summary>
+    private Process? FindGenuineShell(uint session)
+    {
+        Process? genuine = null;
+        foreach (var p in Process.GetProcessesByName("ClubPass.Shell"))
+        {
+            if (p.SessionId != (int)session)
+            {
+                p.Dispose();
+                continue;
+            }
+            var path = ProcessSnapshot.ImagePath((uint)p.Id);
+            if (genuine is null && Core.Processes.ProcessPolicy.IsGenuineShell(path, ShellPath))
+            {
+                genuine = p;
+                continue;
+            }
+            if (path is not null && !Core.Processes.ProcessPolicy.IsGenuineShell(path, ShellPath))
+            {
+                log.LogWarning("Soxta Shell yopildi: PID {Pid}, {Path}", p.Id, path);
+                try
+                {
+                    p.Kill(entireProcessTree: true);
+                }
+                catch (Exception)
+                {
+                    // allaqachon yopilgan
+                }
+            }
+            p.Dispose();
+        }
+        return genuine;
+    }
+
     private void EnsureRunning()
     {
         var token = Native.ActiveUserToken(out var session);
@@ -79,7 +116,7 @@ internal sealed class ShellWatchdog(ILogger<ShellWatchdog> log, SystemPolicy pol
             if (_shell is { HasExited: false } && _shellSession == session) return;
 
             // Mijoz akkauntida Shell Windows qobig'i sifatida (Winlogon) o'zi ochilgan bo'lishi mumkin — o'shani kuzatamiz
-            var existing = Process.GetProcessesByName("ClubPass.Shell").FirstOrDefault(p => p.SessionId == (int)session);
+            var existing = FindGenuineShell(session);
             if (existing is not null)
             {
                 _shell = existing;
