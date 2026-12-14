@@ -69,6 +69,7 @@ describe('GET app/agent', () => {
       available: false,
       fileName: 'ClubPassAgent-win-x64.zip',
       sizeBytes: null,
+      connectorAvailable: false,
     });
     expect(() => c.agentDownload(fakeRes() as unknown as Response)).toThrow(NotFoundException);
   });
