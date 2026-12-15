@@ -141,17 +141,9 @@ public partial class LauncherWindow : Window
             if (spec.Layout == ThemeLayout.Rows)
             {
                 Sections.Children.Add(SectionHeader(groups.Count > 1 ? GroupName(key) : Texts.Get("launcher.all"), games.Count));
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
                 foreach (var game in games) row.Children.Add(Tile(game, pink[game]));
-                var scroll = new ScrollViewer
-                {
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    Content = row,
-                    Margin = new Thickness(0, 0, 0, 8),
-                };
-                ForwardWheel(scroll);
-                Sections.Children.Add(scroll);
+                Sections.Children.Add(row);
                 continue;
             }
             if (groups.Count > 1) Sections.Children.Add(SectionHeader(GroupName(key), games.Count));
@@ -164,24 +156,6 @@ public partial class LauncherWindow : Window
         // Kinoteatr: orqada birinchi rasmli o'yin (sichqoncha kelganda — o'sha o'yin)
         if (spec.Layout == ThemeLayout.Posters) SetBackdrop(_games.FirstOrDefault(g => g.IconUrl is not null));
         else SetBackdrop(null);
-    }
-
-    /// <summary>Gorizontal qator vertikal g'ildirakni yutmasin — sahifa aylanaversin</summary>
-    private static void ForwardWheel(ScrollViewer inner)
-    {
-        inner.PreviewMouseWheel += (sender, e) =>
-        {
-            if (e.Handled) return;
-            e.Handled = true;
-            if (inner.Parent is UIElement parent)
-            {
-                parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
-                {
-                    RoutedEvent = MouseWheelEvent,
-                    Source = sender,
-                });
-            }
-        };
     }
 
     private string? _backdropUrl;

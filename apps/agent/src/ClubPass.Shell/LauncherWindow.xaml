@@ -46,7 +46,7 @@
                 BorderBrush="{StaticResource Line}" Visibility="Collapsed">
           <StackPanel x:Name="SideNav" />
         </Border>
-        <ScrollViewer x:Name="SectionsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="SectionsScroll" Grid.Column="1" VerticalScrollBarVisibility="Hidden">
           <StackPanel x:Name="Sections" Margin="0,0,0,24" />
         </ScrollViewer>
       </Grid>

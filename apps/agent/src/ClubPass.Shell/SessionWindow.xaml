@@ -273,7 +273,7 @@
 
           <!-- Buyurtma -->
           <StackPanel x:Name="OrderPanel" Visibility="Collapsed" Margin="0,12,0,0">
-            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Hidden">
               <StackPanel x:Name="MenuList" />
             </ScrollViewer>
             <DockPanel Margin="0,10,0,0">
@@ -311,7 +311,7 @@
             </Button>
             <TextBlock x:Name="ChatEmpty" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                        TextAlignment="Center" Margin="8,14,8,6" />
-            <ScrollViewer x:Name="ChatScroll" MaxHeight="300" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+            <ScrollViewer x:Name="ChatScroll" MaxHeight="300" VerticalScrollBarVisibility="Hidden" Margin="0,10,0,0">
               <StackPanel x:Name="ChatList" />
             </ScrollViewer>
             <TextBlock x:Name="ChatMessage" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
@@ -324,7 +324,7 @@
               <Grid>
                 <TextBox x:Name="ChatBox" MaxLength="1000" Padding="8,6" Background="{StaticResource Glass}"
                          Foreground="{StaticResource Text}" BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Accent}"
-                         TextWrapping="Wrap" MaxHeight="90" VerticalScrollBarVisibility="Auto" KeyDown="OnChatKeyDown" />
+                         TextWrapping="Wrap" MaxHeight="90" VerticalScrollBarVisibility="Hidden" KeyDown="OnChatKeyDown" />
                 <TextBlock x:Name="ChatHint" IsHitTestVisible="False" Margin="10,6" Foreground="{StaticResource Muted}" />
               </Grid>
             </DockPanel>

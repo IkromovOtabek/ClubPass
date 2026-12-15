@@ -571,7 +571,7 @@ function Desktop({
         {groups.map(([group, list]) => (
           <section key={group || '__other'} className="mt-8">
             {sectionHeader(groups.length > 1 ? group : t('pcsim.allGames'), list.length)}
-            <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pt-1 pb-3">
+            <div className="flex flex-wrap gap-4 pt-1 pb-3">
               {list.map((g) => tile(g, spec.tileWidth))}
             </div>
           </section>
@@ -615,7 +615,7 @@ function Desktop({
         />
       )}
       {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto py-8 pr-[420px] pl-14">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] py-8 pr-[420px] pl-14">
         <TopLeftHud now={now} />
         <div
           className={cn(
@@ -1007,7 +1007,7 @@ function SidePanel({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] p-4">
         {tab === 'chat' ? (
           <ChatPanel view={view} onSend={chat.chatSend} />
         ) : tab === 'order' && s ? (
@@ -1044,7 +1044,7 @@ function ChatPanel({ view, onSend }: { view: AgentView; onSend: ChatFns['chatSen
         <BellRing className="h-4 w-4" />
         {t('pcsim.callAdmin')}
       </button>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:none]">
         {view.chat.length === 0 && (
           <p className="py-6 text-center text-sm text-white/45">{t('pcsim.chatEmpty')}</p>
         )}
