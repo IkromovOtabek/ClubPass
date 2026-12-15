@@ -91,6 +91,8 @@ public partial class SessionWindow : Window
 
     public event Action? EndRequested;
     public event Action? TechExitRequested;
+    /// <summary>NVIDIA/AMD tugmasi — xizmat NoControlPanel siyosatini vaqtincha oladi</summary>
+    public event Action? GpuPanelRequested;
     public event Action<OrderRequestData>? OrderRequested;
 
     /// <summary>Suhbat tabi ochildi (true) yoki yopildi (false) — xizmat tarixni yuklaydi / o'qilganlarni hisoblaydi</summary>
@@ -487,9 +489,20 @@ public partial class SessionWindow : Window
             FontSize = 11,
             Content = nvidia ? "NVIDIA" : "AMD",
         };
-        b.Click += (_, _) =>
+        b.Click += async (_, _) =>
         {
-            if (!GpuPanel.Open(target)) MessageBox.Show(Texts.Get("set.gpuMissing"), Texts.Get("confirm.title"));
+            b.IsEnabled = false;
+            try
+            {
+                GpuPanelRequested?.Invoke();
+                // Xizmat siyosatni olishga ulgursin (dastur uni faqat ishga tushishda o'qiydi)
+                await Task.Delay(700);
+                if (!await GpuPanel.OpenAsync(target)) MessageBox.Show(Texts.Get("set.gpuMissing"), Texts.Get("confirm.title"));
+            }
+            finally
+            {
+                b.IsEnabled = true;
+            }
         };
         return b;
     }

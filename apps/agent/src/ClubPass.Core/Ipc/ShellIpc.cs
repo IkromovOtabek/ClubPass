@@ -91,6 +91,12 @@ public static class ShellMessage
 
     /// <summary><see cref="Protocol.AgentScreenStatusPayload"/></summary>
     public const string ScreenStatus = "screenStatus";
+
+    /// <summary>
+    /// Mijoz NVIDIA/AMD tugmasini bosdi: xizmat «Boshqaruv paneli taqiqi» (NoControlPanel) siyosatini
+    /// bir necha soniyaga oladi — NVIDIA Control Panel shu siyosatda ochilmaydi. Keyin o'zi qaytaradi.
+    /// </summary>
+    public const string GpuPanelOpen = "gpuPanelOpen";
 }
 
 public sealed record IpcEnvelope(string Type, JsonElement? Data);

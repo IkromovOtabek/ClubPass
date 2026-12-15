@@ -373,6 +373,9 @@ internal sealed class AgentWorker(
             case ShellMessage.ChatClose:
                 core.SetChatOpen(false);
                 break;
+            case ShellMessage.GpuPanelOpen:
+                policy.AllowControlPanelBriefly(TimeSpan.FromSeconds(20));
+                break;
             case ShellMessage.ScreenStatus:
                 if (IpcChannel.Read<AgentScreenStatusPayload>(msg) is { } screen)
                     await connection.SendScreenStatusAsync(screen);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace ClubPass.Shell;
@@ -36,10 +37,28 @@ internal static class GpuPanel
         return list;
     }
 
-    public static bool Open(string target)
+    /// <summary>
+    /// Dasturni ochadi (fon oqimida). Store ilovasi (DCH drayverdagi NVIDIA Control Panel) ShellExecute
+    /// orqali explorer'siz jim ishlamay qoladi — shuning uchun ApplicationActivationManager bilan
+    /// to'g'ridan-to'g'ri; ilova o'rnatilmagan bo'lsa xato qaytadi (false).
+    /// </summary>
+    public static Task<bool> OpenAsync(string target) => Task.Run(() =>
     {
         try
         {
+            if (target.StartsWith(AppsFolderPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+                try
+                {
+                    manager.ActivateApplication(target[AppsFolderPrefix.Length..], null, 0, out _);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(manager);
+                }
+                return true;
+            }
             using var p = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
             return true;
         }
@@ -47,6 +66,20 @@ internal static class GpuPanel
         {
             return false;
         }
+    });
+
+    private const string AppsFolderPrefix = @"shell:AppsFolder\";
+
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+    private class ApplicationActivationManager;
+
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IApplicationActivationManager
+    {
+        void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
+            [MarshalAs(UnmanagedType.LPWStr)] string? arguments, int options, out uint processId);
+        void ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint d);
+        void ActivateForProtocol(IntPtr a, IntPtr b, out uint c);
     }
 
     private static Vendor DetectVendor()

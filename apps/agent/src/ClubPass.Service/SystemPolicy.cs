@@ -190,6 +190,41 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         }
     }
 
+    private int _controlPanelGen;
+
+    /// <summary>
+    /// NVIDIA/AMD panelini ochish uchun NoControlPanel siyosati vaqtincha olinadi (dastur faqat ishga
+    /// tushishda tekshiradi), <paramref name="duration"/>dan keyin qaytariladi. Control/Sozlamalar baribir
+    /// ProcessGuard bilan yopiladi (BlockSystemTools/RestrictShell).
+    /// </summary>
+    public void AllowControlPanelBriefly(TimeSpan duration)
+    {
+        int gen;
+        lock (_gate)
+        {
+            if (_userSid is not { } sid || !Locked || _techMode || !_policy.RestrictShell) return;
+            gen = ++_controlPanelGen;
+            try
+            {
+                using var key = Registry.Users.OpenSubKey(sid + "\\" + ExplorerKey, writable: true);
+                key?.DeleteValue("NoControlPanel", throwOnMissingValue: false);
+                log.LogInformation("Videokarta paneli: NoControlPanel {Seconds} s ga olindi", (int)duration.TotalSeconds);
+            }
+            catch (Exception e)
+            {
+                log.LogWarning("NoControlPanel olinmadi: {Message}", e.Message);
+                return;
+            }
+        }
+        _ = Task.Delay(duration).ContinueWith(_ =>
+        {
+            lock (_gate)
+            {
+                if (gen == _controlPanelGen) Reapply();
+            }
+        }, TaskScheduler.Default);
+    }
+
     private void Reapply()
     {
         if (_userSid is not { } sid) return;

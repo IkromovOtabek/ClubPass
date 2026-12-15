@@ -98,6 +98,9 @@ public static class ProcessGuard
     public static readonly IReadOnlySet<string> RuntimeHelpers = new HashSet<string>(StringComparer.Ordinal)
     {
         "msedgewebview2", "crashpad_handler", "werfault", "wermgr",
+        // Videokarta sozlamalari (mijoz panelidagi NVIDIA/AMD tugmasi)
+        "nvcplui", "nvidia app", "nvidia overlay", "nvidia share", "nvcontainer", "nvdisplay.container",
+        "radeonsoftware", "amdrsserv", "radeonsettings", "cncmd",
     };
 
     /// <summary>

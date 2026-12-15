@@ -60,6 +60,7 @@ public partial class App : Application
         _session = new SessionWindow();
         _session.EndRequested += () => _ = _link?.SendAsync(ShellMessage.EndSession);
         _session.TechExitRequested += () => _ = _link?.SendAsync(ShellMessage.TechModeExit);
+        _session.GpuPanelRequested += () => _ = _link?.SendAsync(ShellMessage.GpuPanelOpen);
         _session.OrderRequested += order => _ = _link?.SendAsync(ShellMessage.OrderCreate, order);
         _session.ChatOpenChanged += open => _ = _link?.SendAsync(open ? ShellMessage.ChatOpen : ShellMessage.ChatClose);
         _session.ChatSendRequested += msg => _ = _link?.SendAsync(ShellMessage.ChatSend, msg);
