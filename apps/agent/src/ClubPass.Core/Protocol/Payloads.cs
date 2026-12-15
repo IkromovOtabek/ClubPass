@@ -11,7 +11,7 @@ public sealed record AgentPin(string Salt, int Iterations, string Hash);
 /// <summary>Background: tayyor fon kaliti (neon, aurora…), `asset:&lt;uuid&gt;` (yuklangan rasm) yoki https havola; null — standart</summary>
 /// <summary>BlockedApps — taqiqlangan dasturlar (normallashgan nom); null — o'zgarmagan (oldingisi qoladi)</summary>
 /// <summary>PcSecurity — xavfsizlik siyosati; null — o'zgarmagan (oldingisi qoladi)</summary>
-/// <summary>Theme — ekran shabloni (neon, cinema, library, showcase, minimal); null — neon</summary>
+/// <summary>Theme — ekran shabloni (neon, cinema, library, showcase, minimal, arena); null — neon</summary>
 public sealed record AgentConfigPayload(
     AgentPin? AdminPin,
     string? Background = null,

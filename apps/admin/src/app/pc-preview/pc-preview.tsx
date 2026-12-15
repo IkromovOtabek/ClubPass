@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
-import { pcThemeVars } from '@/lib/pc-themes';
+import { ARENA_CLIP, pcThemeVars } from '@/lib/pc-themes';
 import { PC_THEME_SPECS, pcThemeOf, type PcThemeSpec } from '@clubpass/shared';
 import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
@@ -454,6 +454,7 @@ function Desktop({
       ratio={spec.tileRatio}
       width={width}
       compact={spec.tileWidth < 180}
+      angular={spec.layout === 'hero'}
       onHover={() => setHovered(g.id)}
       onOpen={() => setLaunched(g.name)}
     />
@@ -470,6 +471,7 @@ function Desktop({
       <div className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
     </div>
   );
+  const angular = spec.layout === 'hero';
   const chips = groups.length > 1 && (
     <div className="mt-6 flex flex-wrap gap-2">
       {[null, ...groups.map(([k]) => k)].map((k) => (
@@ -477,8 +479,10 @@ function Desktop({
           key={k ?? '__all'}
           type="button"
           onClick={() => setFilter(k)}
+          style={angular ? { clipPath: ARENA_CLIP(8) } : undefined}
           className={cn(
-            'rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+            'border px-4 py-1.5 text-sm font-semibold transition-colors',
+            angular ? 'rounded-none px-5 py-2' : 'rounded-full',
             filter === k
               ? 'border-cyan-300 bg-cyan-300 text-black shadow-[0_0_16px_color-mix(in_srgb,var(--color-cyan-400)_60%,transparent)]'
               : 'border-white/15 text-white/70 hover:border-cyan-400/60 hover:text-white',
@@ -503,6 +507,7 @@ function Desktop({
       ? (games.find((g) => g.id === hovered && g.iconUrl) ?? games.find((g) => g.iconUrl))
       : undefined;
 
+  const heroGame = games[0];
   let body: React.ReactNode;
   if (games.length === 0) {
     body = <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>;
@@ -573,6 +578,22 @@ function Desktop({
         ))}
       </>
     );
+  } else if (spec.layout === 'hero' && heroGame) {
+    // Arena: tepada birinchi o'yin — keng banner, pastda filtr va qiya burchakli kartalar
+    const top = heroGame;
+    body = (
+      <>
+        <HeroBanner
+          name={top.name}
+          group={top.group}
+          icon={assetSrc(top.iconUrl)}
+          total={games.length}
+          onOpen={() => setLaunched(top.name)}
+        />
+        {chips}
+        {sections}
+      </>
+    );
   } else {
     // Neon, Minimal, Kinoteatr: filtr chiplari va guruh bo'limlari
     body = (
@@ -596,7 +617,14 @@ function Desktop({
       {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto py-8 pr-[420px] pl-14">
         <TopLeftHud now={now} />
-        <div className={cn('mt-6 text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
+        <div
+          className={cn(
+            'mt-6 text-6xl font-black',
+            angular ? 'tracking-wide uppercase italic' : neonText,
+          )}
+        >
+          {t('pcsim.games')}
+        </div>
         {body}
         {launched && (
           <div className="mt-8 self-start rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2 text-cyan-200">
@@ -657,6 +685,7 @@ function GameTile({
   ratio,
   width,
   compact,
+  angular,
   onHover,
   onOpen,
 }: {
@@ -669,16 +698,19 @@ function GameTile({
   width?: number;
   /** Kichik karta — nom va tugma ixchamroq */
   compact?: boolean;
+  /** Arena: burchaklari qiya kesilgan, yumaloqsiz */
+  angular?: boolean;
   onHover?: () => void;
   onOpen: () => void;
 }) {
   return (
     <div
       onMouseEnter={onHover}
-      style={{ aspectRatio: String(ratio), width }}
+      style={{ aspectRatio: String(ratio), width, clipPath: angular ? ARENA_CLIP(18) : undefined }}
       className={cn(
         // Chekka barcha kartada bir xil, ingichka va nursiz (agentdagi TileBorder bilan bir xil)
-        'group relative shrink-0 overflow-hidden rounded-[14px] border border-white/28 bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
+        'group relative shrink-0 overflow-hidden border border-white/28 bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
+        angular ? 'rounded-none' : 'rounded-[14px]',
         pink ? 'hover:border-fuchsia-400' : 'hover:border-cyan-400',
       )}
     >
@@ -704,6 +736,17 @@ function GameTile({
           {name}
         </div>
       </div>
+      {/* Arena: qiya burchak ramka o'rnida — tanlanganda ichki chiziq */}
+      {angular && (
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100',
+            pink
+              ? 'shadow-[inset_0_0_0_3px_var(--color-fuchsia-400)]'
+              : 'shadow-[inset_0_0_0_3px_var(--color-cyan-400)]',
+          )}
+        />
+      )}
       {/* Sichqoncha ustiga kelganda — "Ochish" */}
       <div className="absolute inset-0 grid place-items-center bg-black/55 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100">
         <button
@@ -720,6 +763,69 @@ function GameTile({
           <Play className="h-5 w-5 fill-current" />
           {t('pcsim.open')}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Arena: keng banner — xira muqova fon, o'ngda muqova, chapda guruh, nom va «O'ynash» */
+function HeroBanner({
+  name,
+  group,
+  icon,
+  total,
+  onOpen,
+}: {
+  name: string;
+  group?: string | null;
+  icon?: string | null;
+  total: number;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      className="relative mt-6 h-[230px] shrink-0 overflow-hidden bg-linear-to-r from-cyan-400/40 to-fuchsia-400/40"
+      style={{ clipPath: ARENA_CLIP(34) }}
+    >
+      {icon && (
+        <>
+          <img
+            src={icon}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
+          />
+          <img
+            src={icon}
+            alt=""
+            className="absolute top-1/2 right-10 h-[84%] -translate-y-1/2 object-cover shadow-2xl"
+            style={{ clipPath: ARENA_CLIP(14) }}
+          />
+        </>
+      )}
+      <div className="absolute inset-0 bg-linear-to-r from-black/90 via-black/55 to-transparent" />
+      <div className="relative flex h-full flex-col justify-center px-9">
+        {group && (
+          <span className="self-start bg-cyan-400 px-2.5 py-1 text-xs font-bold tracking-[0.2em] text-black uppercase">
+            {group}
+          </span>
+        )}
+        <div className="mt-3 line-clamp-1 max-w-[70%] text-5xl leading-tight font-black tracking-wide uppercase italic">
+          {name}
+        </div>
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            onClick={onOpen}
+            style={{ clipPath: 'polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%)' }}
+            className="flex items-center gap-2 bg-cyan-400 px-9 py-3 text-lg font-black tracking-wider text-black uppercase transition-transform hover:scale-105"
+          >
+            <Play className="h-5 w-5 fill-current" />
+            {t('pcsim.play')}
+          </button>
+          <span className="flex items-center border border-white/30 bg-black/30 px-5 text-base font-semibold text-white/85">
+            {t('pcsim.gamesCount', { n: total })}
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -104,7 +104,7 @@ public partial class LauncherWindow : Window
         // Filtr: to'r/afisha — chiplar tepada; kutubxona — chapda ro'yxat; vitrina — filtrsiz
         Filters.Children.Clear();
         SideNav.Children.Clear();
-        var chips = groups.Count > 1 && spec.Layout is ThemeLayout.Grid or ThemeLayout.Posters;
+        var chips = groups.Count > 1 && spec.Layout is ThemeLayout.Grid or ThemeLayout.Posters or ThemeLayout.Hero;
         Filters.Visibility = chips ? Visibility.Visible : Visibility.Collapsed;
         if (chips)
         {
@@ -132,6 +132,9 @@ public partial class LauncherWindow : Window
             foreach (var game in _games.Take(3)) hero.Children.Add(FeaturedCard(game, pink[game]));
             Sections.Children.Add(hero);
         }
+        // Arena: birinchi o'yin — keng banner
+        if (spec.Layout == ThemeLayout.Hero && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
+        TitleText.FontStyle = spec.Layout == ThemeLayout.Hero ? FontStyles.Italic : FontStyles.Normal;
         foreach (var (key, games) in groups)
         {
             if (_filter is not null && key != _filter) continue;
@@ -336,6 +339,104 @@ public partial class LauncherWindow : Window
         return card;
     }
 
+    /// <summary>Arena: keng banner — xira muqova fon, o'ngda muqova, chapda guruh, nom va «O'ynash»</summary>
+    private Border HeroBanner(CatalogGame game)
+    {
+        var content = new Grid
+        {
+            Height = 230,
+            Background = new LinearGradientBrush(Themes.WithAlpha(Cyan, 0x66), Themes.WithAlpha(Pink, 0x66), 0),
+        };
+        if (Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl) is { } uri)
+        {
+            try
+            {
+                var bmp = new BitmapImage(uri);
+                content.Children.Add(new Image { Source = bmp, Stretch = Stretch.UniformToFill, Opacity = 0.6, Effect = new BlurEffect { Radius = 40 } });
+                var cover = new Image
+                {
+                    Source = bmp,
+                    Stretch = Stretch.UniformToFill,
+                    Width = 145,
+                    Margin = new Thickness(0, 18, 40, 18),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                };
+                RenderOptions.SetBitmapScalingMode(cover, BitmapScalingMode.HighQuality);
+                Themes.CutCorners(cover, 14);
+                content.Children.Add(cover);
+            }
+            catch (Exception)
+            {
+                // rasm yuklanmasa — faqat rang fon
+            }
+        }
+        content.Children.Add(new Border
+        {
+            Background = new LinearGradientBrush(
+                [
+                    new GradientStop(Color.FromArgb(0xE6, 0, 0, 0), 0),
+                    new GradientStop(Color.FromArgb(0x8C, 0, 0, 0), 0.5),
+                    new GradientStop(Colors.Transparent, 1),
+                ],
+                0),
+        });
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(36, 0, 220, 0) };
+        if (game.Group is { Length: > 0 } group)
+        {
+            info.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Cyan),
+                Padding = new Thickness(10, 4, 10, 4),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Child = new TextBlock { Text = group.ToUpperInvariant(), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.Black },
+            });
+        }
+        info.Children.Add(new TextBlock
+        {
+            Text = game.Name.ToUpperInvariant(),
+            FontSize = 48,
+            FontWeight = FontWeights.Black,
+            FontStyle = FontStyles.Italic,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 10, 0, 0),
+        });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
+        var play = new Button
+        {
+            Style = (Style)FindResource("ActionButton"),
+            Background = new SolidColorBrush(Cyan),
+            Foreground = Brushes.Black,
+            Padding = new Thickness(34, 12, 34, 12),
+            FontSize = 18,
+            FontWeight = FontWeights.Black,
+            Content = "▶  " + Texts.Get("launcher.play"),
+        };
+        play.Click += (_, _) => Launch(game);
+        Themes.CutCorners(play, 12);
+        buttons.Children.Add(play);
+        buttons.Children.Add(new Border
+        {
+            Margin = new Thickness(12, 0, 0, 0),
+            Padding = new Thickness(20, 0, 20, 0),
+            BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF)),
+            Background = new SolidColorBrush(Color.FromArgb(0x4D, 0, 0, 0)),
+            Child = new TextBlock
+            {
+                Text = Texts.Get("launcher.gamesCount", _games.Count),
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+        info.Children.Add(buttons);
+        content.Children.Add(info);
+
+        Themes.CutCorners(content, 34);
+        return new Border { Margin = new Thickness(0, 6, 0, 18), Child = content };
+    }
+
     private static string GroupName(string key) => key.Length == 0 ? Texts.Get("launcher.other") : key;
 
     private Button FilterChip(string? key, string label)
@@ -352,6 +453,7 @@ public partial class LauncherWindow : Window
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
         };
+        if (Themes.Current.Layout == ThemeLayout.Hero) Themes.CutCorners(b, 8);
         if (active && Themes.Current.Glow) b.Effect = new DropShadowEffect { Color = Cyan, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 };
         b.Click += (_, _) =>
         {
@@ -488,16 +590,19 @@ public partial class LauncherWindow : Window
         // Chekka: barcha kartada bir xil, ingichka va tiniq (nursiz — DropShadow chiziqni xiralashtiradi)
         var border = new SolidColorBrush(TileBorder);
         // Rasm burchaklari ramkadan chiqmasin: ichki qism ham yumaloq kesiladi
-        var clip = new RectangleGeometry { RadiusX = 13, RadiusY = 13 };
+        var r = spec.Layout == ThemeLayout.Hero ? 0 : 13;
+        var clip = new RectangleGeometry { RadiusX = r, RadiusY = r };
         content.Clip = clip;
         content.SizeChanged += (_, e) => clip.Rect = new Rect(e.NewSize);
+        // Arena: burchaklar qiya kesiladi (ramka ham shu shaklda)
+        var angular = spec.Layout == ThemeLayout.Hero;
         var tile = new Border
         {
             Width = spec.TileWidth,
             Height = spec.TileHeight,
             Margin = spec.Compact ? new Thickness(0, 0, 16, 16) : new Thickness(0, 0, 22, 22),
-            CornerRadius = new CornerRadius(14),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(angular ? 0 : 14),
+            BorderThickness = new Thickness(angular ? 2 : 1),
             BorderBrush = border,
             Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
             SnapsToDevicePixels = true,
@@ -506,6 +611,7 @@ public partial class LauncherWindow : Window
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = game.Name,
         };
+        if (angular) Themes.CutCorners(tile, 18);
         tile.MouseEnter += (_, _) =>
         {
             overlay.Visibility = Visibility.Visible;

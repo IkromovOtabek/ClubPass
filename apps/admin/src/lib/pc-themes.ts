@@ -20,3 +20,7 @@ export function pcThemeVars(theme: PcTheme): CSSProperties {
     '--color-fuchsia-400': secondary,
   } as CSSProperties;
 }
+
+/** Arena shabloni: qarama-qarshi ikki burchagi qiya kesilgan shakl (`clip-path`) */
+export const ARENA_CLIP = (cut: number) =>
+  `polygon(0 0, calc(100% - ${cut}px) 0, 100% ${cut}px, 100% 100%, ${cut}px 100%, 0 calc(100% - ${cut}px))`;

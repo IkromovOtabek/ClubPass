@@ -12,6 +12,7 @@ import {
 import { useClub } from '@/lib/club';
 import { useClubMutation } from '@/lib/queries';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
+import { ARENA_CLIP } from '@/lib/pc-themes';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import { Card, CardHeader } from '@/components/ui';
@@ -92,6 +93,30 @@ function ThemeThumb({ theme, background }: { theme: PcTheme; background: string 
         </div>
         <div className="flex gap-1 overflow-hidden">
           {Array.from({ length: 7 }, (_, i) => tile(i + 1, 'w-[12%] shrink-0'))}
+        </div>
+      </div>
+    ),
+    hero: (
+      <div className="flex flex-col gap-1.5">
+        <div
+          className="h-7"
+          style={{
+            clipPath: ARENA_CLIP(5),
+            background: `linear-gradient(90deg, #000c 10%, transparent 70%), linear-gradient(120deg, ${spec.primary}aa, ${spec.secondary}aa)`,
+          }}
+        />
+        <div className="grid grid-cols-6 gap-1">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div
+              key={i}
+              style={{
+                aspectRatio: String(spec.tileRatio),
+                clipPath: ARENA_CLIP(3),
+                background: `linear-gradient(160deg, ${i % 2 ? spec.secondary : spec.primary}66, #0008)`,
+                boxShadow: i === 0 ? `inset 0 0 0 1px ${spec.primary}` : undefined,
+              }}
+            />
+          ))}
         </div>
       </div>
     ),

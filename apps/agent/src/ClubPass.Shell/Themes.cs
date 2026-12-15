@@ -14,6 +14,8 @@ internal enum ThemeLayout
     Sidebar,
     /// <summary>Tepada 3 ta tavsiya, pastda har guruh gorizontal qator</summary>
     Rows,
+    /// <summary>Tepada bitta keng banner, pastda filtr va qiya burchakli kartalar (Arena)</summary>
+    Hero,
 }
 
 /// <summary>Shablon ta'rifi — `packages/shared/src/pc-themes.ts` bilan bir xil</summary>
@@ -46,6 +48,7 @@ internal static class Themes
         ["library"] = new("library", ThemeLayout.Sidebar, Rgb(0x60A5FA), Rgb(0xA78BFA), false, 170, 2.0 / 3),
         ["showcase"] = new("showcase", ThemeLayout.Rows, Rgb(0xA855F7), Rgb(0xEC4899), true, 190, 2.0 / 3),
         ["minimal"] = new("minimal", ThemeLayout.Grid, Rgb(0xF1F5F9), Rgb(0x94A3B8), false, 150, 3.0 / 4),
+        ["arena"] = new("arena", ThemeLayout.Hero, Rgb(0xFF3B3B), Rgb(0xF59E0B), false, 180, 3.0 / 4),
     };
 
     private static readonly string[] Thawed =
@@ -87,6 +90,25 @@ internal static class Themes
             frame.GradientStops[^1].Color = next.Secondary;
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Arena: qarama-qarshi ikki burchagi qiya kesilgan shakl (o'lchamga moslanadi)</summary>
+    public static void CutCorners(FrameworkElement el, double cut)
+    {
+        el.SizeChanged += (_, e) =>
+        {
+            var (w, h) = (e.NewSize.Width, e.NewSize.Height);
+            var fig = new PathFigure { StartPoint = new Point(0, 0), IsClosed = true };
+            foreach (var p in new[]
+            {
+                new Point(w - cut, 0), new Point(w, cut), new Point(w, h),
+                new Point(cut, h), new Point(0, h - cut),
+            })
+            {
+                fig.Segments.Add(new LineSegment(p, false));
+            }
+            el.Clip = new PathGeometry([fig]);
+        };
     }
 
     public static Color WithAlpha(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);

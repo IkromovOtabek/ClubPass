@@ -3,7 +3,7 @@
  * joylashuvini va urg'u ranglarini belgilaydi; fon (`pcBackground`) alohida tanlanadi.
  * Windows agentida nusxasi: `ClubPass.Shell/Themes.cs` — ranglar bir xil bo'lsin.
  */
-export const PC_THEMES = ['neon', 'cinema', 'library', 'showcase', 'minimal'] as const;
+export const PC_THEMES = ['neon', 'cinema', 'library', 'showcase', 'minimal', 'arena'] as const;
 export type PcTheme = (typeof PC_THEMES)[number];
 export const DEFAULT_PC_THEME: PcTheme = 'neon';
 
@@ -12,8 +12,9 @@ export const DEFAULT_PC_THEME: PcTheme = 'neon';
  * - posters — katta 2:3 afishalar, orqada tanlangan o'yinning xira rasmi
  * - sidebar — chapda guruhlar ro'yxati, o'ngda ixcham to'r
  * - rows — tepada 3 ta katta tavsiya, pastda har guruh gorizontal qator
+ * - hero — tepada bitta keng banner (birinchi o'yin), pastda filtr va qiya burchakli kartalar
  */
-export type PcThemeLayout = 'grid' | 'posters' | 'sidebar' | 'rows';
+export type PcThemeLayout = 'grid' | 'posters' | 'sidebar' | 'rows' | 'hero';
 
 export interface PcThemeSpec {
   layout: PcThemeLayout;
@@ -67,6 +68,14 @@ export const PC_THEME_SPECS: Record<PcTheme, PcThemeSpec> = {
     secondary: '#94A3B8',
     glow: false,
     tileWidth: 150,
+    tileRatio: 3 / 4,
+  },
+  arena: {
+    layout: 'hero',
+    primary: '#FF3B3B',
+    secondary: '#F59E0B',
+    glow: false,
+    tileWidth: 180,
     tileRatio: 3 / 4,
   },
 };
