@@ -57,11 +57,19 @@ public partial class SessionWindow : Window
     private double _brightness = 100;
     private ChatView _chat = ChatView.Empty;
     private bool _chatSending;
+    /// <summary>To'laekran o'yin old planda — panel bosishni o'tkazadi va joyidan ko'chmaydi</summary>
+    private bool _gameMode;
+    /// <summary>O'yin paytida joylashtirish so'ralgan — o'yindan chiqilganda bajariladi</summary>
+    private bool _placePending;
 
     public SessionWindow()
     {
         InitializeComponent();
         SizeChanged += (_, _) => PlaceInCorner();
+        // O'yin ustida ko'rinmas panel bosishni ushlab, o'yinni yig'ib yubormasin (GameOverlay)
+        var gameWatch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        gameWatch.Tick += (_, _) => UpdateGameMode();
+        gameWatch.Start();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PlaceInCorner);
         // Texnik rejimda Pusk panelidagi tugma bosildi — panel eski joyida qaytadi
         StateChanged += (_, _) =>
@@ -352,9 +360,34 @@ public partial class SessionWindow : Window
         UpdateCart();
     }
 
+    /// <summary>
+    /// To'laekran o'yin old planda bo'lsa panel sichqoncha uchun "shaffof" bo'ladi: bosish o'yinga
+    /// o'tadi, panel fokus olmaydi va sudralmaydi. O'yindan chiqilganda (Win+D, Alt+Tab) odatdagidek.
+    /// </summary>
+    private void UpdateGameMode()
+    {
+        var game = IsVisible && GameOverlay.ForegroundIsFullscreenGame();
+        if (game == _gameMode) return;
+        _gameMode = game;
+        GameOverlay.SetClickThrough(new System.Windows.Interop.WindowInteropHelper(this).Handle, game);
+        if (!game && _placePending)
+        {
+            _placePending = false;
+            PlaceInCorner();
+        }
+    }
+
     public void PlaceInCorner()
     {
         if (WindowState == WindowState.Minimized) return;
+        // O'yin ekran rejimini almashtirganda (800×600) yoki panel o'lchami o'zgarganda Topmost oynani
+        // o'yin ustida ko'chirmaymiz: to'laekran o'yin fokusni yo'qotib yig'iladi, panel esa o'yin
+        // o'lchamidagi burchakda qolib ketardi. O'yindan chiqilganda joylashtiramiz.
+        if (_gameMode || GameOverlay.ForegroundIsFullscreenGame())
+        {
+            _placePending = true;
+            return;
+        }
         var area = SystemParameters.WorkArea;
         if (_closed)
         {

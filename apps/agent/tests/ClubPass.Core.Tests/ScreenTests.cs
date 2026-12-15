@@ -90,3 +90,32 @@ public class ScreenTests
     [Fact]
     public void noma_lum_kod_null() => Assert.Null(KeyMap.Find("Fn"));
 }
+
+public class GameFocusTests
+{
+    private static readonly GameFocus.Bounds Monitor = new(0, 0, 1920, 1080);
+
+    [Fact]
+    public void monitorni_qoplagan_begona_oyna_oyin() =>
+        Assert.True(GameFocus.IsFullscreenGame(true, "Valve001", new(0, 0, 1920, 1080), Monitor, false));
+
+    [Fact]
+    public void ramkali_oyna_monitordan_chiqib_turgan_ham_oyin() =>
+        Assert.True(GameFocus.IsFullscreenGame(true, "UnityWndClass", new(-8, -8, 1928, 1088), Monitor, false));
+
+    [Fact]
+    public void oddiy_oyna_oyin_emas() =>
+        Assert.False(GameFocus.IsFullscreenGame(true, "Notepad", new(100, 100, 900, 700), Monitor, false));
+
+    [Fact]
+    public void d3d_toliq_ekran_oynasi_kichik_bolsa_ham_oyin() =>
+        Assert.True(GameFocus.IsFullscreenGame(true, "Valve001", new(0, 0, 800, 600), Monitor, true));
+
+    [Fact]
+    public void clubpass_oynasi_va_ish_stoli_hisoblanmaydi()
+    {
+        Assert.False(GameFocus.IsFullscreenGame(false, "HwndWrapper", new(0, 0, 1920, 1080), Monitor, true));
+        Assert.False(GameFocus.IsFullscreenGame(true, "Progman", new(0, 0, 1920, 1080), Monitor, false));
+        Assert.False(GameFocus.IsFullscreenGame(true, "WorkerW", new(0, 0, 1920, 1080), Monitor, true));
+    }
+}
