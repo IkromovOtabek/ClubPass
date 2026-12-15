@@ -13,7 +13,7 @@ import { sniffImage } from '../clubs/club-assets.controller';
 import { neonCover, normalizeCover } from './game-cover';
 
 /** Avtomatik topilgan muqova manbasi (`Game.iconSource`) */
-export type CoverSource = 'STEAM' | 'STEAMGRIDDB' | 'AI' | 'NEON';
+export type CoverSource = 'STEAM' | 'STEAMGRIDDB' | 'WIKIPEDIA' | 'AI' | 'NEON';
 /** Admin qo'ygan rasm — avtomatik almashtirilmaydi */
 export const MANUAL_ICON_SOURCES = ['UPLOAD', 'URL'] as const;
 
@@ -26,6 +26,11 @@ const AI_TIMEOUT_MS = 120_000;
 const GOOD_COVER_MIN_W = 600;
 const PORTRAIT_MAX_RATIO = 0.8;
 const SGDB_API = 'https://www.steamgriddb.com/api/v2';
+const WIKI_API = 'https://en.wikipedia.org/w/api.php';
+/** Wikipedia so'rovlari orasidagi oraliq (anonim API tez so'rovlarni 429 bilan rad etadi) */
+const WIKI_GAP_MS = 1500;
+/** Wikipedia qutisi rasmi shundan tor bo'lsa — logo, muqova emas */
+const WIKI_MIN_W = 200;
 /** SteamGridDB tik muqova o'lchamlari (afzallik tartibida) */
 const SGDB_DIMENSIONS = '600x900,660x930,342x482';
 /** Avtomatik yugurish: API ishga tushgach shuncha kutadi (start yuklamasi o'tsin) */
@@ -63,15 +68,72 @@ export function isBetterCover(
   next: { source: CoverSource; dims: CoverDims },
 ): boolean {
   if (next.source === 'NEON') return false;
-  const real = (s: CoverSource) => s === 'STEAM' || s === 'STEAMGRIDDB';
-  if (!real(old.source))
-    return real(next.source) || (old.source === 'NEON' && next.source === 'AI');
-  if (!real(next.source)) return false;
+  if (!realCover(old.source))
+    return realCover(next.source) || (old.source === 'NEON' && next.source === 'AI');
+  if (!realCover(next.source)) return false;
   if (!old.dims) return isGoodCover(next.dims);
   const oldGood = isGoodCover(old.dims);
   const nextGood = isGoodCover(next.dims);
   if (oldGood !== nextGood) return nextGood;
   return nextGood && next.dims.w > old.dims.w;
+}
+
+/** Haqiqiy (o'yinning o'z) muqovasi — AI yoki neon emas */
+function realCover(s: CoverSource): boolean {
+  return s === 'STEAM' || s === 'STEAMGRIDDB' || s === 'WIKIPEDIA';
+}
+
+const ROMAN_OR_NUMBER = /^(\d+|i{1,3}|iv|v|vi{1,3}|ix|x)$/;
+
+function titleWords(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/**
+ * Wikipedia maqolasi shu o'yinmi. Sarlavhadagi aniqlashtirish ("(2005 video game)") tashlanadi.
+ * Mos: Steam qoidasi bo'yicha, yoki maqola so'zlari nomda bor va nomda bitta ortiqcha so'z
+ * ("Call of Duty 6: Modern Warfare 2" ↔ "Call of Duty: Modern Warfare 2"), yoki nom so'zlari maqolada
+ * bor va ortiqchasi ≤ 3 ta raqam bo'lmagan so'z ("Red Alert 2" ↔ "Command & Conquer: Red Alert 2").
+ */
+export function wikiTitleMatches(query: string, title: string): boolean {
+  const t = stripWikiQualifier(title);
+  if (steamNameMatches(query, t)) return true;
+  const q = titleWords(query);
+  const w = titleWords(t);
+  if (!q.length || !w.length) return false;
+  const qs = new Set(q);
+  const ws = new Set(w);
+  const missingInQuery = [...ws].filter((x) => !qs.has(x));
+  const extraInQuery = [...qs].filter((x) => !ws.has(x));
+  if (missingInQuery.length === 0 && extraInQuery.length <= 1 && ws.size >= 2) return true;
+  return (
+    extraInQuery.length === 0 &&
+    missingInQuery.length <= 3 &&
+    !missingInQuery.some((x) => ROMAN_OR_NUMBER.test(x))
+  );
+}
+
+/** Wikipedia qisqa tavsifi o'yin maqolasiniki ("2003 video game"), servis/seriya/kompaniya emas */
+export function isGameArticle(shortDesc: string): boolean {
+  return (
+    /\bgames?\b/i.test(shortDesc) &&
+    !/\b(service|company|engine|console|series|developer|publisher|franchise|distribution|list)\b/i.test(
+      shortDesc,
+    )
+  );
+}
+
+/** Maqola nomidan aniqlashtirish qavsi: "WALL-E (video game)" → "WALL-E" */
+function stripWikiQualifier(title: string): string {
+  return title.replace(/\s*\([^)]*\)\s*$/, '');
+}
+
+function wikiImage(p: { pageprops?: Record<string, string> }): string | undefined {
+  return p.pageprops?.page_image ?? p.pageprops?.page_image_free;
 }
 
 export interface SgdbGrid {
@@ -104,13 +166,15 @@ export function normTitle(s: string): string {
 }
 
 /**
- * Qidiruv uchun nomni tozalaydi: qavs ichidagi izoh ("(Infinity)") va oxiridagi versiya
- * ("1.6", "v1.24") tashlanadi — Steam'da "Counter-Strike" deb turadi.
+ * Qidiruv uchun nomni tozalaydi: qavs ichidagi izoh ("(Infinity)"), oxiridagi versiya
+ * ("1.6", "v1.24") va qayta nashr belgisi ("HD", "Remastered") tashlanadi — Steam'da "Counter-Strike" deb turadi.
  */
 export function cleanGameTitle(name: string): string {
   return name
     .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
     .replace(/\s+v?\d+(\.\d+)+\s*$/i, ' ')
+    // Qayta nashr belgisi — do'kon/maqola asl nom bilan turadi ("... Wolfenstein HD")
+    .replace(/\s+(HD|Remastered|GOTY|Deluxe)\s*$/i, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -128,7 +192,11 @@ export function steamNameMatches(query: string, candidate: string): boolean {
   if (!long.startsWith(short) || short.length / long.length < 0.6) return false;
   const rest = long.slice(short.length);
   // Raqam — davomi; faqat yil (Most Wanted 2005) qo'shimchasi bir xil o'yin
-  if (/^\d/.test(rest) && !/^(19|20)\d\d$/.test(rest)) return false;
+  const isYear = /^(19|20)\d\d$/.test(rest);
+  if (/^\d/.test(rest) && !isYear) return false;
+  // Qisqa (1–2 so'z) nomning davomi — ko'pincha boshqa o'yin (Battle Tanks ≠ Battle Tanks Online)
+  const shortRaw = a.length <= b.length ? query : candidate;
+  if (!isYear && shortRaw.split(/[^\p{L}\p{N}]+/u).filter(Boolean).length <= 2) return false;
   // Rim raqami ("ii", "iv") — so'z chegarasini asl nomdan tekshiramiz
   const longRaw = (a.length <= b.length ? candidate : query).toLowerCase();
   const tail =
@@ -150,7 +218,7 @@ export function steamNameMatches(query: string, candidate: string): boolean {
  * O'yin rasmlari agenti. Rasmi yo'q o'yinga muqova qo'yadi va avtomatik qo'yilgan past sifatli
  * rasmni (neon, AI, kichik yoki gorizontal) yaxshisiga almashtiradi. Manbalar sifat tartibida:
  * Steam 600×900 (yuqori sifatli, `_2x`) → SteamGridDB (`STEAMGRIDDB_API_KEY`) → Steam 600×900 / gorizontal sarlavha →
- * OpenAI (`OPENAI_API_KEY`) → neon. Admin havola bergan rasm (URL) va yuklagan rasm (UPLOAD)
+ * Wikipedia quti muqovasi (kalitsiz, eski o'yinlar) → OpenAI (`OPENAI_API_KEY`) → neon. Admin havola bergan rasm (URL) va yuklagan rasm (UPLOAD)
  * almashtirilmaydi — faqat yuklangani kichik dastur ikonkasi bo'lsa (`isTinyIcon`) haqiqiy muqova qo'yiladi. Natija `ClubAsset` (GAME_ICON); ish fonda, klub uchun bir vaqtda bitta yugurish.
  */
 @Injectable()
@@ -387,7 +455,7 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Nom bo'yicha eng yaxshi muqova (kesh → Steam (yuqori sifat) → SteamGridDB → Steam → AI → neon) */
+  /** Nom bo'yicha eng yaxshi muqova (kesh → Steam (yuqori sifat) → SteamGridDB → Steam → Wikipedia → AI → neon) */
   async coverFor(name: string): Promise<{ data: Buffer; source: CoverSource }> {
     const online = this.config.get('GAME_ICON_ONLINE', { infer: true }) === 'true';
     if (!online) return { data: await neonCover(name), source: 'NEON' };
@@ -426,6 +494,8 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     if (grid) return { data: grid, source: 'STEAMGRIDDB' };
     const steam = appId ? await this.fromSteamFallback(appId).catch(warn('Steam rasmi')) : null;
     if (steam) return { data: steam, source: 'STEAM' };
+    const wiki = await this.fromWikipedia(name).catch(warn('Wikipedia'));
+    if (wiki) return { data: wiki, source: 'WIKIPEDIA' };
     const ai = await this.fromOpenAi(name).catch(warn('AI rasm'));
     if (ai) return { data: ai, source: 'AI' };
     return null;
@@ -539,6 +609,94 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     return best ? this.download(best.url) : null;
   }
 
+  // ---------------- Wikipedia ----------------
+
+  private wikiNext = 0;
+
+  /** Wikipedia API (kalitsiz); so'rovlar ketma-ket, WIKI_GAP_MS oraliq bilan */
+  private async wiki<T>(params: Record<string, string>, retry = true): Promise<T> {
+    const wait = this.wikiNext - Date.now();
+    this.wikiNext = Math.max(Date.now(), this.wikiNext) + WIKI_GAP_MS;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const qs = new URLSearchParams({ action: 'query', format: 'json', ...params });
+    const res = await fetch(WIKI_API + '?' + qs.toString(), {
+      headers: { 'User-Agent': 'ClubPass/1.0 (game cover lookup)' },
+      signal: AbortSignal.timeout(STEAM_TIMEOUT_MS),
+    });
+    // Tez so'rovlar cheklovi — bir marta kutib qayta urinadi (Retry-After, ≤ 30 s)
+    if (res.status === 429 && retry) {
+      const sec = Math.min(30, Math.max(5, Number(res.headers.get('retry-after')) || 10));
+      this.wikiNext = Math.max(this.wikiNext, Date.now() + sec * 1000);
+      return this.wiki<T>(params, false);
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return (await res.json()) as T;
+  }
+
+  /**
+   * Eski/Steam'da yo'q o'yinlar uchun: ingliz Wikipedia'dagi maqolaning quti muqovasi (infobox,
+   * odatda ~256×360). Faqat o'yin haqidagi va nomi mos maqola; tor yoki gorizontal rasm (logo) olinmaydi.
+   */
+  private async fromWikipedia(name: string): Promise<Buffer | null> {
+    const term = cleanGameTitle(name) || name;
+    type Page = { title: string; index?: number; pageprops?: Record<string, string> };
+    type PagesReply = { query?: { pages?: Record<string, Page> } };
+    const props = { prop: 'pageprops', ppprop: 'page_image|page_image_free|wikibase-shortdesc' };
+    const games = (r: PagesReply) =>
+      Object.values(r.query?.pages ?? {})
+        .filter((p) => isGameArticle(p.pageprops?.['wikibase-shortdesc'] ?? ''))
+        .filter((p) => wikiTitleMatches(term, p.title))
+        .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    // 1) Aniq maqola ("Will Rock", "WALL-E (video game)"), 2) topilmasa — qidiruv
+    let pages = games(
+      await this.wiki<PagesReply>({
+        titles: `${term}|${term} (video game)`,
+        redirects: '1',
+        ...props,
+      }),
+    );
+    if (!pages.some(wikiImage)) {
+      const found = games(
+        await this.wiki<PagesReply>({
+          generator: 'search',
+          gsrsearch: term,
+          gsrlimit: '10',
+          ...props,
+        }),
+      );
+      // Aniq nom ustun (qidiruv birinchi bo'lib mashhurroq qismni berishi mumkin)
+      const exact = (p: Page) => normTitle(stripWikiQualifier(p.title)) === normTitle(term);
+      pages = [...found.filter(exact), ...found.filter((p) => !exact(p))];
+    }
+    const files = [...new Set(pages.map(wikiImage).filter((f): f is string => !!f))].slice(0, 4);
+    if (!files.length) return null;
+    type Info = { url: string; width: number; height: number };
+    type InfoReply = {
+      query?: {
+        normalized?: { from: string; to: string }[];
+        pages?: Record<string, { title: string; imageinfo?: Info[] }>;
+      };
+    };
+    const info = await this.wiki<InfoReply>({
+      titles: files.map((f) => 'File:' + f).join('|'),
+      prop: 'imageinfo',
+      iiprop: 'url|size',
+    });
+    const byTitle = new Map(
+      Object.values(info.query?.pages ?? {}).map((p) => [p.title, p.imageinfo?.[0]]),
+    );
+    const norm = new Map((info.query?.normalized ?? []).map((n) => [n.from, n.to]));
+    // Maqolalar tartibida birinchi tik muqova (gorizontal logo — keyingisi)
+    for (const f of files) {
+      const img = byTitle.get(norm.get('File:' + f) ?? 'File:' + f);
+      if (img && img.width >= WIKI_MIN_W && img.height > img.width) {
+        const data = await this.download(img.url);
+        if (data) return data;
+      }
+    }
+    return null;
+  }
+
   private async download(url: string): Promise<Buffer | null> {
     if (!/^https:\/\//.test(url)) return null;
     const res = await fetch(url, { signal: AbortSignal.timeout(STEAM_TIMEOUT_MS) });
@@ -597,7 +755,7 @@ function legacyCacheKey(name: string): string {
 }
 
 function isCoverSource(v: string | null): v is CoverSource {
-  return v === 'STEAM' || v === 'STEAMGRIDDB' || v === 'AI' || v === 'NEON';
+  return v === 'STEAM' || v === 'STEAMGRIDDB' || v === 'WIKIPEDIA' || v === 'AI' || v === 'NEON';
 }
 
 /** Rasm o'lchami (o'qilmasa null) */

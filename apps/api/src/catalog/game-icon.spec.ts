@@ -1,9 +1,11 @@
 import {
   cleanGameTitle,
   isBetterCover,
+  isGameArticle,
   isGoodCover,
   pickGrid,
   steamNameMatches,
+  wikiTitleMatches,
 } from './game-icon.service';
 import { newGamesFrom } from '../programs/game-auto-import.service';
 import { Jimp, JimpMime } from 'jimp';
@@ -14,6 +16,7 @@ describe("O'yin rasmi — Steam nomini moslash", () => {
     expect(cleanGameTitle('Counter-Strike 1.6 (Infinity)')).toBe('Counter-Strike');
     expect(cleanGameTitle('WarCraft III: Frozen Throne 1.24')).toBe('WarCraft III: Frozen Throne');
     expect(cleanGameTitle('Far Cry 4')).toBe('Far Cry 4');
+    expect(cleanGameTitle('Return to Castle Wolfenstein HD')).toBe('Return to Castle Wolfenstein');
   });
 
   it('teng yoki yaqin nom mos, boshqa o‘yin emas', () => {
@@ -21,6 +24,8 @@ describe("O'yin rasmi — Steam nomini moslash", () => {
     expect(steamNameMatches('Grand Theft Auto V', 'Grand Theft Auto V Legacy')).toBe(true);
     expect(steamNameMatches('Far Cry', 'Far Cry 2: Fortune’s Edition')).toBe(false);
     expect(steamNameMatches('Dota 2', 'Dota Underlords')).toBe(false);
+    expect(steamNameMatches('Battle Tanks', 'Battle Tanks Online')).toBe(false);
+    expect(steamNameMatches('Golf vs Zombies', 'Golf VS Zombies')).toBe(true);
     expect(steamNameMatches('Counter-Strike', 'Counter-Strike 2')).toBe(false);
     expect(steamNameMatches('Assassin’s Creed', 'Assassin’s Creed II')).toBe(false);
     expect(steamNameMatches('Need for Speed: Most Wanted', 'Need for Speed Most Wanted 2005')).toBe(
@@ -140,5 +145,44 @@ describe('O‘yin rasmlari agenti — sifatni solishtirish', () => {
       ])?.url,
     ).toBe(u('best'));
     expect(pickGrid([{ url: u('wide'), width: 920, height: 430 }])).toBeNull();
+  });
+});
+
+describe("O'yin rasmi — Wikipedia maqolasini moslash", () => {
+  it('aniqlashtirish, qism raqami va seriya nomi hisobga olinadi', () => {
+    expect(wikiTitleMatches('WALL-E', 'WALL-E (video game)')).toBe(true);
+    expect(wikiTitleMatches('FIFA 07', 'FIFA 07')).toBe(true);
+    expect(
+      wikiTitleMatches('Call of Duty 6: Modern Warfare 2', 'Call of Duty: Modern Warfare 2'),
+    ).toBe(true);
+    expect(wikiTitleMatches('Red Alert 2', 'Command & Conquer: Red Alert 2')).toBe(true);
+    expect(wikiTitleMatches('WarCraft III: Frozen Throne', 'Warcraft III: The Frozen Throne')).toBe(
+      true,
+    );
+    expect(wikiTitleMatches('WarCraft III', 'Warcraft III: Reign of Chaos')).toBe(true);
+  });
+
+  it('boshqa qism yoki boshqa o‘yin mos emas', () => {
+    expect(
+      wikiTitleMatches(
+        'Call of Duty 8: Modern Warfare 3',
+        'Call of Duty: Modern Warfare III (2023 video game)',
+      ),
+    ).toBe(false);
+    expect(
+      wikiTitleMatches('Call of Duty 6: Modern Warfare 2', 'Call of Duty 4: Modern Warfare'),
+    ).toBe(false);
+    expect(wikiTitleMatches('Battle Tanks', 'Tank (video game)')).toBe(false);
+    expect(wikiTitleMatches('Red Alert 2', 'Command & Conquer: Red Alert 3')).toBe(false);
+    expect(wikiTitleMatches('Far Cry', 'Far Cry 2')).toBe(false);
+  });
+
+  it('faqat o‘yin maqolasi', () => {
+    expect(isGameArticle('2003 video game')).toBe(true);
+    expect(isGameArticle('Platform video game')).toBe(true);
+    expect(isGameArticle('2003 video game expansion')).toBe(true);
+    expect(isGameArticle('Video game digital distribution service')).toBe(false);
+    expect(isGameArticle('Video game series')).toBe(false);
+    expect(isGameArticle('2008 film by Eric Darnell')).toBe(false);
   });
 });
