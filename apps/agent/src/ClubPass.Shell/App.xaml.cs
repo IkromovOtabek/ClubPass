@@ -123,6 +123,7 @@ public partial class App : Application
         {
             if (_lock.IsVisible && _pin is null) _lock.BringToFront();
             _remoteBadge?.BringToFront();
+            Taskbar.Enforce();
         };
         keepOnTop.Start();
     }
@@ -152,6 +153,8 @@ public partial class App : Application
         }
         // Texnik rejimdan chiqildi — ochilgan Windows ish stolini (explorer) yopamiz
         var leftTechMode = _wasTechMode && !techMode;
+        // Pusk paneli faqat texnik rejimda (admin uchun haqiqiy ish stoli) ko'rinadi
+        Taskbar.SetHidden(!techMode);
         if (leftTechMode) KillExplorer();
         _wasTechMode = techMode;
 
@@ -237,6 +240,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         QuickSettings.Reset();
+        Taskbar.SetHidden(false);
         _screen?.Dispose();
         _hook?.Dispose();
         _single?.Dispose();

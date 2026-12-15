@@ -72,11 +72,11 @@ public partial class LauncherWindow : Window
     /// <summary>Ish stoli sifatida — boshqa oynalar ostida, butun ekranda</summary>
     public void Cover()
     {
-        var area = SystemParameters.WorkArea;
-        Left = area.Left;
-        Top = area.Top;
-        Width = area.Width;
-        Height = area.Height;
+        // Butun ekran (WorkArea emas): Pusk paneli yashirilsa ham uning joyi bo'sh qolmasin
+        Left = 0;
+        Top = 0;
+        Width = SystemParameters.PrimaryScreenWidth;
+        Height = SystemParameters.PrimaryScreenHeight;
     }
 
     /// <summary>Guruhlar katalog tartibida; guruhsizlar oxirida "Boshqa"</summary>
