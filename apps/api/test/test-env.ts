@@ -35,6 +35,8 @@ export function testEnv(): Record<string, string> {
     // O'yin rasmlari testlarda Steam/OpenAI'ga chiqmaydi — faqat neon muqova
     GAME_ICON_ONLINE: 'false',
     GAME_AUTO_IMPORT: 'false',
+    // Rasmlar agenti testda o'zi ishga tushmaydi (autoImproveAll qo'lda chaqiriladi)
+    GAME_ICONS_AUTO_HOURS: '0',
     JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
     TELEGRAM_BOT_TOKEN: TEST_BOT_TOKEN,
     // Testlarda Telegram'ga ulanilmaydi (dev .env'da polling yoqilgan bo'lsa ham)

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ClubStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
 import { Jimp } from 'jimp';
@@ -27,6 +28,10 @@ const PORTRAIT_MAX_RATIO = 0.8;
 const SGDB_API = 'https://www.steamgriddb.com/api/v2';
 /** SteamGridDB tik muqova o'lchamlari (afzallik tartibida) */
 const SGDB_DIMENSIONS = '600x900,660x930,342x482';
+/** Avtomatik yugurish: API ishga tushgach shuncha kutadi (start yuklamasi o'tsin) */
+const AUTO_FIRST_DELAY_MS = 2 * 60_000;
+/** Bir nechta API instansiyasida ham bir oraliqda bitta yugurish */
+const AUTO_LOCK_KEY = 'gameicons:auto';
 
 export interface CoverDims {
   w: number;
@@ -138,9 +143,10 @@ export function steamNameMatches(query: string, candidate: string): boolean {
  * almashtirilmaydi. Natija `ClubAsset` (GAME_ICON); ish fonda, klub uchun bir vaqtda bitta yugurish.
  */
 @Injectable()
-export class GameIconService {
+export class GameIconService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(GameIconService.name);
   private readonly running = new Map<string, Promise<number>>();
+  private timers: NodeJS.Timeout[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -148,6 +154,65 @@ export class GameIconService {
     private readonly config: ConfigService<Env, true>,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
+
+  /** Rasmlar agenti tugmasiz ham ishlaydi: ishga tushgach 2 daqiqada, keyin har GAME_ICONS_AUTO_HOURS soatda */
+  onModuleInit(): void {
+    const hours = this.config.get('GAME_ICONS_AUTO_HOURS', { infer: true });
+    if (!hours) return;
+    const run = () =>
+      void this.autoImproveAll(Math.round(hours * 3600)).catch((err: unknown) =>
+        this.logger.warn("O'yin rasmlari (avtomatik): " + (err as Error).message),
+      );
+    const first = setTimeout(run, AUTO_FIRST_DELAY_MS);
+    const every = setInterval(run, hours * 3600_000);
+    first.unref();
+    every.unref();
+    this.timers = [first, every];
+  }
+
+  onModuleDestroy(): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  /**
+   * Tekshirish kerak bo'lgan o'yinlari bor klublarda rasmlarni qo'yadi/yaxshilaydi: rasmsiz, manbasi
+   * aniqlanmagan (eski) yoki avtomatik past sifatli (neon/AI). Admin qo'ygani (UPLOAD/URL) va yaxshi
+   * Steam muqovasi tegilmaydi. Redis qulfi (`lockSec`) — oraliqda bir marta. Nechta klub ko'rilganini qaytaradi.
+   */
+  async autoImproveAll(lockSec: number): Promise<number> {
+    const locked = await this.redis.set(AUTO_LOCK_KEY, '1', 'EX', Math.max(60, lockSec - 60), 'NX');
+    if (locked !== 'OK') return 0;
+    const clubs = await this.prisma.club.findMany({
+      where: {
+        status: { not: ClubStatus.SUSPENDED },
+        games: {
+          some: {
+            OR: [
+              { iconUrl: null },
+              { iconSource: null },
+              { iconSource: { in: ['NEON', 'AI'] satisfies CoverSource[] } },
+            ],
+          },
+        },
+      },
+      select: { id: true },
+    });
+    let changed = 0;
+    for (const c of clubs) {
+      try {
+        changed += await this.improve(c.id);
+      } catch (err) {
+        this.logger.warn(`O'yin rasmlari (klub ${c.id}): ${(err as Error).message}`);
+      }
+    }
+    if (clubs.length) {
+      this.logger.log(
+        `O'yin rasmlari avtomatik: ${clubs.length} klub, ${changed} ta rasm yangilandi`,
+      );
+    }
+    return clubs.length;
+  }
 
   /** Fonda ishga tushiradi (javobni kutmaydi) */
   fillMissingInBackground(clubId: string): void {

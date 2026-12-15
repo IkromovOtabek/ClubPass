@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import { Jimp, JimpMime } from 'jimp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { GameIconService } from '../src/catalog/game-icon.service';
+import { REDIS } from '../src/infra/infra.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { setupApp } from '../src/setup-app';
 import { createClubWithStaff } from './factories';
@@ -169,5 +171,38 @@ describe("O'yin rasmlari — istalgan format va avtomatik muqova (e2e)", () => {
       missing: 0,
       checked: 1,
     });
+  });
+
+  it("rasmlar agenti tugmasiz: eski/rasmsiz o'yinlar ko'riladi, admin havolasi tegilmaydi, oraliqda bir marta", async () => {
+    const { club } = await login('OWNER');
+    const redis = app.get<import('ioredis').default>(REDIS);
+    await redis.del('gameicons:auto');
+    const [bare, linked] = await Promise.all([
+      prisma.game.create({ data: { clubId: club.id, name: 'Avto sinov', exePath: 'C:\\a.exe' } }),
+      prisma.game.create({
+        data: {
+          clubId: club.id,
+          name: 'Havola sinov',
+          exePath: 'C:\\b.exe',
+          iconUrl: 'https://example.com/cover.jpg',
+        },
+      }),
+    ]);
+    const icons = app.get(GameIconService);
+    expect(await icons.autoImproveAll(3600)).toBeGreaterThanOrEqual(1);
+    const after = await prisma.game.findMany({
+      where: { id: { in: [bare.id, linked.id] } },
+      select: { id: true, iconUrl: true, iconSource: true },
+    });
+    const byId = new Map(after.map((g) => [g.id, g]));
+    expect(byId.get(bare.id)?.iconSource).toBe('NEON');
+    expect(byId.get(bare.id)?.iconUrl).toMatch(/^asset:/);
+    expect(byId.get(linked.id)).toMatchObject({
+      iconUrl: 'https://example.com/cover.jpg',
+      iconSource: 'URL',
+    });
+    // Qulf — shu oraliqda ikkinchi marta yugurmaydi
+    expect(await icons.autoImproveAll(3600)).toBe(0);
+    await redis.del('gameicons:auto');
   });
 });

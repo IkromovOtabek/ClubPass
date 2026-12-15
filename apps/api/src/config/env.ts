@@ -38,6 +38,8 @@ const envSchema = z.object({
   GAME_ICON_ONLINE: z.enum(['true', 'false']).default('true'),
   /** Agent ulanganda o'yinlarni avtomatik skanerlab katalogga (nofaol) qo'shish */
   GAME_AUTO_IMPORT: z.enum(['true', 'false']).default('true'),
+  /** Rasmlar agenti avtomatik: ishga tushgach 2 daqiqada, keyin har N soatda (0 — faqat panel tugmasi) */
+  GAME_ICONS_AUTO_HOURS: z.coerce.number().min(0).max(168).default(24),
   OPENAI_API_KEY: z.string().min(1).optional(),
   /** SteamGridDB (https://www.steamgriddb.com/profile/preferences/api) — tik o'yin muqovalari; bo'lmasa faqat Steam */
   STEAMGRIDDB_API_KEY: z.string().min(1).optional(),
