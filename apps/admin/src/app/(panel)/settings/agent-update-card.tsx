@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import {
   compareVersions,
   type AgentUpdateOverview,
@@ -17,6 +17,26 @@ import { Badge, Button, Card, CardHeader } from '@/components/ui';
 
 /** Avto-yangilashni biladigan birinchi versiya — undan eskisi bir marta qo'lda yangilanadi */
 const AUTO_UPDATE_SINCE = '0.1.5';
+/** Bosilgandan keyin agent birinchi holatni yuborguncha kutish (sekundlar ichida keladi) */
+const REQUEST_PENDING_MS = 2 * 60_000;
+/** Shundan uzoq "jarayonda" qolgan holat osilib qolgan deb hisoblanadi — loader to'xtaydi */
+const STATE_STALE_MS = 15 * 60_000;
+
+/** O'rnatilgach agent yangi versiya bilan qayta ulanadi — eski holat endi ko'rsatilmaydi */
+function currentUpdate(pc: AgentUpdatePcView) {
+  return pc.update && compareVersions(pc.agentVersion, pc.update.version) < 0 ? pc.update : null;
+}
+
+/**
+ * Yangilash jarayondami: agent holati (kutmoqda/yuklanmoqda/o'rnatilmoqda) yoki endigina
+ * bosilgan va holat hali kelmagan. Tugaguncha tugma loader bilan turadi — qayta bosilmaydi.
+ */
+function updatePending(pc: AgentUpdatePcView, requestedAt: number | undefined, now: number) {
+  if (!pc.outdated) return false;
+  const u = currentUpdate(pc);
+  if (u) return u.state !== 'FAILED' && now - Date.parse(u.at) < STATE_STALE_MS;
+  return requestedAt !== undefined && now - requestedAt < REQUEST_PENDING_MS;
+}
 
 /** Kompyuterlardagi agent versiyasi va masofadan yangilash (boshlash — faqat egasi). */
 export function AgentUpdateCard() {
@@ -25,20 +45,33 @@ export function AgentUpdateCard() {
   const toast = useToast();
   const owner = club.role === 'OWNER';
   const [busy, setBusy] = useState<string | null>(null);
+  /** pcId → bosilgan vaqt (agent holati kelguncha loader ko'rsatish uchun) */
+  const [requested, setRequested] = useState<Record<string, number>>({});
   const key = clubKey(club.id, 'agent-update');
   const q = useQuery({
     queryKey: key,
     queryFn: () => api<AgentUpdateOverview>(base + '/agent-update'),
-    refetchInterval: 15_000,
+    // Jarayon ketayotganda holat tezroq yangilanadi
+    refetchInterval: (query) => {
+      const d = query.state.data;
+      const now = Date.now();
+      return d?.pcs.some((p) => updatePending(p, requested[p.pcId], now)) ? 3_000 : 15_000;
+    },
   });
 
   const start = async (pcIds?: string[]) => {
     setBusy(pcIds?.[0] ?? 'all');
+    const targets = pcIds ?? q.data?.pcs.filter((p) => p.outdated && p.online).map((p) => p.pcId);
     try {
       const r = await api<AgentUpdateResult>(base + '/agent-update', {
         method: 'POST',
         body: pcIds ? { pcIds } : {},
       });
+      const at = Date.now();
+      setRequested((prev) => ({
+        ...prev,
+        ...Object.fromEntries((targets ?? []).map((id) => [id, at])),
+      }));
       toast(t('agentUpd.started', { sent: r.sent, queued: r.queued }));
       await qc.invalidateQueries({ queryKey: key });
     } catch (err) {
@@ -52,6 +85,14 @@ export function AgentUpdateCard() {
   const latest = data?.latest ?? null;
   const outdated = data?.pcs.filter((p) => p.outdated) ?? [];
   const legacy = outdated.some((p) => compareVersions(p.agentVersion, AUTO_UPDATE_SINCE) < 0);
+  // Oxirgi so'rov vaqti — jarayonda har 3 s yangilanadi (render'da Date.now() chaqirilmaydi)
+  const now = q.dataUpdatedAt;
+  const pending = new Set(
+    outdated.filter((p) => updatePending(p, requested[p.pcId], now)).map((p) => p.pcId),
+  );
+  // Onlayn eskirganlarning hammasi jarayonda — «Hammasini yangilash» ham loader bilan
+  const onlineOutdated = outdated.filter((p) => p.online);
+  const allPending = pending.size > 0 && onlineOutdated.every((p) => pending.has(p.pcId));
 
   return (
     <Card>
@@ -75,11 +116,11 @@ export function AgentUpdateCard() {
             </div>
             {owner && outdated.length > 0 && (
               <Button
-                loading={busy === 'all'}
-                disabled={busy !== null}
+                loading={busy === 'all' || allPending}
+                disabled={busy !== null || allPending}
                 onClick={() => void start()}
               >
-                {t('agentUpd.updateAll')}
+                {allPending ? t('agentUpd.updating') : t('agentUpd.updateAll')}
               </Button>
             )}
           </div>
@@ -109,6 +150,7 @@ export function AgentUpdateCard() {
                     pc={p}
                     canUpdate={owner && Boolean(latest)}
                     busy={busy === p.pcId}
+                    pending={pending.has(p.pcId)}
                     disabled={busy !== null}
                     onUpdate={() => void start([p.pcId])}
                   />
@@ -126,18 +168,18 @@ function PcRow({
   pc,
   canUpdate,
   busy,
+  pending,
   disabled,
   onUpdate,
 }: {
   pc: AgentUpdatePcView;
   canUpdate: boolean;
   busy: boolean;
+  pending: boolean;
   disabled: boolean;
   onUpdate: () => void;
 }) {
-  // O'rnatilgach agent yangi versiya bilan qayta ulanadi — eski holat endi ko'rsatilmaydi
-  const update =
-    pc.update && compareVersions(pc.agentVersion, pc.update.version) < 0 ? pc.update : null;
+  const update = currentUpdate(pc);
   return (
     <tr>
       <td className="px-3 py-2">
@@ -169,10 +211,26 @@ function PcRow({
         )}
       </td>
       <td className="px-3 py-2 text-right">
-        {canUpdate && pc.outdated && pc.online && (
-          <Button size="sm" variant="outline" loading={busy} disabled={disabled} onClick={onUpdate}>
-            {t('agentUpd.update')}
-          </Button>
+        {pending ? (
+          // O'rnatishda agent qayta ishga tushadi (oflayn ko'rinadi) — loader baribir turadi
+          <span className="text-primary inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {update ? t(('agentUpd.state.' + update.state) as TextKey) : t('agentUpd.updating')}
+          </span>
+        ) : (
+          canUpdate &&
+          pc.outdated &&
+          pc.online && (
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy}
+              disabled={disabled}
+              onClick={onUpdate}
+            >
+              {t('agentUpd.update')}
+            </Button>
+          )
         )}
       </td>
     </tr>

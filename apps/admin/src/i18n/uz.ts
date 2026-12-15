@@ -1397,6 +1397,7 @@ export const uz = {
   'audit.action.cameras.probe': 'Kamera ulanishi tekshirildi',
   'audit.action.cameras.discover': 'Kameralar qidirildi',
   'audit.action.cameras.reorder': 'Kameralar tartibi',
+  'agentUpd.updating': 'Yangilanmoqda…',
   'agentUpd.title': 'Agentlar versiyasi',
   'agentUpd.hint':
     "Kompyuterlardagi ClubPass dasturi. Yangilash mijoz o'tirmagan paytda bajariladi, kalit va sozlamalar saqlanadi.",

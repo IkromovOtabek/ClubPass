@@ -1391,6 +1391,7 @@ export const ru: Dictionary = {
   'audit.action.cameras.probe': 'Проверка подключения камеры',
   'audit.action.cameras.discover': 'Поиск камер',
   'audit.action.cameras.reorder': 'Порядок камер',
+  'agentUpd.updating': 'Обновляется…',
   'agentUpd.title': 'Версии агентов',
   'agentUpd.hint':
     'Программа ClubPass на компьютерах. Обновление выполняется, когда за ПК нет клиента; ключ и настройки сохраняются.',
