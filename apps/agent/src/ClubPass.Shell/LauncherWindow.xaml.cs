@@ -720,7 +720,9 @@ public partial class LauncherWindow : Window
                 {
                     var h = p.MainWindowHandle;
                     if (h == IntPtr.Zero) continue;
-                    var path = p.MainModule?.FileName;
+                    // MainModule anti-cheat (EAC/BattlEye) yoki admin huquqli o'yinda "Access denied" beradi —
+                    // shunda o'yin topilmay, ikkinchi nusxasi ochilib qolardi (boshidan). Limited so'rov bunda ham ishlaydi.
+                    var path = ImagePath(p.Id);
                     if (path is not null && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase))
                         continue;
                     AllowSetForegroundWindow(-1);
@@ -756,16 +758,25 @@ public partial class LauncherWindow : Window
         _showingDesktop = true;
         var fg = GetForegroundWindow();
         var self = (uint)Environment.ProcessId;
+        // Alt+Tab kabi: avval fokusni o'zimizga olamiz — to'laekran o'yin fokusni yo'qotganini o'zi
+        // sezib, o'zini to'g'ri yig'adi va ekran rejimini qaytaradi (o'yinlar shu yo'lni yaxshi biladi).
+        // Tashqaridan SW_MINIMIZE va rejimni majburan almashtirish ba'zi o'yinlarni qayta yuklab,
+        // boshidan boshlatardi.
+        Cover();
+        Activate();
         Task.Run(() =>
         {
             try
             {
                 if (fg != IntPtr.Zero && GetWindowThreadProcessId(fg, out var pid) != 0 && pid != self)
                 {
-                    ShowWindowAsync(fg, SwMinimize);
-                    // To'laekran o'yin rejimni o'zi qaytarishi uchun qisqa kutish (~1 s)
-                    for (var i = 0; i < 10 && QuickSettings.NeedsDesktopDisplay(); i++) Thread.Sleep(100);
+                    Thread.Sleep(300);
+                    // Oynali/borderless o'yin o'zi yig'ilmaydi — fokussiz yig'amiz (faollashtirmasdan)
+                    if (IsWindow(fg) && !IsIconic(fg)) ShowWindowAsync(fg, SwShowMinNoActive);
+                    // To'laekran o'yin rejimni o'zi qaytarishi uchun kutamiz (~2 s)
+                    for (var i = 0; i < 20 && QuickSettings.NeedsDesktopDisplay(); i++) Thread.Sleep(100);
                 }
+                // O'yin baribir qaytarmagan bo'lsa (eski 800×600 o'yinlar) — oxirgi chora
                 QuickSettings.RestoreDesktopDisplay();
             }
             catch (Exception)
@@ -784,7 +795,44 @@ public partial class LauncherWindow : Window
         });
     }
 
-    private const int SwRestore = 9, SwMinimize = 6;
+    /// <summary>Jarayon exe yo'li (PROCESS_QUERY_LIMITED_INFORMATION — himoyalangan jarayonlarda ham) yoki null</summary>
+    private static string? ImagePath(int pid)
+    {
+        var h = OpenProcess(ProcessQueryLimitedInformation, false, (uint)pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            Span<char> buffer = stackalloc char[1024];
+            var size = (uint)buffer.Length;
+            return QueryFullProcessImageName(h, 0, ref System.Runtime.InteropServices.MemoryMarshal.GetReference(buffer), ref size)
+                ? new string(buffer[..(int)size])
+                : null;
+        }
+        finally
+        {
+            CloseHandle(h);
+        }
+    }
+
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int SwShowMinNoActive = 7;
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial IntPtr OpenProcess(uint access, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] bool inherit, uint pid);
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageName(IntPtr process, uint flags, ref char name, ref uint size);
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool CloseHandle(IntPtr handle);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool IsWindow(IntPtr hWnd);
+
+    private const int SwRestore = 9;
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     private static partial IntPtr GetForegroundWindow();
