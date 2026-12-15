@@ -235,11 +235,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     // Kompyuter ekrani oqimi holati (agentdan)
     socket.on(ServerToAdminEvent.ScreenStatus, (s: ScreenStatusChangedPayload) => {
       if (s.clubId !== clubId) return;
-      qc.setQueryData(clubKey(clubId, 'screenStatus', s.pcId), {
+      const key = clubKey(clubId, 'screenStatus', s.pcId);
+      const now = Date.now();
+      // Oxirgi xato keyingi starting/live holatlarida ham saqlanadi: ffmpeg qayta-qayta yiqilsa
+      // panel uni ko'rsata olsin (aks holda xato bir lahzada almashib ketadi)
+      const prev = qc.getQueryData<{ lastError?: unknown }>(key);
+      qc.setQueryData(key, {
         state: s.state,
         error: s.error ?? null,
         message: s.message ?? null,
-        at: Date.now(),
+        at: now,
+        lastError:
+          s.state === 'error'
+            ? { error: s.error ?? null, message: s.message ?? null, at: now }
+            : (prev?.lastError ?? null),
       });
     });
 

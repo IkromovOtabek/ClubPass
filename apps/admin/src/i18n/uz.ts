@@ -1556,6 +1556,7 @@ export const uz = {
   'screen.controlLost': 'Boshqaruv tugadi: boshqa xodim boshqaryapti yoki ulanish uzildi',
   'screen.err.FFMPEG_MISSING': 'Kompyuterda ffmpeg topilmadi — agentni yangilang',
   'screen.err.NO_SHELL': 'Kompyuterda ClubPass ekrani ishlamayapti (foydalanuvchi kirmagan)',
+  'screen.unstable': 'Oqim uzilib qolyapti',
   'screen.err.CAPTURE': 'Ekranni yozib bo‘lmadi',
   'audit.action.programs.screenshot': 'Kompyuter ekrani rasmi olindi',
   'nav.cameras': 'Kameralar',

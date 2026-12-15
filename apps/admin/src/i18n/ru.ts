@@ -1549,6 +1549,7 @@ export const ru: Dictionary = {
   'screen.controlLost': 'Управление завершено: управляет другой сотрудник или связь прервалась',
   'screen.err.FFMPEG_MISSING': 'На компьютере не найден ffmpeg — обновите агент',
   'screen.err.NO_SHELL': 'Экран ClubPass на компьютере не запущен (пользователь не вошёл)',
+  'screen.unstable': 'Поток прерывается',
   'screen.err.CAPTURE': 'Не удалось захватить экран',
   'audit.action.programs.screenshot': 'Снят экран компьютера',
   'nav.cameras': 'Камеры',

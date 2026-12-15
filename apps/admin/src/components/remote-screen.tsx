@@ -31,7 +31,12 @@ interface AgentStatus {
   error: string | null;
   message: string | null;
   at: number;
+  /** Oxirgi xato — keyingi starting/live holatlarida ham saqlanadi (realtime.tsx) */
+  lastError?: { error: string | null; message: string | null; at: number } | null;
 }
+
+/** Shu muddat ichida xato bo'lgan bo'lsa, oqim jonli ko'rinsa ham ogohlantirish chiqadi */
+const RECENT_ERROR_MS = 30_000;
 
 function screenErrorText(code: string | null, message?: string | null): string {
   if (!code) return message || t('screen.noStream');
@@ -319,6 +324,17 @@ function RemoteScreen({
     [releaseAll, flush],
   );
 
+  // Oqim ulanib-uzilib tursa (ffmpeg yiqilib qayta ishga tushadi) — oxirgi xato pastda ko'rinadi
+  const [now, setNow] = useState(() => Date.now());
+  const lastError = agentStatus?.lastError ?? null;
+  useEffect(() => {
+    if (!lastError) return;
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, [lastError]);
+  const recentError =
+    phase.kind === 'live' && lastError && now - lastError.at < RECENT_ERROR_MS ? lastError : null;
+
   const shownError =
     phase.kind !== 'live' && agentStatus?.state === 'error'
       ? screenErrorText(agentStatus.error, agentStatus.message)
@@ -426,6 +442,16 @@ function RemoteScreen({
               <RefreshCw className="h-3 w-3" />
               {t('cameras.retry')}
             </button>
+          </div>
+        )}
+        {recentError && (
+          <div className="pointer-events-none absolute inset-x-2 bottom-12 rounded-md bg-red-950/85 px-3 py-2 text-xs text-white">
+            <div className="font-medium">
+              {t('screen.unstable')}: {screenErrorText(recentError.error, null)}
+            </div>
+            {recentError.message && (
+              <div className="mt-0.5 font-mono break-all text-white/75">{recentError.message}</div>
+            )}
           </div>
         )}
         {phase.kind === 'live' && (
