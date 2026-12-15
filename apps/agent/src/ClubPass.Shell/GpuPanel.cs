@@ -7,7 +7,7 @@ namespace ClubPass.Shell;
 /// <summary>
 /// Videokarta sozlamalari (NVIDIA Control Panel / NVIDIA App / AMD Software) — panel tepasidagi tugma.
 /// Ishlab chiqaruvchi drayver yozuvidan (Display class, ProviderName) aniqlanadi; dastur topilmasa
-/// tugma ko'rinmaydi.
+/// tugma ko'rinmaydi. Ikkalasi ham o'rnatilgan bo'lsa ikkala tugma chiqadi.
 /// </summary>
 internal static class GpuPanel
 {
@@ -16,28 +16,28 @@ internal static class GpuPanel
     private const string DisplayClass = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
     private const string NvidiaUwp = @"shell:AppsFolder\NVIDIACorp.NVIDIAControlPanel_56jk76mfktdky!NVIDIACorp.NVIDIAControlPanel";
 
-    private static (Vendor Vendor, string? Target)? _cached;
+    private static IReadOnlyList<(Vendor Vendor, string Target)>? _cached;
 
-    /// <summary>Kompyuterdagi videokarta va uning sozlamalar dasturi (bir marta aniqlanadi)</summary>
-    public static (Vendor Vendor, string? Target) Detect()
+    /// <summary>
+    /// Kompyuterdagi videokarta sozlamalari dasturlari (bir marta aniqlanadi). Drayver yozuvidagi
+    /// brend birinchi; drayver aniqlanmasa ham o'rnatilgan NVIDIA / AMD dasturi bo'lsa qo'shiladi.
+    /// </summary>
+    public static IReadOnlyList<(Vendor Vendor, string Target)> Available()
     {
         if (_cached is { } c) return c;
+        var list = new List<(Vendor, string)>();
         var vendor = DetectVendor();
-        var result = (vendor, vendor switch
-        {
-            Vendor.Nvidia => FindNvidia(),
-            Vendor.Amd => FindAmd(),
-            _ => null,
-        });
-        if (result.Item2 is null) result = (Vendor.None, null);
-        _cached = result;
-        return result;
+        var nvidia = FindNvidia(vendor == Vendor.Nvidia);
+        var amd = FindAmd();
+        if (vendor == Vendor.Amd && amd is not null) list.Add((Vendor.Amd, amd));
+        if (nvidia is not null) list.Add((Vendor.Nvidia, nvidia));
+        if (vendor != Vendor.Amd && amd is not null) list.Add((Vendor.Amd, amd));
+        _cached = list;
+        return list;
     }
 
-    public static bool Open()
+    public static bool Open(string target)
     {
-        var (_, target) = Detect();
-        if (target is null) return false;
         try
         {
             using var p = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
@@ -75,7 +75,8 @@ internal static class GpuPanel
         }
     }
 
-    private static string? FindNvidia()
+    /// <param name="driverFound">NVIDIA drayveri bor — exe topilmasa Store ilovasiga qaytadi</param>
+    private static string? FindNvidia(bool driverFound)
     {
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         string[] exes =
@@ -85,7 +86,7 @@ internal static class GpuPanel
         };
         foreach (var e in exes) if (File.Exists(e)) return e;
         // DCH drayverlarda Control Panel — Microsoft Store ilovasi (o'rnatilgan bo'lsa ishlaydi)
-        return NvidiaUwp;
+        return driverFound ? NvidiaUwp : null;
     }
 
     private static string? FindAmd()
@@ -95,6 +96,7 @@ internal static class GpuPanel
         {
             Path.Combine(pf, @"AMD\CNext\CNext\RadeonSoftware.exe"),
             Path.Combine(pf, @"AMD\CNext\CNext\AMDRSServ.exe"),
+            Path.Combine(pf, @"AMD\CIM\Bin64\RadeonSettings.exe"),
         };
         foreach (var e in exes) if (File.Exists(e)) return e;
         return null;

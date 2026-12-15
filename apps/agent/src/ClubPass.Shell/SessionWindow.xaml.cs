@@ -348,12 +348,14 @@ public partial class SessionWindow : Window
     private void BuildSettings()
     {
         SettingsIcons.Children.Clear();
+        GpuIcons.Children.Clear();
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Sound, QuickSettings.Muted == true ? "" : "", "set.sound"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mic, "", "set.mic"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mouse, "", "set.mouse"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Brightness, "", "set.brightness"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Keyboard, "", "set.layout"));
-        if (GpuButton() is { } gpu) SettingsIcons.Children.Add(gpu);
+        foreach (var (vendor, target) in GpuPanel.Available()) GpuIcons.Children.Add(GpuButton(vendor, target));
+        GpuIcons.Visibility = GpuIcons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         SettingsContent.Children.Clear();
         SettingsBody.Visibility = _section == SettingsSection.None || _collapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -408,11 +410,9 @@ public partial class SessionWindow : Window
         }
     }
 
-    /// <summary>NVIDIA / AMD sozlamalari — brend rangidagi tugma (videokarta aniqlanmasa yo'q)</summary>
-    private Button? GpuButton()
+    /// <summary>NVIDIA / AMD sozlamalari — brend rangidagi tugma (dasturi topilmasa yo'q)</summary>
+    private Button GpuButton(GpuPanel.Vendor vendor, string target)
     {
-        var (vendor, _) = GpuPanel.Detect();
-        if (vendor == GpuPanel.Vendor.None) return null;
         var nvidia = vendor == GpuPanel.Vendor.Nvidia;
         var color = (Color)ColorConverter.ConvertFromString(nvidia ? "#76B900" : "#ED1C24");
         var b = new Button
@@ -430,7 +430,7 @@ public partial class SessionWindow : Window
         };
         b.Click += (_, _) =>
         {
-            if (!GpuPanel.Open()) MessageBox.Show(Texts.Get("set.gpuMissing"), Texts.Get("confirm.title"));
+            if (!GpuPanel.Open(target)) MessageBox.Show(Texts.Get("set.gpuMissing"), Texts.Get("confirm.title"));
         };
         return b;
     }

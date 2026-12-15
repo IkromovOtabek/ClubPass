@@ -196,7 +196,7 @@ export const DEFAULT_SETTINGS: PcSettings = {
   layout: 'UZ',
 };
 
-type Pop = 'sound' | 'mouse' | 'brightness' | null;
+type Pop = 'sound' | 'mouse' | 'brightness' | 'gpu' | null;
 
 /**
  * Quloqchin, mikrofon, sichqoncha, yorqinlik va klaviatura tili. Brauzer nusxasida holat shu
@@ -261,6 +261,26 @@ export function SettingsBar({
           </span>
         </SetButton>
       </div>
+      {/* NVIDIA / AMD — Windows agentidagidek alohida qatorda */}
+      <div className="mt-1.5 flex gap-1.5">
+        {(
+          [
+            ['NVIDIA', 'border-[#76B900] bg-[#76B900]/15 text-[#76B900] hover:bg-[#76B900]/25'],
+            ['AMD', 'border-[#ED1C24] bg-[#ED1C24]/15 text-[#ED1C24] hover:bg-[#ED1C24]/25'],
+          ] as const
+        ).map(([name, cls]) => (
+          <button
+            key={name}
+            type="button"
+            title={t('pcsim.set.gpu')}
+            aria-label={`${name} — ${t('pcsim.set.gpu')}`}
+            onClick={() => toggle('gpu')}
+            className={cn('rounded-lg border px-2.5 py-1 text-[11px] font-black', cls)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
 
       {pop && (
         <div className="absolute inset-x-3 top-full z-20 mt-1 flex flex-col gap-3 rounded-xl border border-cyan-400/30 bg-[#0b0e18] p-4 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
@@ -304,6 +324,7 @@ export function SettingsBar({
               />
             </>
           )}
+          {pop === 'gpu' && <p className="text-sm text-white/70">{t('pcsim.set.gpuHint')}</p>}
           {pop === 'brightness' && (
             <Slider
               label={t('pcsim.set.brightness')}

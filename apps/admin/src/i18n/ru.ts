@@ -459,6 +459,8 @@ export const ru: Dictionary = {
   'pcsim.set.mouseSwap': 'Поменять левую и правую кнопки',
   'pcsim.set.brightness': 'Яркость экрана',
   'pcsim.set.layout': 'Язык клавиатуры',
+  'pcsim.set.gpu': 'Настройки видеокарты',
+  'pcsim.set.gpuHint': 'В Windows-агенте эта кнопка открывает настройки NVIDIA или AMD.',
 
   'tpl.title': 'Экран компьютера — 5 шаблонов',
   'tpl.subtitle':

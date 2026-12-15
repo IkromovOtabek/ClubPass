@@ -458,6 +458,8 @@ export const uz = {
   'pcsim.set.mouseSwap': 'Chap va o‘ng tugmani almashtirish',
   'pcsim.set.brightness': 'Ekran yorqinligi',
   'pcsim.set.layout': 'Klaviatura tili',
+  'pcsim.set.gpu': 'Videokarta sozlamalari',
+  'pcsim.set.gpuHint': 'Windows agentida shu tugma NVIDIA yoki AMD sozlamalar dasturini ochadi.',
 
   // Kompyuter ekrani shablonlari (dizayn tanlash uchun)
   'tpl.title': 'Kompyuter ekrani — 5 ta shablon',

@@ -21,7 +21,11 @@
           <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
                   Margin="0,0,6,0" Click="OnHideCard"
                   BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
-          <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
+          <StackPanel>
+            <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
+            <!-- NVIDIA / AMD — alohida qatorda, asosiy ikonkalar bilan sig'may kesilib qolmasin -->
+            <WrapPanel x:Name="GpuIcons" Margin="0,6,0,0" />
+          </StackPanel>
         </DockPanel>
       </Border>
       <Border x:Name="SettingsBody" Visibility="Collapsed" Padding="18,12" Background="#08FFFFFF"
