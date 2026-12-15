@@ -582,6 +582,10 @@ export const agentScreenshotSchema = z.object({
   height: z.number().int().min(1).max(10_000).nullish(),
   /** Olinmadi: sabab (masalan, ekran qulf/Shell ulanmagan). .NET agenti null maydonlarni ham yuboradi */
   error: z.string().max(200).nullish(),
+  /** Qanday olingan: `gpu` — to'liq kadr, `gdi` — o'yinda HUD'siz/eski kadr bo'lishi mumkin (agent 0.1.20+) */
+  method: z.enum(['gpu', 'gdi']).nullish(),
+  /** GPU usuli ishlamagan bo'lsa sababi (diagnostika) */
+  note: z.string().max(200).nullish(),
 });
 export type AgentScreenshotPayload = z.infer<typeof agentScreenshotSchema>;
 

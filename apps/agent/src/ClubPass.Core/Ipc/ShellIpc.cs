@@ -120,7 +120,9 @@ public sealed record ChatResultData(bool Ok, bool IsCall, string? Error, int? St
 public sealed record ScreenshotRequestData(string RequestId);
 
 /// <summary>Image — JPEG base64; IPC qatori 256 KB dan oshmasligi uchun ≤ <see cref="ShellIpc.MaxScreenshotBase64"/></summary>
-public sealed record ScreenshotResultData(string RequestId, string? Image, int? Width, int? Height, string? Error);
+/// <summary>Method — <see cref="ScreenshotMethod"/>; Note — GPU usuli ishlamagan bo'lsa sababi (diagnostika)</summary>
+public sealed record ScreenshotResultData(
+    string RequestId, string? Image, int? Width, int? Height, string? Error, string? Method = null, string? Note = null);
 
 /// <summary>Bitta ulanish (pipe yoki boshqa oqim) ustida xabar almashish.</summary>
 public sealed class IpcChannel : IAsyncDisposable

@@ -1534,6 +1534,8 @@ export const uz = {
   'screenshot.again': 'Qayta olish',
   'screenshot.privacy': "Rasm saqlanmaydi; har bir so'rov audit jurnaliga yoziladi",
   'screenshot.remote': 'Jonli ekran va boshqarish',
+  'screenshot.gdiHint':
+    "Rasm zaxira usulda olindi: to'liq ekranli o'yinda prisel, o'q va boshqa belgilar chiqmasligi mumkin. Aniq ko'rish uchun — «Jonli ekran».",
   'screen.menu': 'Jonli ekran',
   'screen.title': 'PC #{n}: jonli ekran',
   'screen.reason': 'Sabab',

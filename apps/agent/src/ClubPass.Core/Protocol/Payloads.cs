@@ -250,7 +250,19 @@ public sealed record AgentScreenshotPayload(
     string? Image = null,
     int? Width = null,
     int? Height = null,
-    string? Error = null);
+    string? Error = null,
+    string? Method = null,
+    string? Note = null);
+
+/// <summary>`agent.screenshot.method` qiymatlari (shared `SCREENSHOT_METHODS`)</summary>
+public static class ScreenshotMethod
+{
+    /// <summary>DXGI Desktop Duplication — ekranga chiqqan to'liq kadr</summary>
+    public const string Gpu = "gpu";
+
+    /// <summary>GDI BitBlt — to'liq ekranli o'yinda HUD'siz/eski kadr bo'lishi mumkin</summary>
+    public const string Gdi = "gdi";
+}
 
 /// <summary>
 /// `agent.health` (har daqiqada). Server sxemasida maydonlar ixtiyoriy, null qabul qilinmaydi —

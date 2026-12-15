@@ -172,6 +172,8 @@ describe('Dasturlar: taqiqlash, jonli ro‘yxat, yopish, statistika (e2e)', () =
         width: 1280,
         height: 720,
         error: null,
+        method: 'gdi',
+        note: '0x887A0026',
       }); // .NET null'larni ham yuboradi
     });
     const shot = await http
@@ -182,6 +184,8 @@ describe('Dasturlar: taqiqlash, jonli ro‘yxat, yopish, statistika (e2e)', () =
       image: 'data:image/jpeg;base64,AAAA',
       width: 1280,
       height: 720,
+      method: 'gdi',
+      note: '0x887A0026',
     });
     // Agent xato qaytarsa — 502 sabab bilan
     agent.once('pc.screenshot', (p: PcScreenshotPayload) => {

@@ -381,7 +381,8 @@ internal sealed class AgentWorker(
                 if (IpcChannel.Read<ScreenshotResultData>(msg) is { } shot)
                 {
                     await connection.SendScreenshotAsync(
-                        new AgentScreenshotPayload(shot.RequestId, shot.Image, shot.Width, shot.Height, shot.Error));
+                        new AgentScreenshotPayload(
+                            shot.RequestId, shot.Image, shot.Width, shot.Height, shot.Error, shot.Method, shot.Note));
                 }
                 break;
             case ShellMessage.ChatSend:

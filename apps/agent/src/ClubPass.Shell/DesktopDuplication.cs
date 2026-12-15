@@ -14,17 +14,32 @@ namespace ClubPass.Shell;
 internal static class DesktopDuplication
 {
     private const uint FrameTimeoutMs = 700;
+    private const int Attempts = 4;
+    private const int RetryDelayMs = 250;
 
-    public static BitmapSource? TryCapture()
+    /// <summary>
+    /// Kadr yoki null. To'liq ekranli o'yin ekran rejimini almashtirganda (masalan, CS 1.6 — 800×600)
+    /// duplikatsiya bir muddat <c>DXGI_ERROR_ACCESS_LOST</c>/<c>E_ACCESSDENIED</c> qaytaradi — shuning
+    /// uchun har urinishda qurilma va duplikatsiya qaytadan yaratiladi. Null bo'lsa <paramref name="error"/> — sabab.
+    /// </summary>
+    public static BitmapSource? TryCapture(out string? error)
     {
-        try
+        error = null;
+        for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            return Capture();
+            if (attempt > 0) Thread.Sleep(RetryDelayMs);
+            try
+            {
+                var frame = Capture();
+                if (frame is not null) return frame;
+                error = "kadr yo'q";
+            }
+            catch (Exception e)
+            {
+                error = "0x" + e.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
+            }
         }
-        catch (Exception)
-        {
-            return null;
-        }
+        return null;
     }
 
     private static BitmapSource? Capture()
@@ -63,7 +78,9 @@ internal static class DesktopDuplication
             for (var attempt = 0; attempt < 3; attempt++)
             {
                 var result = duplication.AcquireNextFrame(FrameTimeoutMs, out var info, out var resource);
-                if (result.Failure) return null;
+                // Timeout — ekranda yangi kadr yo'q, yana kutamiz; boshqa xato — qaytadan yaratish uchun tashqariga
+                if (result.Code == Vortice.DXGI.ResultCode.WaitTimeout.Code) continue;
+                result.CheckError();
                 try
                 {
                     if (info.LastPresentTime == 0 && attempt < 2) continue;

@@ -23,6 +23,9 @@ export interface ScreenshotResult {
   image: string;
   width: number | null;
   height: number | null;
+  /** `gdi` — to'liq ekranli o'yinda HUD chiqmasligi mumkin; eski agentda null */
+  method: 'gpu' | 'gdi' | null;
+  note: string | null;
   takenAt: string;
 }
 
@@ -58,6 +61,8 @@ export class ScreenshotService {
       image: 'data:image/jpeg;base64,' + reply.image,
       width: reply.width ?? null,
       height: reply.height ?? null,
+      method: reply.method ?? null,
+      note: reply.note ?? null,
       takenAt: this.clock.now().toISOString(),
     };
   }

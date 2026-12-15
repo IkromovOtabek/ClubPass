@@ -229,7 +229,14 @@ export function ScreenshotDialog({
   const { base } = useClub();
   const shot = useMutation({
     mutationFn: () =>
-      api<{ image: string; width: number | null; height: number | null; takenAt: string }>(
+      api<{
+        image: string;
+        width: number | null;
+        height: number | null;
+        method: 'gpu' | 'gdi' | null;
+        note: string | null;
+        takenAt: string;
+      }>(
         base + '/pcs/' + pcId + '/screenshot',
         { method: 'POST' },
       ),
@@ -278,6 +285,11 @@ export function ScreenshotDialog({
               ? ' · ' + shot.data.width + '×' + shot.data.height
               : ''}
           </figcaption>
+          {shot.data.method === 'gdi' && (
+            <p className="text-warning mt-1 text-xs" title={shot.data.note ?? undefined}>
+              {t('screenshot.gdiHint')}
+            </p>
+          )}
         </figure>
       )}
     </Dialog>

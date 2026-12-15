@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ClubPass.Core.Ipc;
+using ClubPass.Core.Protocol;
 
 namespace ClubPass.Shell;
 
@@ -30,12 +31,20 @@ internal static partial class ScreenCapture
     {
         try
         {
-            // Avval GPU kadri (o'yin ham ko'rinadi), bo'lmasa GDI
-            var source = DesktopDuplication.TryCapture() ?? CaptureScreen();
+            // Avval GPU kadri (o'yin HUD'i bilan), bo'lmasa GDI — u OpenGL/DirectX o'yinlarda chala yoki eski kadr berishi mumkin
+            var source = DesktopDuplication.TryCapture(out var gpuError);
+            var method = ScreenshotMethod.Gpu;
+            if (source is null)
+            {
+                source = CaptureScreen();
+                method = ScreenshotMethod.Gdi;
+            }
             foreach (var (maxWidth, quality) in Steps)
             {
                 var image = Encode(source, maxWidth, quality, out var w, out var h);
-                if (image.Length <= ShellIpc.MaxScreenshotBase64) return new ScreenshotResultData(requestId, image, w, h, null);
+                if (image.Length <= ShellIpc.MaxScreenshotBase64)
+                    return new ScreenshotResultData(requestId, image, w, h, null, method,
+                        method == ScreenshotMethod.Gdi ? gpuError : null);
             }
             return new ScreenshotResultData(requestId, null, null, null, "Rasm juda katta");
         }
