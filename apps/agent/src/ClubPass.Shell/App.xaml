@@ -81,17 +81,37 @@
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <Setter.Value>
+          <!-- Hover: fon almashtirilmaydi (faol tugmaning rangi saqlanadi), ustiga tiniq qatlam silliq chiqadi -->
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+            <Grid x:Name="Root">
+              <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" />
+              <Border x:Name="Hover" CornerRadius="12" Background="#17FFFFFF" Opacity="0" IsHitTestVisible="False" />
+              <ContentPresenter x:Name="Content" Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
+                <Trigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.ExitActions>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Content" Property="Opacity" Value="0.75" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.4" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -106,6 +126,24 @@
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Padding" Value="14,6" />
       <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+    <!-- Tooltip: Windows'ning oq standart to'rtburchagi o'rniga panel rangida -->
+    <Style TargetType="ToolTip">
+      <Setter Property="OverridesDefaultStyle" Value="True" />
+      <Setter Property="HasDropShadow" Value="False" />
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+      <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToolTip">
+            <Border Background="{StaticResource PanelSolid}" BorderBrush="#4D22D3EE" BorderThickness="1"
+                    CornerRadius="8" Padding="10,5">
+              <ContentPresenter />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <!-- Neon scrollbar: Windows'ning oq standart chizig'i o'rniga ingichka, fonsiz -->
     <Style x:Key="NeonScrollThumb" TargetType="Thumb">

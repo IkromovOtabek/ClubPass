@@ -4,10 +4,177 @@
         xmlns:local="clr-namespace:ClubPass.Shell"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
         AllowsTransparency="True" Background="Transparent" SizeToContent="WidthAndHeight" ShowActivated="False">
-  <!-- O'ng tepadagi doimiy panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, administrator bilan suhbat, chiqish. Yopilmaydi. -->
+  <!-- O'ng tepadagi panel (Neon): sozlamalar, joy, vaqt/summa, buyurtma, administrator bilan suhbat, chiqish.
+       Sichqoncha bilan ko'chiriladi; X — panel pastki chapdagi tugmaga (texnik rejimda Pusk paneliga) yopiladi. -->
+  <Window.Resources>
+    <!-- Panel ichidagi boshqaruvlar: Windows'ning oq standart ko'rinishi o'rniga bir xil tiniq neon uslub -->
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+      <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <DockPanel Background="Transparent">
+              <Grid DockPanel.Dock="Right" Width="40" Height="22" Margin="12,0,0,0">
+                <Border x:Name="Track" CornerRadius="11" Background="#14FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" />
+                <Border x:Name="Knob" Width="16" Height="16" CornerRadius="8" Background="#B3FFFFFF"
+                        HorizontalAlignment="Left" Margin="3,0,0,0">
+                  <Border.RenderTransform>
+                    <TranslateTransform X="0" />
+                  </Border.RenderTransform>
+                </Border>
+              </Grid>
+              <ContentPresenter VerticalAlignment="Center" />
+            </DockPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Track" Property="BorderBrush" Value="#59FFFFFF" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentSoft}" />
+                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}" />
+                <Setter TargetName="Knob" Property="Background" Value="{StaticResource Accent}" />
+                <Trigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Knob" Duration="0:0:0.15"
+                                       Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="18" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Knob" Duration="0:0:0.15"
+                                       Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.ExitActions>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+      <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <StackPanel x:Name="Root" Orientation="Horizontal" Background="Transparent">
+              <Grid Width="18" Height="18" VerticalAlignment="Center">
+                <Ellipse x:Name="Ring" Stroke="#40FFFFFF" StrokeThickness="1.5" Fill="#0DFFFFFF" />
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource Accent}" Opacity="0" />
+              </Grid>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Ring" Property="Stroke" Value="#73FFFFFF" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Accent}" />
+                <Setter TargetName="Ring" Property="Fill" Value="{StaticResource AccentSoft}" />
+                <Setter TargetName="Dot" Property="Opacity" Value="1" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+      <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="10">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                            HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                            VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="#40FFFFFF" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SliderPart" TargetType="RepeatButton">
+      <Setter Property="OverridesDefaultStyle" Value="True" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="IsTabStop" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Grid Background="Transparent">
+              <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" VerticalAlignment="Center" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Grid Height="24">
+              <Border Height="4" CornerRadius="2" Background="#1FFFFFFF" VerticalAlignment="Center" />
+              <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource Accent}" Command="Slider.DecreaseLarge" />
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource SliderPart}" Background="Transparent" Command="Slider.IncreaseLarge" />
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb OverridesDefaultStyle="True">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Ellipse x:Name="Knob" Width="16" Height="16" Fill="{StaticResource Accent}"
+                                 Stroke="#E6070910" StrokeThickness="2" />
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Effect" Value="{StaticResource CyanGlow}" />
+                          </Trigger>
+                          <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Knob" Property="Effect" Value="{StaticResource CyanGlow}" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
   <Grid>
   <Border x:Name="CardRoot" Margin="14" Background="{StaticResource Panel}" CornerRadius="20" Width="380"
-          BorderBrush="#5922D3EE" BorderThickness="1.5">
+          BorderBrush="#5922D3EE" BorderThickness="1.5" MouseLeftButtonDown="OnDragCard">
     <Border.Effect>
       <DropShadowEffect Color="#22D3EE" BlurRadius="26" ShadowDepth="0" Opacity="0.35" />
     </Border.Effect>
@@ -15,11 +182,15 @@
       <!-- Sozlamalar qatori -->
       <Border Background="#0DFFFFFF" CornerRadius="20,20,0,0" Padding="10,8" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
         <DockPanel>
-          <Button x:Name="CollapseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
-                  Click="OnCollapse" />
-          <!-- Kartani o'ng chetga butunlay yashiradi (o'yin yoki admin ishiga xalal bermasligi uchun) -->
-          <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="8,4"
-                  Margin="0,0,6,0" Click="OnHideCard"
+          <!-- O'ngdan chapga: yopish (X), chetga yashirish (»), yig'ish (˄/˅) — bir xil kichik ikonka tugmalar -->
+          <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="7"
+                  Margin="4,0,0,0" VerticalAlignment="Top" Click="OnCloseCard"
+                  BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
+          <Button x:Name="HideButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="7"
+                  Margin="4,0,0,0" VerticalAlignment="Top" Click="OnHideCard"
+                  BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
+          <Button x:Name="CollapseButton" DockPanel.Dock="Right" Style="{StaticResource ChipButton}" Padding="7"
+                  Margin="4,0,0,0" VerticalAlignment="Top" Click="OnCollapse"
                   BorderBrush="{StaticResource Line}" Foreground="{StaticResource Muted}" />
           <StackPanel>
             <StackPanel x:Name="SettingsIcons" Orientation="Horizontal" />
@@ -35,7 +206,7 @@
 
       <StackPanel Margin="18,16,18,18">
         <!-- Sarlavha: joy, klub, zona, rejim -->
-        <DockPanel>
+        <DockPanel x:Name="DragHandle" Background="Transparent" Cursor="SizeAll">
           <Border DockPanel.Dock="Left" BorderBrush="{StaticResource Accent}" BorderThickness="1.5" CornerRadius="14"
                   Width="64" Height="64" Margin="0,0,14,0" Effect="{StaticResource CyanGlow}" Background="#1A22D3EE">
             <StackPanel VerticalAlignment="Center">
@@ -169,8 +340,25 @@
   <Border x:Name="TechPill" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
           Margin="0,40,0,0" Opacity="0.8" Background="{StaticResource Panel}" CornerRadius="10,0,0,10"
           BorderBrush="#5922D3EE" BorderThickness="1.5,1.5,0,1.5">
-    <Button x:Name="ShowButton" Style="{StaticResource ChipButton}" Padding="5,16" Click="OnShowCard" BorderThickness="0"
-            FontSize="20" Foreground="{StaticResource Accent}" FontWeight="Bold" />
+    <Button x:Name="ShowButton" Style="{StaticResource ChipButton}" Padding="6,18" Margin="0" Click="OnShowCard"
+            BorderThickness="0" Foreground="{StaticResource Accent}" />
+  </Border>
+  <!-- X bosilganda: Pusk tugmasi joyida (pastki chap) kichik tugma — bosilsa panel eski joyida qaytadi.
+       Texnik rejimda Windows Pusk paneli bor — u yerga kichraytiriladi. -->
+  <Border x:Name="DockPill" Visibility="Collapsed" Margin="8" Background="{StaticResource Panel}" CornerRadius="14"
+          BorderBrush="#5922D3EE" BorderThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+    <Border.Effect>
+      <DropShadowEffect Color="#22D3EE" BlurRadius="18" ShadowDepth="0" Opacity="0.35" />
+    </Border.Effect>
+    <Button x:Name="DockButton" Style="{StaticResource ChipButton}" Padding="12,8" Margin="0" BorderThickness="0"
+            Click="OnReopenCard">
+      <StackPanel Orientation="Horizontal">
+        <local:Ico Glyph="&#xE7FC;" Size="18" Foreground="{StaticResource Accent}" />
+        <TextBlock x:Name="DockSeat" Margin="8,0,0,0" FontWeight="Black" FontSize="15" VerticalAlignment="Center"
+                   Foreground="{StaticResource Accent}" />
+        <TextBlock x:Name="DockLeft" Margin="10,0,0,0" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
   </Border>
   </Grid>
 </Window>

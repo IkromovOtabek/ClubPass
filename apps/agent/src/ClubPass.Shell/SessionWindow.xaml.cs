@@ -46,6 +46,10 @@ public partial class SessionWindow : Window
     private bool _sending;
     private bool _collapsed;
     private bool _techHidden;
+    /// <summary>X bosilgan: karta pastki chapdagi tugmaga (texnik rejimda Pusk paneliga) yopilgan</summary>
+    private bool _closed;
+    /// <summary>Mijoz sichqoncha bilan ko'chirgan joy (null — o'ng tepa burchak)</summary>
+    private Point? _customPos;
     private bool? _lastTech;
     private string? _catalogServerUrl;
     private Tab _tab;
@@ -58,6 +62,11 @@ public partial class SessionWindow : Window
     {
         InitializeComponent();
         SizeChanged += (_, _) => PlaceInCorner();
+        // Texnik rejimda Pusk panelidagi tugma bosildi — panel eski joyida qaytadi
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Normal && _closed && ShowInTaskbar) SetClosed(false);
+        };
         NoteBox.TextChanged += (_, _) => NoteHint.Visibility = NoteBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ChatBox.TextChanged += (_, _) =>
         {
@@ -109,9 +118,14 @@ public partial class SessionWindow : Window
         ChatSendButton.ToolTip = Texts.Get("chat.send");
         CollapseButton.Content = Ico.Bound(_collapsed ? "" : "", 13, CollapseButton);
         CollapseButton.ToolTip = Texts.Get(_collapsed ? "panel.expand" : "panel.collapse");
-        HideButton.Content = Texts.Get("panel.hide");
-        ShowButton.Content = "‹";
+        HideButton.Content = Ico.Bound("\uE76C", 13, HideButton);
+        HideButton.ToolTip = Texts.Get("panel.hide");
+        CloseButton.Content = Ico.Bound("\uE711", 13, CloseButton);
+        CloseButton.ToolTip = Texts.Get("panel.close");
+        ShowButton.Content = Ico.Bound("\uE76B", 18, ShowButton);
         ShowButton.ToolTip = Texts.Get("panel.show");
+        DockButton.ToolTip = Texts.Get("panel.reopen");
+        DragHandle.ToolTip = Texts.Get("panel.drag");
     }
 
     public void Render(ShellView v)
@@ -125,12 +139,15 @@ public partial class SessionWindow : Window
             SetTab(Tab.None);
             ChatBox.Text = "";
             SetChatMessage("", "Muted");
-            // Yangi mijoz panelni ko'rinadigan holatda oladi
-            if (_techHidden)
+            // Yangi mijoz panelni ko'rinadigan holatda, o'z joyida oladi
+            _customPos = null;
+            if (_techHidden || _closed)
             {
                 _techHidden = false;
-                ApplyTechHidden();
+                _closed = false;
+                ApplyVisibility();
             }
+            else PlaceInCorner();
         }
         _view = v;
         // Server manzili endi ma'lum bo'ldi (yoki o'zgardi) — menyu rasmlarini qayta yechish uchun katalogni qayta chizamiz
@@ -177,6 +194,10 @@ public partial class SessionWindow : Window
         LeftBox.BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, lb.Color.R, lb.Color.G, lb.Color.B));
         LeftBox.Background = new SolidColorBrush(Color.FromArgb(0x14, lb.Color.R, lb.Color.G, lb.Color.B));
         LeftText.FontSize = unlimited ? 20 : 26;
+        DockSeat.Text = v.PcNumber?.ToString(CultureInfo.InvariantCulture) ?? "ClubPass";
+        DockLeft.Text = inSession ? left : "";
+        DockLeft.Foreground = lb;
+        DockLeft.Visibility = inSession ? Visibility.Visible : Visibility.Collapsed;
 
         RenderMoney(v, inSession);
 
@@ -215,8 +236,10 @@ public partial class SessionWindow : Window
             if (wasTech && !tech && _techHidden)
             {
                 _techHidden = false;
-                ApplyTechHidden();
+                ApplyVisibility();
             }
+            // Yopilgan panel: texnik rejimda Pusk paneliga, mijoz rejimida pastki chapdagi tugmaga
+            else if (_closed) ApplyVisibility();
         }
 
         if (!ReferenceEquals(_renderedOrders, v.Orders)) RenderOrders(v.Orders);
@@ -328,10 +351,42 @@ public partial class SessionWindow : Window
 
     public void PlaceInCorner()
     {
+        if (WindowState == WindowState.Minimized) return;
         var area = SystemParameters.WorkArea;
-        // Yashirilganda til ekran chetiga yopishadi
-        Left = area.Right - ActualWidth - (_techHidden ? 0 : 4);
+        if (_closed)
+        {
+            // Pusk tugmasi joyi — pastki chap burchak
+            Left = area.Left;
+            Top = area.Bottom - ActualHeight;
+            return;
+        }
+        if (_techHidden)
+        {
+            // Yashirilganda til ekran chetiga yopishadi (panel turgan balandlikda)
+            Left = area.Right - ActualWidth;
+            Top = Math.Clamp((_customPos?.Y ?? area.Top + 4), area.Top, Math.Max(area.Top, area.Bottom - ActualHeight));
+            return;
+        }
+        if (_customPos is { } p)
+        {
+            var (x, y) = ClampToScreen(p.X, p.Y);
+            Left = x;
+            Top = y;
+            return;
+        }
+        Left = area.Right - ActualWidth - 4;
         Top = area.Top + 4;
+    }
+
+    /// <summary>Karta ekrandan (barcha monitorlar) chiqib ketmasin: kamida sarlavhasi ko'rinib tursin</summary>
+    private (double X, double Y) ClampToScreen(double x, double y)
+    {
+        var l = SystemParameters.VirtualScreenLeft;
+        var t = SystemParameters.VirtualScreenTop;
+        var r = l + SystemParameters.VirtualScreenWidth;
+        var b = t + SystemParameters.VirtualScreenHeight;
+        var w = ActualWidth > 0 ? ActualWidth : 400;
+        return (Math.Clamp(x, l, Math.Max(l, r - w)), Math.Clamp(y, t, Math.Max(t, b - 120)));
     }
 
     /// <summary>Sessiya tugadi: Windows sozlamalari qaytariladi, panel ham boshlang'ich holatga</summary>
@@ -358,7 +413,9 @@ public partial class SessionWindow : Window
         GpuIcons.Visibility = GpuIcons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         SettingsContent.Children.Clear();
-        SettingsBody.Visibility = _section == SettingsSection.None || _collapsed ? Visibility.Collapsed : Visibility.Visible;
+        var showBody = _section != SettingsSection.None && !_collapsed;
+        if (showBody && SettingsBody.Visibility != Visibility.Visible) FadeIn(SettingsBody);
+        SettingsBody.Visibility = showBody ? Visibility.Visible : Visibility.Collapsed;
         switch (_section)
         {
             case SettingsSection.Sound:
@@ -444,10 +501,8 @@ public partial class SessionWindow : Window
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 6, 0),
             ToolTip = Texts.Get(tooltipKey),
-            Background = active ? (Brush)FindResource("AccentSoft") : Brushes.Transparent,
-            BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
-            Foreground = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Text"),
         };
+        ApplyActive(b, active);
         b.Content = Ico.Bound(glyph, 16, b);
         b.Click += (_, _) =>
         {
@@ -536,38 +591,95 @@ public partial class SessionWindow : Window
         return c;
     }
 
-    private Button Chip(string text, bool active) => new()
+    private Button Chip(string text, bool active)
     {
-        Content = text,
-        Style = (Style)FindResource("ChipButton"),
-        Margin = new Thickness(0, 0, 8, 0),
-        Padding = new Thickness(16, 6, 16, 6),
-        FontWeight = FontWeights.Bold,
-        Background = active ? (Brush)FindResource("Accent") : Brushes.Transparent,
-        Foreground = active ? Brushes.Black : (Brush)FindResource("Text"),
-        BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line"),
-    };
+        var b = new Button
+        {
+            Content = text,
+            Style = (Style)FindResource("ChipButton"),
+            Margin = new Thickness(0, 0, 8, 8),
+            Padding = new Thickness(16, 6, 16, 6),
+            FontWeight = FontWeights.SemiBold,
+        };
+        ApplyActive(b, active);
+        return b;
+    }
 
-    // ---------- Texnik rejimda kartani yashirish / ko'rsatish ----------
+    /// <summary>Panelning barcha tanlanadigan tugmalari uchun bitta ko'rinish: faol — tiniq neon, aks holda ramka</summary>
+    private void ApplyActive(Button b, bool active)
+    {
+        b.Background = active ? (Brush)FindResource("AccentSoft") : Brushes.Transparent;
+        b.BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line");
+        b.Foreground = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Text");
+    }
+
+    // ---------- Ko'chirish, chetga yashirish, yopish ----------
+
+    /// <summary>Kartaning bo'sh joyidan ushlab sudrash (tugma, maydon, slayder o'z bosilishini o'zi oladi)</summary>
+    private void OnDragCard(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ButtonState != System.Windows.Input.MouseButtonState.Pressed) return;
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            return; // tugma allaqachon qo'yib yuborilgan
+        }
+        var (x, y) = ClampToScreen(Left, Top);
+        Left = x;
+        Top = y;
+        _customPos = new Point(x, y);
+    }
 
     private void OnHideCard(object sender, RoutedEventArgs e)
     {
         _techHidden = true;
-        ApplyTechHidden();
+        ApplyVisibility();
     }
 
     private void OnShowCard(object sender, RoutedEventArgs e)
     {
         _techHidden = false;
-        ApplyTechHidden();
+        ApplyVisibility();
     }
 
-    /// <summary>Texnik rejimda: karta yashiringan bo'lsa faqat kichik "Ko'rsatish" tugmasi qoladi.</summary>
-    private void ApplyTechHidden()
+    private void OnCloseCard(object sender, RoutedEventArgs e) => SetClosed(true);
+
+    private void OnReopenCard(object sender, RoutedEventArgs e) => SetClosed(false);
+
+    private void SetClosed(bool closed)
     {
-        CardRoot.Visibility = _techHidden ? Visibility.Collapsed : Visibility.Visible;
-        TechPill.Visibility = _techHidden ? Visibility.Visible : Visibility.Collapsed;
-        // Ko'rinish o'zgargani uchun o'lcham o'zgaradi → SizeChanged PlaceInCorner'ni o'zi chaqiradi
+        _closed = closed;
+        if (!closed) _techHidden = false;
+        ApplyVisibility();
+    }
+
+    /// <summary>
+    /// Karta / chetdagi til / pastki chapdagi tugma. Texnik rejimda yopilgan karta Windows Pusk paneliga
+    /// kichraytiriladi (mijoz rejimida Pusk paneli yashirin — o'rniga o'sha joyda o'z tugmamiz).
+    /// </summary>
+    private void ApplyVisibility()
+    {
+        var toTaskbar = _closed && _view.Mode == ShellMode.TechMode;
+        if (toTaskbar)
+        {
+            CardRoot.Visibility = Visibility.Visible;
+            TechPill.Visibility = Visibility.Collapsed;
+            DockPill.Visibility = Visibility.Collapsed;
+            ShowInTaskbar = true;
+            WindowState = WindowState.Minimized;
+            return;
+        }
+        // Avval ShowInTaskbar — StateChanged qayta ochishni ikkinchi marta chaqirmasin
+        ShowInTaskbar = false;
+        if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
+        CardRoot.Visibility = _closed || _techHidden ? Visibility.Collapsed : Visibility.Visible;
+        TechPill.Visibility = !_closed && _techHidden ? Visibility.Visible : Visibility.Collapsed;
+        DockPill.Visibility = _closed ? Visibility.Visible : Visibility.Collapsed;
+        // O'lcham o'zgarmasa ham (masalan, qayta ochishda) joy tiklansin
+        Dispatcher.BeginInvoke(PlaceInCorner, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void OnCollapse(object sender, RoutedEventArgs e) => SetCollapsed(!_collapsed);
@@ -731,8 +843,15 @@ public partial class SessionWindow : Window
         SubmitButton.Opacity = SubmitButton.IsEnabled ? 1 : 0.5;
     }
 
+    /// <summary>Ochilgan bo'lim/tab silliq paydo bo'ladi</summary>
+    private static void FadeIn(UIElement e) =>
+        e.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+
     private void UpdateTabs()
     {
+        if (_tab == Tab.Order && OrderPanel.Visibility != Visibility.Visible) FadeIn(OrderPanel);
+        if (_tab == Tab.Orders && OrdersPanel.Visibility != Visibility.Visible) FadeIn(OrdersPanel);
+        if (_tab == Tab.Chat && ChatPanel.Visibility != Visibility.Visible) FadeIn(ChatPanel);
         OrderPanel.Visibility = _tab == Tab.Order ? Visibility.Visible : Visibility.Collapsed;
         OrdersPanel.Visibility = _tab == Tab.Orders ? Visibility.Visible : Visibility.Collapsed;
         ChatPanel.Visibility = _tab == Tab.Chat ? Visibility.Visible : Visibility.Collapsed;
@@ -753,10 +872,8 @@ public partial class SessionWindow : Window
 
     private void StyleTab(Button b, bool active)
     {
-        b.Background = active ? (Brush)FindResource("Accent") : Brushes.Transparent;
-        b.Foreground = active ? Brushes.Black : (Brush)FindResource("Text");
-        b.BorderBrush = active ? (Brush)FindResource("Accent") : (Brush)FindResource("Line");
-        b.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+        ApplyActive(b, active);
+        b.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
     }
 
     private void RenderOrders(IReadOnlyList<OrderView> orders)
