@@ -170,13 +170,15 @@ export function normTitle(s: string): string {
  * ("1.6", "v1.24") va qayta nashr belgisi ("HD", "Remastered") tashlanadi — Steam'da "Counter-Strike" deb turadi.
  */
 export function cleanGameTitle(name: string): string {
-  return name
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
-    .replace(/\s+v?\d+(\.\d+)+\s*$/i, ' ')
-    // Qayta nashr belgisi — do'kon/maqola asl nom bilan turadi ("... Wolfenstein HD")
-    .replace(/\s+(HD|Remastered|GOTY|Deluxe)\s*$/i, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    name
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .replace(/\s+v?\d+(\.\d+)+\s*$/i, ' ')
+      // Qayta nashr belgisi — do'kon/maqola asl nom bilan turadi ("... Wolfenstein HD")
+      .replace(/\s+(HD|Remastered|GOTY|Deluxe)\s*$/i, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /**
@@ -619,9 +621,8 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     this.wikiNext = Math.max(Date.now(), this.wikiNext) + WIKI_GAP_MS;
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     const qs = new URLSearchParams({ action: 'query', format: 'json', ...params });
-    const res = await fetch(WIKI_API + '?' + qs.toString(), {
+    const res = await fetchRetry(WIKI_API + '?' + qs.toString(), {
       headers: { 'User-Agent': 'ClubPass/1.0 (game cover lookup)' },
-      signal: AbortSignal.timeout(STEAM_TIMEOUT_MS),
     });
     // Tez so'rovlar cheklovi — bir marta kutib qayta urinadi (Retry-After, ≤ 30 s)
     if (res.status === 429 && retry) {
@@ -699,7 +700,7 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
 
   private async download(url: string): Promise<Buffer | null> {
     if (!/^https:\/\//.test(url)) return null;
-    const res = await fetch(url, { signal: AbortSignal.timeout(STEAM_TIMEOUT_MS) });
+    const res = await fetchRetry(url);
     if (!res.ok) return null;
     if (!(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
     const len = Number(res.headers.get('content-length') ?? 0);
@@ -738,6 +739,20 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     const b64 = body.data?.[0]?.b64_json;
     if (!b64) return null;
     return (await normalizeCover(Buffer.from(b64, 'base64')))?.data ?? null;
+  }
+}
+
+/**
+ * Tashqi so'rov: tarmoq xatosi yoki taymautda (server tarmog'i ba'zan uziladi — `fetch failed`,
+ * ETIMEDOUT) 2 s kutib bir marta qayta urinadi. HTTP javob (404, 429) qayta urinishsiz qaytadi.
+ */
+async function fetchRetry(url: string, init: RequestInit = {}): Promise<Response> {
+  const once = () => fetch(url, { ...init, signal: AbortSignal.timeout(STEAM_TIMEOUT_MS) });
+  try {
+    return await once();
+  } catch {
+    await new Promise((r) => setTimeout(r, 2000));
+    return once();
   }
 }
 
