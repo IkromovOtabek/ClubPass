@@ -191,9 +191,11 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
       const cfg = agentConfigSchema.parse(raw);
       patch({ background: cfg.background ?? null, theme: cfg.theme ?? null });
     });
-    socket.on(ServerToAgentEvent.QrToken, (raw: unknown) =>
-      patch({ qr: qrTokenSchema.parse(raw) }),
-    );
+    // QR faqat bo'sh qulf uchun: sessiya/pauzada kelgani (server poygasi) e'tiborsiz
+    socket.on(ServerToAgentEvent.QrToken, (raw: unknown) => {
+      const qr = qrTokenSchema.parse(raw);
+      patch((v) => (v.session || v.paused ? {} : { qr }));
+    });
     socket.on(ServerToAgentEvent.CatalogUpdated, () => void loadCatalog());
     // Brauzer agenti ekranni ushlay olmaydi — admin kutib qolmasin, sabab bilan javob
     socket.on(ServerToAgentEvent.PcScreenshot, (raw: unknown) => {
@@ -228,6 +230,8 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         orders: [],
         chat: [],
         chatUnread: 0,
+        // Ekrandagi QR bekor qilingan — sessiya tugagach server yangisini yuboradi
+        qr: undefined,
         session: {
           id: p.sessionId,
           payMode: p.payMode,

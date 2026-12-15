@@ -37,6 +37,22 @@ public class AgentCoreTests
     }
 
     [Fact]
+    public void sessiyada_kelgan_QR_ekranni_ozgartirmaydi()
+    {
+        _core.OnReady(FakeServer.Ready());
+        _core.OnQrToken(new QrTokenPayload("a", "https://t.me/bot/app?startapp=pc_a", _server.Now));
+        _core.OnSessionStart(_server.Start(TimeSpan.FromMinutes(5), balance: 1_500, perMinute: 100));
+        var views = new List<ShellView>();
+        _core.ViewChanged += views.Add;
+
+        _core.OnQrToken(new QrTokenPayload("b", "https://t.me/bot/app?startapp=pc_b", _server.Now));
+
+        Assert.Empty(views);
+        Assert.Equal(ShellMode.InSession, _core.View.Mode);
+        Assert.Null(_core.View.QrUrl);
+    }
+
+    [Fact]
     public void sessiya_ochadi_tick_uzaytiradi_end_qulflaydi_va_oyinlarni_yopadi()
     {
         _core.OnReady(FakeServer.Ready());

@@ -235,6 +235,30 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     await http.post('/sessions/start').set(a.auth).send({ token: scanned }).expect(410);
   });
 
+  it("sessiya ochiq PC'ga QR yuborilmaydi; skanerdan keyin chiqqan QR ham bekor bo'ladi", async () => {
+    const { pc, agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const a = await customer(PER_MIN * 30n);
+    const b = await customer(PER_MIN * 30n);
+    const scanned = agent.qr!.token;
+    const rotated = waitFor(agent, 'qr');
+    await http.get('/sessions/qr/' + scanned).set(a.auth).expect(200);
+    await rotated;
+    const shown = agent.qr!.token; // skanerdan keyin ekranga chiqqan yangi QR
+    const unlocked = waitFor(agent, 'unlocked');
+    await http.post('/sessions/start').set(a.auth).send({ token: scanned }).expect(201);
+    await unlocked;
+
+    let qrDuringSession = 0;
+    agent.on('qr', () => qrDuringSession++);
+    // Rotatsiya / boshqa yo'llar band PC'ga QR yubormaydi
+    await app.get(SessionsService).reissueQr(pc.id);
+    // Ekranda qolgan QR eskirgan: skanerlansa 410, agentga yangi QR ham bormaydi
+    await http.get('/sessions/qr/' + shown).set(b.auth).expect(410);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(qrDuringSession).toBe(0);
+  });
+
   it('balans 15 daqiqaga yetmasa — 402, token yonmaydi', async () => {
     const { agentKey } = await setupPc();
     const agent = await connectAgent(agentKey);

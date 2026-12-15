@@ -325,6 +325,10 @@ export class SessionsService {
       throw err;
     }
 
+    // Skanerlangandan keyin ekranga chiqqan yangi QR endi kerak emas (PC band)
+    void this.qr
+      .revokeForPc(pcId)
+      .catch((e) => this.logger.warn('QR bekor qilinmadi: ' + String(e)));
     this.realtime.toAgent(
       pcId,
       ServerToAgentEvent.SessionStart,
@@ -963,9 +967,17 @@ export class SessionsService {
     return claim.pcId;
   }
 
+  /** Faqat bo'sh PC'ga: band (sessiya, pauza, texnik) kompyuter ekraniga QR hech qachon bormaydi. */
   async reissueQr(pcId: string): Promise<void> {
     if (!this.realtime.isAgentOnline(pcId)) return;
     try {
+      const pc = await this.prisma.pc.findUnique({ where: { id: pcId }, select: { status: true } });
+      if (pc?.status !== PcStatus.IDLE) return;
+      const active = await this.prisma.session.findFirst({
+        where: { pcId, status: SessionStatus.ACTIVE },
+        select: { id: true },
+      });
+      if (active) return;
       this.realtime.toAgent(pcId, ServerToAgentEvent.QrToken, await this.qr.issue(pcId));
     } catch (err) {
       this.logger.error('QR qayta berilmadi: ' + String(err));

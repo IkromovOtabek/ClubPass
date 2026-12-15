@@ -190,7 +190,14 @@ public sealed class AgentCore
         };
     });
 
-    public void OnQrToken(QrTokenPayload p) => Mutate(() => _view = _view with { QrUrl = p.Url });
+    /// <summary>QR faqat bo'sh qulf ekrani uchun: sessiya yoki pauza paytida kelgani (server poygasi)
+    /// e'tiborsiz — ekran QR'ga qaytmaydi, o'yin ustida keraksiz render ham bo'lmaydi.</summary>
+    public void OnQrToken(QrTokenPayload p) => Mutate(() =>
+    {
+        if (_view.SessionId is not null || _paused) return;
+        if (_view.QrUrl == p.Url) return;
+        _view = _view with { QrUrl = p.Url };
+    });
 
     // ------------------------------------------------------------ Sessiya
 
