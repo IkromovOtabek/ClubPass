@@ -13,6 +13,7 @@ internal sealed class AppGuard(ILogger<AppGuard> log, SystemPolicy policy)
     private readonly object _gate = new();
     private IReadOnlyList<string> _gameDirs = [];
     private IReadOnlySet<int> _trusted = new HashSet<int>();
+    private bool _explorerIsShell;
     private readonly Dictionary<string, DateTime> _lastLogged = new(StringComparer.Ordinal);
 
     private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -33,6 +34,14 @@ internal sealed class AppGuard(ILogger<AppGuard> log, SystemPolicy policy)
     {
         if (userSessionId <= 0) return 0;
         var profile = policy.UserProfileDir;
+        // Qobiq sessiya o'rtasida almashtirilgan: explorer'ni yopish uni qayta ochadi va o'yin fokusini tortadi
+        var explorerIsShell = guardPolicy.RestrictShell && policy.ExplorerIsLogonShell(userSessionId);
+        if (explorerIsShell != _explorerIsShell)
+        {
+            _explorerIsShell = explorerIsShell;
+            if (explorerIsShell)
+                log.LogInformation("Explorer shu kirishning qobig'i — keyingi kirishgacha yopilmaydi (sessiya {Session})", userSessionId);
+        }
         GuardContext ctx;
         IReadOnlySet<int> trusted;
         lock (_gate)
@@ -47,6 +56,7 @@ internal sealed class AppGuard(ILogger<AppGuard> log, SystemPolicy policy)
                 UserProfileDir = profile,
                 GameDirs = _gameDirs,
                 UntrustedDirs = UntrustedDirs(profile),
+                ExplorerIsLogonShell = explorerIsShell,
             };
             trusted = _trusted;
         }

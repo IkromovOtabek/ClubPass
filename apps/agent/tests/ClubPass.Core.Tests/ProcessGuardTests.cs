@@ -35,6 +35,31 @@ public class ProcessGuardTests
     private static ProcessFacts P(string name, string? path, int pid = 100, int parent = 1, int session = User) =>
         new(pid, parent, name, path, session);
 
+    [Fact]
+    public void explorer_kirish_qobigi_bolsa_yopilmaydi_boshqa_qochish_yopiladi()
+    {
+        var ctx = Ctx(Strict) with { ExplorerIsLogonShell = true };
+        Assert.Equal(GuardVerdict.Allow, ProcessGuard.Decide(P("explorer", @"C:\Windows\explorer.exe"), ctx));
+        Assert.Equal(GuardVerdict.KillShellEscape, ProcessGuard.Decide(P("SystemSettings", @"C:\Windows\ImmersiveControlPanel\SystemSettings.exe"), ctx));
+        Assert.Equal(GuardVerdict.KillSystemTool, ProcessGuard.Decide(P("cmd", @"C:\Windows\System32\cmd.exe"), ctx));
+        Assert.Equal(GuardVerdict.KillShellEscape, ProcessGuard.Decide(P("explorer", @"C:\Windows\explorer.exe"), Ctx(Strict)));
+    }
+
+    [Fact]
+    public void explorer_kirish_qobigi_vaqt_boyicha_aniqlanadi()
+    {
+        var start = new DateTime(2026, 12, 15, 16, 0, 0, DateTimeKind.Utc);
+        // Siyosat sessiya o'rtasida yoqildi — explorer hali qobiq
+        Assert.True(ProcessGuard.IsExplorerLogonShell(true, start.AddMinutes(30), start));
+        // Qobiq oldingi kirishda o'rnatilgan — explorer qochish yo'li
+        Assert.False(ProcessGuard.IsExplorerLogonShell(true, start.AddDays(-1), start));
+        // ClubPass qobig'i o'rnatilmagan
+        Assert.True(ProcessGuard.IsExplorerLogonShell(false, null, null));
+        // Vaqt noma'lum — ehtiyot: yopiladi
+        Assert.False(ProcessGuard.IsExplorerLogonShell(true, null, start));
+        Assert.False(ProcessGuard.IsExplorerLogonShell(true, start, null));
+    }
+
     [Theory]
     [InlineData("cmd", @"C:\Windows\System32\cmd.exe", GuardVerdict.KillSystemTool)]
     [InlineData("powershell", @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", GuardVerdict.KillSystemTool)]

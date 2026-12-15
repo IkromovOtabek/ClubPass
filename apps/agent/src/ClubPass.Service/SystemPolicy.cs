@@ -94,6 +94,61 @@ internal sealed class SystemPolicy(ILogger<SystemPolicy> log)
         }
     }
 
+    private int _startSession = -1;
+    private DateTime? _sessionStartUtc;
+
+    /// <summary>
+    /// Explorer shu kirishning Windows qobig'imi (<see cref="ProcessGuard.IsExplorerLogonShell"/>):
+    /// foydalanuvchining Winlogon `Shell` qiymati va u yozilgan vaqt sessiya boshlanishi bilan solishtiriladi.
+    /// Faqat jarayonlar nazorati tsiklidan chaqiriladi.
+    /// </summary>
+    public bool ExplorerIsLogonShell(int sessionId)
+    {
+        string? sid;
+        lock (_gate) sid = _userSid;
+        if (sid is null || sessionId <= 0) return false;
+        try
+        {
+            using var key = Registry.Users.OpenSubKey(sid + "\\" + WinlogonKey);
+            var shell = key?.GetValue("Shell") as string;
+            var clubPassShell = shell?.EndsWith("ClubPass.Shell.exe", StringComparison.OrdinalIgnoreCase) == true;
+            var changed = key is null ? null : Native.KeyLastWriteUtc(key);
+            return ProcessGuard.IsExplorerLogonShell(clubPassShell, changed, SessionStartUtc(sessionId));
+        }
+        catch (Exception e)
+        {
+            log.LogDebug("Qobiq holatini o'qib bo'lmadi: {Message}", e.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Sessiya boshlangan vaqt — shu sessiyadagi winlogon.exe ishga tushgan payt</summary>
+    private DateTime? SessionStartUtc(int sessionId)
+    {
+        if (_startSession == sessionId) return _sessionStartUtc;
+        DateTime? earliest = null;
+        foreach (var p in Process.GetProcessesByName("winlogon"))
+        {
+            using (p)
+            {
+                try
+                {
+                    if (p.SessionId != sessionId) continue;
+                    var started = p.StartTime.ToUniversalTime();
+                    if (earliest is null || started < earliest) earliest = started;
+                }
+                catch (Exception)
+                {
+                    // jarayon yopildi yoki ruxsat yo'q
+                }
+            }
+        }
+        if (earliest is null) return null; // keyingi safar qayta urinamiz
+        _startSession = sessionId;
+        _sessionStartUtc = earliest;
+        return earliest;
+    }
+
     /// <summary>Administrator ham klub sozlamasi va PIN bilan cheklanadi (PIN'siz — o'zini qulflab qo'ymasin)</summary>
     private bool Locked => !_isAdmin || (_policy.LockAdminAccounts && _pinConfigured);
 

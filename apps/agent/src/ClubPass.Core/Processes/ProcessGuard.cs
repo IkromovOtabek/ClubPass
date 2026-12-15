@@ -53,6 +53,13 @@ public sealed record GuardContext
     /// <summary>Hech qachon ishonilmaydigan joylar: Downloads, Desktop, Temp, olinadigan disklar, Windows\Temp…</summary>
     public IReadOnlyList<string> UntrustedDirs { get; init; } = [];
 
+    /// <summary>
+    /// Explorer shu kirishning Windows qobig'i (ClubPass qobig'i foydalanuvchi kirgandan keyin yoqilgan):
+    /// uni yopish befoyda — Windows darhol qayta ochadi va har safar o'yindan fokusni tortib oladi.
+    /// Keyingi kirishdan ClubPass qobig'i ishlaydi va explorer yana yopiladi.
+    /// </summary>
+    public bool ExplorerIsLogonShell { get; init; }
+
     /// <summary>Sessiya tugaganda ham yopilmaydigan tizim/drayver jarayonlari (nom bo'yicha)</summary>
     public IReadOnlyList<string> SystemNames { get; init; } = ProcessPolicy.DefaultAllowList;
 }
@@ -92,6 +99,13 @@ public static class ProcessGuard
     {
         "msedgewebview2", "crashpad_handler", "werfault", "wermgr",
     };
+
+    /// <summary>
+    /// Explorer joriy kirishning qobig'imi: foydalanuvchi qobig'i ClubPass emas yoki u sessiya
+    /// boshlangandan keyin almashtirilgan (Windows qobiqni faqat kirishda o'qiydi). Vaqt noma'lum — yo'q.
+    /// </summary>
+    public static bool IsExplorerLogonShell(bool clubPassShellSet, DateTime? shellChangedUtc, DateTime? sessionStartUtc) =>
+        !clubPassShellSet || (shellChangedUtc is { } changed && sessionStartUtc is { } start && changed > start);
 
     /// <summary>Bitta jarayonni baholash (ota-ona ishonchi hisobga olinmaydi)</summary>
     public static GuardVerdict Decide(ProcessFacts p, GuardContext ctx) =>
@@ -141,7 +155,8 @@ public static class ProcessGuard
             if (IsClubPass(name, path, ctx)) return GuardVerdict.Allow;
             if (ctx.Blocked.Contains(name)) return GuardVerdict.KillBlocked;
             if (policy.BlockSystemTools && SystemTools.Contains(name)) return GuardVerdict.KillSystemTool;
-            if (policy.RestrictShell && ShellEscapes.Contains(name)) return GuardVerdict.KillShellEscape;
+            if (policy.RestrictShell && ShellEscapes.Contains(name) && !(name == "explorer" && ctx.ExplorerIsLogonShell))
+                return GuardVerdict.KillShellEscape;
             if (!policy.AppAllowlist) return GuardVerdict.Allow;
 
             // Yo'l o'qilmadi (himoyalangan tizim jarayoni) — qaror qilib bo'lmaydi

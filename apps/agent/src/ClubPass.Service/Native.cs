@@ -63,6 +63,20 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool CloseHandle(IntPtr handle);
 
+    [DllImport("advapi32.dll")]
+    private static extern int RegQueryInfoKeyW(
+        Microsoft.Win32.SafeHandles.SafeRegistryHandle key, IntPtr className, IntPtr classLength, IntPtr reserved,
+        IntPtr subKeys, IntPtr maxSubKeyLength, IntPtr maxClassLength, IntPtr values, IntPtr maxValueNameLength,
+        IntPtr maxValueLength, IntPtr securityDescriptor, out long lastWriteTime);
+
+    /// <summary>Registr bo'limi oxirgi yozilgan vaqt (UTC); o'qilmasa null</summary>
+    public static DateTime? KeyLastWriteUtc(Microsoft.Win32.RegistryKey key)
+    {
+        var rc = RegQueryInfoKeyW(key.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
+            IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out var fileTime);
+        return rc == 0 ? DateTime.FromFileTimeUtc(fileTime) : null;
+    }
+
     [DllImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returnLength);
