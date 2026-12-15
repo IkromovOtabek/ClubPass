@@ -33,6 +33,24 @@ public partial class ProtocolParityTests
         Assert.Contains("Agent: '" + AgentProtocol.Namespace + "'", ts, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Windows PowerShell 5.1 BOM'siz faylni ANSI (rus Windows'da CP1251) deb o'qiydi: «—» kabi belgi
+    /// buzilib qo'shtirnoqqa aylanadi va skript ishga tushmaydi (PC10: yangilash vazifasi kod 1).
+    /// ASCII bo'lmagan belgisi bor har bir .ps1 UTF-8 BOM bilan saqlanishi shart.
+    /// </summary>
+    [Fact]
+    public void installer_ps1_fayllari_bom_bilan()
+    {
+        var files = Directory.GetFiles(Path.Combine(RepoRoot(), "apps", "agent", "installer"), "*.ps1");
+        Assert.Contains(files, f => Path.GetFileName(f) == "upgrade.ps1");
+        foreach (var f in files)
+        {
+            var bytes = File.ReadAllBytes(f);
+            var hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+            Assert.True(hasBom || bytes.All(b => b < 0x80), Path.GetFileName(f) + ": UTF-8 BOM kerak");
+        }
+    }
+
     [GeneratedRegex(@"(\w+): '([\w.]+)'")]
     private static partial Regex EntryRegex();
 

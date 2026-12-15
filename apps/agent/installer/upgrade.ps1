@@ -1,4 +1,4 @@
-<#
+﻿<#
   ClubPass agentini YANGILASH — allaqachon o'rnatilgan va ro'yxatdan o'tgan kompyuter uchun.
   Kalit/sir (C:\ProgramData\ClubPass\agent.json) saqlanadi, qayta pair/enroll kerak emas.
   Faqat dastur fayllari (C:\Program Files\ClubPass) yangi versiyaga almashtiriladi.
