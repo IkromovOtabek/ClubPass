@@ -244,7 +244,7 @@ function BackgroundCard() {
                 style={pcBackgroundStyle(p)}
               >
                 {selected === p && (
-                  <Check className="bg-primary absolute top-1.5 right-1.5 h-5 w-5 rounded-full p-0.5 text-white" />
+                  <Check className="bg-primary text-primary-foreground absolute top-1.5 right-1.5 h-5 w-5 rounded-full p-0.5" />
                 )}
               </div>
               <span className="text-xs font-semibold">{t(`settings.bg.${p}`)}</span>
@@ -838,7 +838,7 @@ function TariffDialog({
                   className={cn(
                     'rounded-lg border py-1.5 text-xs font-semibold',
                     (weekdays & bit) !== 0
-                      ? 'border-primary bg-primary text-white'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border text-muted-foreground',
                   )}
                 >

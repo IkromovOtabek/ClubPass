@@ -124,7 +124,7 @@ function Conversation({ thread }: { thread: ChatThreadView }) {
               className={cn(
                 'max-w-[75%] rounded-2xl px-3.5 py-2 text-sm',
                 m.sender === 'STAFF'
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : m.isCall
                     ? 'bg-danger/12 text-danger font-semibold'
                     : 'bg-muted',

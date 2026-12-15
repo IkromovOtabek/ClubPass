@@ -16,6 +16,7 @@ import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { getToken } from './api';
 import { announceEvent } from './speech';
+import { pushFeed } from './feed';
 import { canRelayWake, desktopNotify, desktopWake } from './desktop';
 import { clubKey, useClub } from './club';
 import type { ChatUpdatedPayload } from '@clubpass/shared';
@@ -116,6 +117,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           lastPower.current.set(p.pcId, { on, at: now });
           const text = t(on ? 'voice.pcOn' : 'voice.pcOff', { n: prev.number });
           toast(text, 'info');
+          pushFeed(clubId, on ? 'pcOn' : 'pcOff', text);
           if (soundRef.current) announceEvent(clubId, on ? 'pcOn' : 'pcOff', prev.number, text);
         }
       }
@@ -157,6 +159,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         if (n !== undefined) {
           const text = t(kind === 'self' ? 'voice.selfEnded' : 'voice.timeOver', { n });
           toast(text, 'info');
+          pushFeed(clubId, kind === 'self' ? 'selfEnded' : 'timeOver', text);
           desktopNotify(text);
           if (soundRef.current) {
             announceEvent(clubId, kind === 'self' ? 'selfEnded' : 'timeOver', n, text);
@@ -206,6 +209,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (o.status === 'NEW' && !seenOrders.current.has(o.id)) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
+        pushFeed(clubId, 'order', t('orders.newAlert', { n: o.pcNumber }));
         desktopNotify(t('orders.newAlert', { n: o.pcNumber }));
         if (soundRef.current) {
           announceEvent(clubId, 'order', o.pcNumber, t('voice.newOrder', { n: o.pcNumber }));
@@ -222,6 +226,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         const n = c.pcNumber ?? undefined;
         const text = n ? t('voice.callPc', { n }) : t('voice.call');
         toast(n ? text : t('chat.callAlert'), 'info');
+        pushFeed(clubId, 'call', n ? text : t('chat.callAlert'));
         desktopNotify(n ? text : t('chat.callAlert'));
         if (soundRef.current) announceEvent(clubId, 'call', n, text);
       }

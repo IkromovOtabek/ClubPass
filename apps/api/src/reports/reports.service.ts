@@ -102,19 +102,21 @@ export class ReportsService {
     const now = this.clock.now();
 
     const [sessions, orders, topups, busy, pcs, top] = await Promise.all([
-      this.prisma.$queryRaw<{ d: string; payMode: string; s: bigint; c: number }[]>`
+      this.prisma.$queryRaw<{ d: string; h: number; payMode: string; s: bigint; c: number }[]>`
         SELECT to_char(("startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS d,
+               EXTRACT(HOUR FROM ("startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::int AS h,
                "payMode"::text AS "payMode", SUM("totalCharged")::bigint AS s, COUNT(*)::int AS c
         FROM "Session"
         WHERE "clubId" = ${clubId}::uuid AND "startedAt" >= ${gte} AND "startedAt" < ${lt}
-        GROUP BY 1, 2`,
-      this.prisma.$queryRaw<{ d: string; payMethod: string; s: bigint }[]>`
+        GROUP BY 1, 2, 3`,
+      this.prisma.$queryRaw<{ d: string; h: number; payMethod: string; s: bigint }[]>`
         SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS d,
+               EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::int AS h,
                "payMethod"::text AS "payMethod", SUM("total")::bigint AS s
         FROM "Order"
         WHERE "clubId" = ${clubId}::uuid AND "createdAt" >= ${gte} AND "createdAt" < ${lt}
           AND "status" <> 'CANCELLED' AND ("payMethod" = 'WALLET' OR "paidAt" IS NOT NULL)
-        GROUP BY 1, 2`,
+        GROUP BY 1, 2, 3`,
       this.prisma.$queryRaw<{ d: string; s: bigint }[]>`
         SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS d,
                SUM("amount")::bigint AS s
@@ -195,6 +197,18 @@ export class ReportsService {
     }
     for (const r of topups) day(r.d).cashTopups += r.s;
 
+    // Soat bo'yicha daromad (klub vaqti, oraliqdagi barcha kunlar yig'indisi): sessiya —
+    // boshlangan soatiga, buyurtma — yaratilgan soatiga (kunlik hisob bilan bir xil qoida)
+    const hours = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      sessions: 0n,
+      orders: 0n,
+      revenue: 0n,
+    }));
+    for (const r of sessions) hours[r.h]!.sessions += r.s;
+    for (const r of orders) hours[r.h]!.orders += r.s;
+    for (const h of hours) h.revenue = h.sessions + h.orders;
+
     const dayList = [...days.values()].map((r) => ({
       ...r,
       revenue: r.walletSessions + r.cashSessions + r.walletOrders + r.cashOrders,
@@ -240,6 +254,7 @@ export class ReportsService {
       to,
       timezone: tz,
       days: dayList,
+      hours,
       totals,
       occupancy: {
         percent: percent(busyTotal, rangeMinutes * pcs.length),

@@ -524,6 +524,8 @@ export interface Report {
   to: string;
   timezone: string;
   days: (Money & { date: string })[];
+  /** Soat bo'yicha (0–23, klub vaqti), oraliqdagi kunlar yig'indisi */
+  hours: { hour: number; sessions: string; orders: string; revenue: string }[];
   totals: Money;
   occupancy: {
     percent: number;

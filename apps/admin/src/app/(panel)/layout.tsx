@@ -52,6 +52,8 @@ import { DesktopDownload } from '@/components/desktop-download';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme';
 import { AccessCodeDialog } from './cash/access-codes';
+import { useShift } from '@/lib/queries';
+import { formatSum } from '@/lib/money';
 
 const NAV: {
   href: string;
@@ -178,7 +180,7 @@ function Shell({ children }: { children: ReactNode }) {
     <aside className="bg-sidebar border-border text-muted-foreground flex h-full w-60 flex-col border-r">
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground">
-          <Logo markClassName="drop-shadow-[0_4px_10px_rgba(59,107,255,0.35)]" />
+          <Logo markClassName="drop-shadow-[0_4px_10px_rgba(59,107,255,0.35)] arena:drop-shadow-[0_0_12px_rgba(34,227,255,0.55)]" />
         </div>
         {clubs.length > 1 ? (
           <Select className="mt-3" value={club.id} onChange={(e) => setClubId(e.target.value)}>
@@ -228,7 +230,9 @@ function Shell({ children }: { children: ReactNode }) {
               onClick={() => setOpen(false)}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                active ? 'bg-primary/10 text-primary' : 'hover:bg-muted hover:text-foreground',
+                active
+                  ? 'bg-primary/10 text-primary arena:bg-primary/12 arena:shadow-[inset_0_0_0_1px_rgba(34,227,255,0.35),0_0_16px_rgba(34,227,255,0.12)]'
+                  : 'hover:bg-muted hover:text-foreground',
               )}
             >
               <n.icon className="h-4 w-4" />
@@ -247,6 +251,7 @@ function Shell({ children }: { children: ReactNode }) {
           </Link>
         )}
       </nav>
+      <ShiftCard />
       <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
         <DesktopDownload />
         <div className="flex items-center justify-between px-3 py-1.5">
@@ -319,6 +324,32 @@ function Shell({ children }: { children: ReactNode }) {
       {codeOpen && <AccessCodeDialog onClose={() => setCodeOpen(false)} />}
       <IdleLock onLogout={logout} />
     </div>
+  );
+}
+
+/** Menyu pastida joriy kassa smenasi: kutilgan naqd (WS `shift` keshini yangilaydi) */
+function ShiftCard() {
+  const shift = useShift();
+  if (shift.isPending || shift.isError) return null;
+  const open = !!shift.data;
+  return (
+    <Link
+      href="/cash"
+      className="border-border bg-muted/40 hover:bg-muted mx-3 mb-3 block rounded-xl border px-3 py-2.5 arena:border-primary/25 arena:bg-primary/5"
+    >
+      <div className="flex items-center gap-2 text-xs">
+        <span className={cn('h-2 w-2 rounded-full', open ? 'bg-success' : 'bg-warning')} />
+        {open ? t('nav.shiftOpen') : t('nav.shiftClosed')}
+      </div>
+      {shift.data && (
+        <>
+          <div className="tabular text-foreground mt-1 font-[family-name:var(--font-display)] text-lg leading-tight font-bold">
+            {formatSum(shift.data.expectedCash)}
+          </div>
+          <div className="text-xs">{t('nav.shiftCash')}</div>
+        </>
+      )}
+    </Link>
   );
 }
 

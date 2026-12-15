@@ -1,19 +1,20 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Gamepad2, Monitor, Moon, Sun } from 'lucide-react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { THEME_KEY as KEY } from '@/lib/theme-script';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+/** `arena` — qorong'i temaning neon (esport) varianti: `<html class="dark arena">` */
+export type ThemeMode = 'light' | 'dark' | 'arena' | 'system';
 
 const listeners = new Set<() => void>();
 
 function readMode(): ThemeMode {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return v === 'light' || v === 'dark' || v === 'arena' ? v : 'system';
   } catch {
     return 'system';
   }
@@ -22,8 +23,10 @@ function readMode(): ThemeMode {
 function apply(mode: ThemeMode) {
   const dark =
     mode === 'dark' ||
+    mode === 'arena' ||
     (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.classList.toggle('arena', mode === 'arena');
 }
 
 export function setThemeMode(mode: ThemeMode) {
@@ -59,6 +62,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
     { m: 'light', icon: Sun, label: t('theme.light'), color: 'text-amber-500' },
     { m: 'system', icon: Monitor, label: t('theme.system'), color: 'text-sky-500' },
     { m: 'dark', icon: Moon, label: t('theme.dark'), color: 'text-violet-500' },
+    { m: 'arena', icon: Gamepad2, label: t('theme.arena'), color: 'text-primary' },
   ] as const;
   return (
     <div

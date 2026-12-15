@@ -114,7 +114,7 @@ export function AccessCodesCard({
             onClick={() => setMode(m)}
             className={cn(
               'rounded-lg py-1.5 text-sm font-semibold transition-colors',
-              mode === m ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground',
+              mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {t(`hall.cashMode.${m}`)}

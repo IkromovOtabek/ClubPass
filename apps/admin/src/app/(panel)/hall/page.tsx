@@ -50,6 +50,7 @@ import { BlockGrid } from '@/components/block-grid';
 import { PcAppsDialog, ScreenshotDialog } from '@/components/programs';
 import { RemoteScreenDialog } from '@/components/remote-screen';
 import { useToast } from '@/components/toast';
+import { OwnerOverview } from './owner-overview';
 import { HallMap } from './hall-map';
 import { pcIssues } from '@clubpass/shared';
 import { GuideBanner } from '@/lib/guide';
@@ -93,6 +94,9 @@ type Confirm = {
   reason?: boolean;
   run: (reason?: string) => void;
 } | null;
+
+/** Shu soniyadan kam qolsa — vaqti tugayapti */
+const ENDING_SOON_SEC = 5 * 60;
 
 const STAT_ORDER: Pc['status'][] = ['IN_USE', 'IDLE', 'MAINTENANCE', 'OFFLINE'];
 
@@ -267,7 +271,7 @@ export default function HallPage() {
                   onClick={() => setView(v)}
                   className={cn(
                     'rounded-md px-3 py-1 text-sm font-semibold',
-                    view === v ? 'bg-primary text-white' : 'text-muted-foreground',
+                    view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
                   )}
                 >
                   {t(`hall.view.${v}`)}
@@ -303,6 +307,16 @@ export default function HallPage() {
       <BlockGrid
         page="hall"
         blocks={[
+          ...(isManager
+            ? [
+                {
+                  id: 'owner',
+                  title: t('owner.title'),
+                  span: 12,
+                  node: <OwnerOverview inUse={count('IN_USE')} total={list.length} />,
+                },
+              ]
+            : []),
           {
             id: 'stats',
             title: t('hall.stats'),
@@ -312,6 +326,22 @@ export default function HallPage() {
                 <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                   {STAT_ORDER.map((s) => (
                     <StatTile key={s} status={s} value={count(s)} total={list.length} />
+                  ))}
+                </div>
+                <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  {(
+                    [
+                      ['bg-primary', 'pc.status.IN_USE'],
+                      ['bg-success', 'pc.status.IDLE'],
+                      ['bg-hot', 'hall.legend.ending'],
+                      ['bg-warning', 'hall.legend.booked'],
+                      ['bg-border', 'pc.status.OFFLINE'],
+                    ] as const
+                  ).map(([c, k]) => (
+                    <span key={k} className="flex items-center gap-1.5">
+                      <span className={cn('h-2.5 w-2.5 rounded-sm', c)} />
+                      {t(k)}
+                    </span>
                   ))}
                 </div>
               </div>
@@ -367,7 +397,7 @@ export default function HallPage() {
                             className={cn(
                               'absolute top-2 left-2 grid h-6 w-6 place-items-center rounded-md border-2 text-xs font-bold',
                               selected.has(pc.id)
-                                ? 'border-primary bg-primary text-white'
+                                ? 'border-primary bg-primary text-primary-foreground'
                                 : 'border-border bg-card',
                             )}
                           >
@@ -569,6 +599,11 @@ function PcCard({
         session.pausedMs) /
       1000
     : 0;
+  // Oldindan to'langan vaqt tugashiga 5 daqiqadan kam qoldi — kartochka "shoshilinch" rangda
+  const endingSoon =
+    !!session?.prepaidMinutes &&
+    !paused &&
+    session.prepaidMinutes * 60 - elapsed <= ENDING_SOON_SEC;
   const busy =
     command.isPending ||
     maintenance.isPending ||
@@ -782,11 +817,22 @@ function PcCard({
     <Card
       className={cn(
         'relative flex flex-col gap-3 p-4 pt-5 transition-shadow hover:shadow-md',
-        pc.status === 'IN_USE' && 'border-primary/40',
+        pc.status === 'IN_USE' &&
+          !endingSoon &&
+          'border-primary/40 arena:shadow-[0_0_20px_rgba(34,227,255,0.14)]',
+        endingSoon && 'border-hot/60 arena:shadow-[0_0_22px_rgba(255,62,165,0.25)]',
+        reserved && pc.status !== 'IN_USE' && 'border-warning/50',
       )}
     >
       <div
-        className={cn('absolute inset-x-0 top-0 h-1 rounded-t-xl', statusStyle[pc.status].bar)}
+        className={cn(
+          'absolute inset-x-0 top-0 h-1 rounded-t-xl',
+          endingSoon
+            ? 'bg-hot'
+            : reserved && pc.status !== 'IN_USE'
+              ? 'bg-warning'
+              : statusStyle[pc.status].bar,
+        )}
       />
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
@@ -852,6 +898,9 @@ function PcCard({
             </span>
             <span className="tabular text-muted-foreground flex items-center gap-1.5">
               {paused && <Badge tone="amber">{t('hall.paused')}</Badge>}
+              {endingSoon && (
+                <span className="text-hot text-xs font-bold">{t('hall.endingSoon')}</span>
+              )}
               {formatElapsed(elapsed)}
             </span>
           </div>
@@ -1081,7 +1130,7 @@ function OpenCashDialog({
               className={cn(
                 'truncate rounded-lg px-1 py-1.5 text-xs font-semibold transition-colors sm:text-sm',
                 mode === m
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -1225,7 +1274,7 @@ function SessionActionDialog({
                 onClick={() => setBySum(v)}
                 className={cn(
                   'rounded-lg py-1.5 text-sm font-semibold',
-                  bySum === v ? 'bg-primary text-white' : 'text-muted-foreground',
+                  bySum === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
                 )}
               >
                 {v ? t('hall.bySum') : t('hall.byMinutes')}

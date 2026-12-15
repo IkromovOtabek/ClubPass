@@ -1,8 +1,12 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/manrope';
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/chakra-petch/700.css';
 
 /* Tema: <html class="dark"> (components/theme.tsx). Tanlanmagan bo'lsa — tizim temasi. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Arena — qorong'i temaning neon varianti: <html class="dark arena"> */
+@custom-variant arena (&:where(.arena, .arena *));
 
 @theme {
   --color-background: #f5f7fb;
@@ -19,6 +23,9 @@
   --color-warning-foreground: #b54708;
   --color-danger: #f04438;
   --color-sidebar: #ffffff;
+  /* Shoshilinch holat (vaqti tugayapti): Arena'da neon pushti */
+  --color-hot: #db2777;
+  --font-display: 'Chakra Petch', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans:
     'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -36,6 +43,30 @@
     --color-ring: #6b75ff;
     --color-warning-foreground: #fdb022;
     --color-sidebar: #0e131f;
+    --color-hot: #f472b6;
+  }
+  :root.arena {
+    --color-background: #07090f;
+    --color-foreground: #e8ecf5;
+    --color-card: #0e1320;
+    --color-muted: #151c2c;
+    --color-muted-foreground: #96a1b7;
+    --color-border: #1c2538;
+    --color-primary: #22e3ff;
+    --color-primary-foreground: #04121a;
+    --color-ring: #22e3ff;
+    --color-success: #4be3a0;
+    --color-warning: #f5b53d;
+    --color-warning-foreground: #f5b53d;
+    --color-danger: #ff5577;
+    --color-sidebar: #0a0d16;
+    --color-hot: #ff3ea5;
+  }
+  .arena h1,
+  .arena h2,
+  .arena h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
   }
 }
 

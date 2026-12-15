@@ -56,7 +56,7 @@ export function LanguageSwitch({
             locale === l
               ? tone === 'dark'
                 ? 'bg-cyan-300 text-black'
-                : 'bg-primary text-white'
+                : 'bg-primary text-primary-foreground'
               : tone === 'dark'
                 ? 'text-white/60 hover:text-white'
                 : 'text-muted-foreground hover:text-foreground',

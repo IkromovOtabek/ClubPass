@@ -112,7 +112,7 @@ export default function CamerasPage() {
                       onClick={() => pickCols(c)}
                       className={cn(
                         'rounded-md p-1.5',
-                        cols === c ? 'bg-primary text-white' : 'text-muted-foreground',
+                        cols === c ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
                       )}
                     >
                       <Icon className="h-4 w-4" />

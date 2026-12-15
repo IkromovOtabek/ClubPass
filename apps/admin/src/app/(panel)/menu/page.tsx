@@ -276,7 +276,7 @@ function StockDialog({ item, onClose }: { item: MenuItem; onClose: () => void })
                 onClick={() => setReason(r)}
                 className={cn(
                   'rounded-lg py-1.5 text-sm font-semibold',
-                  reason === r ? 'bg-primary text-white' : 'text-muted-foreground',
+                  reason === r ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
                 )}
               >
                 {t(`menu.reason.${r}`)}

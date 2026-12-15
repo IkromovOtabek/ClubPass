@@ -398,6 +398,22 @@ describe('Admin: kassir, sessiyalar ro‘yxati va hisobotlar (e2e)', () => {
         sessionCount: 2,
       });
       expect(rep.body.occupancy).toMatchObject({ pcCount: 1, busyMinutes: 3 });
+      // Soatlik: 24 ta soat, yig'indisi umumiy daromadga teng, sessiyalar klub vaqtidagi soatda
+      expect(rep.body.hours).toHaveLength(24);
+      const hourSum = (rep.body.hours as { revenue: string }[]).reduce(
+        (a, h) => a + BigInt(h.revenue),
+        0n,
+      );
+      expect(hourSum).toBe(PER_MIN * 5n);
+      const startHour = Number(
+        new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          hourCycle: 'h23',
+          timeZone: club.timezone,
+        }).format(new Date(list.body[1].startedAt)),
+      );
+      // Hamyon sessiyasi ham shu soatga tushishi mumkin — kamida naqd sessiya summasi
+      expect(BigInt(rep.body.hours[startHour].sessions)).toBeGreaterThanOrEqual(PER_MIN * 3n);
       expect(rep.body.occupancy.percent).toBeGreaterThan(0);
       expect(rep.body.topCustomers).toEqual([
         expect.objectContaining({ userId: c.userId, sessions: 1, total: String(PER_MIN * 2n) }),

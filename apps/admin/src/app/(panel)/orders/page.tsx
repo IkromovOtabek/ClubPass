@@ -57,7 +57,7 @@ export default function OrdersPage() {
                 className={cn(
                   'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors',
                   tab === k
-                    ? 'bg-primary text-white shadow-sm'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
