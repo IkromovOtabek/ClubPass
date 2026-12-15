@@ -61,7 +61,7 @@ public partial class LauncherWindow : Window
     {
         if (!IsVisible) return;
         var items = OpenWindows.List();
-        var key = string.Join("|", items.Select(i => i.Handle.ToInt64() + ":" + i.Title));
+        var key = string.Join("|", items.Select(i => i.Handle.ToInt64() + ":" + i.Title + ":" + i.Hung));
         if (key == _runningKey) return;
         _runningKey = key;
         RunningBar.Children.Clear();
@@ -72,7 +72,7 @@ public partial class LauncherWindow : Window
                 row.Children.Add(new Image { Source = item.Icon, Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(new TextBlock
             {
-                Text = item.Title,
+                Text = item.Hung ? item.Title + " — " + Texts.Get("launcher.hung") : item.Title,
                 MaxWidth = 220,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -771,8 +771,11 @@ public partial class LauncherWindow : Window
                 if (fg != IntPtr.Zero && GetWindowThreadProcessId(fg, out var pid) != 0 && pid != self)
                 {
                     Thread.Sleep(300);
-                    // Oynali/borderless o'yin o'zi yig'ilmaydi — fokussiz yig'amiz (faollashtirmasdan)
-                    if (IsWindow(fg) && !IsIconic(fg)) ShowWindowAsync(fg, SwShowMinNoActive);
+                    // Oddiy oynali o'yinni yig'MAYMIZ: mijoz ekrani Activate() bilan uning ustiga chiqadi.
+                    // Tashqaridan yig'ish eski dvigatellarni (GoldSrc — CS 1.6) qaytishda qotirib qo'yardi.
+                    // Faqat "har doim ustda" (topmost) oynani yig'amiz — aks holda u ekranni yopib turadi.
+                    if (IsWindow(fg) && !IsIconic(fg) && (GetWindowLongPtr(fg, GwlExStyle).ToInt64() & WsExTopmost) != 0)
+                        ShowWindowAsync(fg, SwShowMinNoActive);
                     // To'laekran o'yin rejimni o'zi qaytarishi uchun kutamiz (~2 s)
                     for (var i = 0; i < 20 && QuickSettings.NeedsDesktopDisplay(); i++) Thread.Sleep(100);
                 }
@@ -815,6 +818,11 @@ public partial class LauncherWindow : Window
     }
 
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int GwlExStyle = -20;
+    private const long WsExTopmost = 0x8;
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static partial IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
     private const int SwShowMinNoActive = 7;
 
     [System.Runtime.InteropServices.LibraryImport("kernel32.dll", SetLastError = true)]

@@ -12,7 +12,8 @@ namespace ClubPass.Shell;
 /// </summary>
 internal static class OpenWindows
 {
-    public sealed record Item(IntPtr Handle, string Title, ImageSource? Icon);
+    /// <param name="Hung">Oyna javob bermayapti (Windows "Не отвечает" deydi)</param>
+    public sealed record Item(IntPtr Handle, string Title, ImageSource? Icon, bool Hung);
 
     private const int GwOwner = 4;
     private const int GwlExStyle = -20;
@@ -29,6 +30,8 @@ internal static class OpenWindows
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
         "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow",
+        // Qotgan dastur o'rnida Windows chizadigan soxta oyna ("… (Не отвечает)") — asl oyna baribir ro'yxatda
+        "Ghost",
     };
 
     /// <summary>Hozir ochiq foydalanuvchi oynalari (ClubPass oynalarisiz), Z-tartibda</summary>
@@ -40,7 +43,10 @@ internal static class OpenWindows
         {
             try
             {
-                if (IsCandidate(h, self)) items.Add(new Item(h, Title(h), Icon(h)));
+                if (!IsCandidate(h, self)) return true;
+                // Qotgan oyna: ikonkani so'ramaymiz (SendMessage kutadi), sinf ikonkasi yetarli
+                var hung = IsHungAppWindow(h);
+                items.Add(new Item(h, Title(h), Icon(h, hung), hung));
             }
             catch (Exception)
             {
@@ -82,11 +88,11 @@ internal static class OpenWindows
         return new string(buffer, 0, Math.Max(0, n));
     }
 
-    private static BitmapSource? Icon(IntPtr h)
+    private static BitmapSource? Icon(IntPtr h, bool hung)
     {
         // Osilib qolgan oyna Shell'ni to'xtatmasin — javobni 50 ms kutamiz
         IntPtr icon = IntPtr.Zero;
-        foreach (var type in new[] { 2, 0, 1 }) // ICON_SMALL2, ICON_SMALL, ICON_BIG
+        foreach (var type in hung ? Array.Empty<int>() : new[] { 2, 0, 1 }) // ICON_SMALL2, ICON_SMALL, ICON_BIG
         {
             if (SendMessageTimeout(h, WmGetIcon, (IntPtr)type, IntPtr.Zero, SmtoAbortIfHung, 50, out icon) != IntPtr.Zero
                 && icon != IntPtr.Zero)
@@ -163,6 +169,10 @@ internal static class OpenWindows
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AllowSetForegroundWindow(int processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsHungAppWindow(IntPtr hWnd);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
