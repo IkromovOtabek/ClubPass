@@ -31,10 +31,18 @@ function currentUpdate(pc: AgentUpdatePcView) {
  * Yangilash jarayondami: agent holati (kutmoqda/yuklanmoqda/o'rnatilmoqda) yoki endigina
  * bosilgan va holat hali kelmagan. Tugaguncha tugma loader bilan turadi — qayta bosilmaydi.
  */
-function updatePending(pc: AgentUpdatePcView, requestedAt: number | undefined, now: number) {
+function updatePending(
+  pc: AgentUpdatePcView,
+  latest: string | undefined,
+  requestedAt: number | undefined,
+  now: number,
+) {
   if (!pc.outdated) return false;
   const u = currentUpdate(pc);
-  if (u) return u.state !== 'FAILED' && now - Date.parse(u.at) < STATE_STALE_MS;
+  // Oldingi versiyaga urinish (masalan osilib qolgan) yangisini qayta bosishga to'sqinlik qilmasin
+  if (u && u.version === latest) {
+    return u.state !== 'FAILED' && now - Date.parse(u.at) < STATE_STALE_MS;
+  }
   return requestedAt !== undefined && now - requestedAt < REQUEST_PENDING_MS;
 }
 
@@ -55,7 +63,8 @@ export function AgentUpdateCard() {
     refetchInterval: (query) => {
       const d = query.state.data;
       const now = Date.now();
-      return d?.pcs.some((p) => updatePending(p, requested[p.pcId], now)) ? 3_000 : 15_000;
+      const v = d?.latest?.version;
+      return d?.pcs.some((p) => updatePending(p, v, requested[p.pcId], now)) ? 3_000 : 15_000;
     },
   });
 
@@ -88,7 +97,9 @@ export function AgentUpdateCard() {
   // Oxirgi so'rov vaqti — jarayonda har 3 s yangilanadi (render'da Date.now() chaqirilmaydi)
   const now = q.dataUpdatedAt;
   const pending = new Set(
-    outdated.filter((p) => updatePending(p, requested[p.pcId], now)).map((p) => p.pcId),
+    outdated
+      .filter((p) => updatePending(p, latest?.version, requested[p.pcId], now))
+      .map((p) => p.pcId),
   );
   // Onlayn eskirganlarning hammasi jarayonda — «Hammasini yangilash» ham loader bilan
   const onlineOutdated = outdated.filter((p) => p.online);
@@ -151,6 +162,7 @@ export function AgentUpdateCard() {
                     canUpdate={owner && Boolean(latest)}
                     busy={busy === p.pcId}
                     pending={pending.has(p.pcId)}
+                    latestVersion={latest?.version}
                     disabled={busy !== null}
                     onUpdate={() => void start([p.pcId])}
                   />
@@ -169,6 +181,7 @@ function PcRow({
   canUpdate,
   busy,
   pending,
+  latestVersion,
   disabled,
   onUpdate,
 }: {
@@ -176,6 +189,7 @@ function PcRow({
   canUpdate: boolean;
   busy: boolean;
   pending: boolean;
+  latestVersion: string | undefined;
   disabled: boolean;
   onUpdate: () => void;
 }) {
@@ -215,7 +229,9 @@ function PcRow({
           // O'rnatishda agent qayta ishga tushadi (oflayn ko'rinadi) — loader baribir turadi
           <span className="text-primary inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
             <Loader2 className="h-4 w-4 animate-spin" />
-            {update ? t(('agentUpd.state.' + update.state) as TextKey) : t('agentUpd.updating')}
+            {update && update.version === latestVersion
+              ? t(('agentUpd.state.' + update.state) as TextKey)
+              : t('agentUpd.updating')}
           </span>
         ) : (
           canUpdate &&
