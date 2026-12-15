@@ -262,6 +262,8 @@ model Club {
   pcBackground          String?
   /// Kompyuter ekrani shabloni (PC_THEMES); null — neon
   pcTheme               String?
+  /// Tema moslamalari (pcThemeOptionsSchema): ranglar, karta o'lchami, shakl, nur, banner; null — tema o'z holicha
+  pcThemeOptions        Json?
   /// Platforma holati; mavjud klublar ACTIVE, o'zi ro'yxatdan o'tgani TRIAL
   status                ClubStatus @default(ACTIVE)
   /// Sinov muddati tugashi (TRIAL'da); o'tgach klub bloklanadi

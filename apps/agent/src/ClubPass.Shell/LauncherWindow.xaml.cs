@@ -133,7 +133,7 @@ public partial class LauncherWindow : Window
             Sections.Children.Add(hero);
         }
         // Arena: birinchi o'yin — keng banner
-        if (spec.Layout == ThemeLayout.Hero && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
+        if (spec.Layout == ThemeLayout.Hero && spec.Banner && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
         TitleText.FontStyle = spec.Layout == ThemeLayout.Hero ? FontStyles.Italic : FontStyles.Normal;
         foreach (var (key, games) in groups)
         {
@@ -362,7 +362,7 @@ public partial class LauncherWindow : Window
                     HorizontalAlignment = HorizontalAlignment.Right,
                 };
                 RenderOptions.SetBitmapScalingMode(cover, BitmapScalingMode.HighQuality);
-                Themes.CutCorners(cover, 14);
+                Themes.Shape(cover, 14);
                 content.Children.Add(cover);
             }
             catch (Exception)
@@ -413,7 +413,7 @@ public partial class LauncherWindow : Window
             Content = "▶  " + Texts.Get("launcher.play"),
         };
         play.Click += (_, _) => Launch(game);
-        Themes.CutCorners(play, 12);
+        Themes.Shape(play, 12);
         buttons.Children.Add(play);
         buttons.Children.Add(new Border
         {
@@ -433,7 +433,7 @@ public partial class LauncherWindow : Window
         info.Children.Add(buttons);
         content.Children.Add(info);
 
-        Themes.CutCorners(content, 34);
+        Themes.Shape(content, 34);
         return new Border { Margin = new Thickness(0, 6, 0, 18), Child = content };
     }
 
@@ -453,7 +453,7 @@ public partial class LauncherWindow : Window
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
         };
-        if (Themes.Current.Layout == ThemeLayout.Hero) Themes.CutCorners(b, 8);
+        if (Themes.Current.Angular) Themes.CutCorners(b, 8);
         if (active && Themes.Current.Glow) b.Effect = new DropShadowEffect { Color = Cyan, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 };
         b.Click += (_, _) =>
         {
@@ -590,12 +590,12 @@ public partial class LauncherWindow : Window
         // Chekka: barcha kartada bir xil, ingichka va tiniq (nursiz — DropShadow chiziqni xiralashtiradi)
         var border = new SolidColorBrush(TileBorder);
         // Rasm burchaklari ramkadan chiqmasin: ichki qism ham yumaloq kesiladi
-        var r = spec.Layout == ThemeLayout.Hero ? 0 : 13;
+        var r = spec.Angular ? 0 : 13;
         var clip = new RectangleGeometry { RadiusX = r, RadiusY = r };
         content.Clip = clip;
         content.SizeChanged += (_, e) => clip.Rect = new Rect(e.NewSize);
         // Arena: burchaklar qiya kesiladi (ramka ham shu shaklda)
-        var angular = spec.Layout == ThemeLayout.Hero;
+        var angular = spec.Angular;
         var tile = new Border
         {
             Width = spec.TileWidth,

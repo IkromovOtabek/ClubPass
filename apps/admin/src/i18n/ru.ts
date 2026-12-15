@@ -350,6 +350,33 @@ export const ru: Dictionary = {
   'settings.theme.minimal.hint': 'Без свечения, маленькие карточки — помещается больше игр',
   'settings.theme.arena': 'Арена',
   'settings.theme.arena.hint': 'Киберспорт: большой баннер, карточки со срезанными углами',
+  'settings.theme.toxic': 'Токсик',
+  'settings.theme.toxic.hint': 'Кислотно-зелёный, хакерский стиль',
+  'settings.theme.frost': 'Лёд',
+  'settings.theme.frost.hint': 'Холодный голубой и белый',
+  'settings.theme.royal': 'Королевская',
+  'settings.theme.royal.hint': 'Золото и фиолетовый — для VIP-зала',
+  'settings.theme.synthwave': 'Синтвейв',
+  'settings.theme.synthwave.hint': 'Ретро-неон: розовое и фиолетовое свечение',
+  'settings.theme.carbon': 'Карбон',
+  'settings.theme.carbon.hint': 'Монохромный серый, оранжевый акцент',
+  'settings.themeCustom.title': 'Настройка темы: {theme}',
+  'settings.themeCustom.hint':
+    'Изменения поверх выбранной темы — после сохранения сразу уходят на компьютеры',
+  'settings.themeCustom.primary': 'Основной цвет',
+  'settings.themeCustom.secondary': 'Второй цвет',
+  'settings.themeCustom.pick': 'Выбрать другой цвет',
+  'settings.themeCustom.tileSize': 'Размер карточек',
+  'settings.themeCustom.size.S': 'Маленькие',
+  'settings.themeCustom.size.M': 'Средние',
+  'settings.themeCustom.size.L': 'Большие',
+  'settings.themeCustom.shape': 'Форма углов',
+  'settings.themeCustom.shape.rounded': 'Скруглённые',
+  'settings.themeCustom.shape.angular': 'Срезанные',
+  'settings.themeCustom.glow': 'Эффект свечения',
+  'settings.themeCustom.banner': 'Баннер сверху',
+  'settings.themeCustom.reset': 'Сбросить',
+  'settings.themeCustom.preview': 'Пример',
   'settings.background': 'Фон экрана компьютера',
   'settings.backgroundHint':
     'Фон экрана блокировки и рабочего стола на компьютерах клиентов. Применяется ко всем компьютерам сразу.',
@@ -737,7 +764,8 @@ export const ru: Dictionary = {
   'platform.dash.days': '{days} дн.',
   'platform.dash.last30': 'Последние 30 дней',
   'platform.dash.chart': 'Выручка и комиссия по дням',
-  'platform.dash.chartHint': 'Столбец — выручка клубов, жёлтая часть — комиссия, зелёная точка — новый клуб (время Ташкента)',
+  'platform.dash.chartHint':
+    'Столбец — выручка клубов, жёлтая часть — комиссия, зелёная точка — новый клуб (время Ташкента)',
   'platform.dash.trialsEnding': 'Пробный период заканчивается (7 дней)',
   'platform.dash.none': 'Нет',
   'platform.dash.attention': 'Требуют внимания',
@@ -753,7 +781,8 @@ export const ru: Dictionary = {
   'platform.club.rate': 'Ставка {pct}%',
   'platform.club.lastSession': 'Последний сеанс: {at}',
   'platform.club.staff': 'Сотрудники',
-  'platform.club.staffHint': 'Сброс пароля, отключение 2FA, выход и разблокировка — с причиной, пишутся в аудит',
+  'platform.club.staffHint':
+    'Сброс пароля, отключение 2FA, выход и разблокировка — с причиной, пишутся в аудит',
   'platform.club.colUser': 'Сотрудник',
   'platform.club.colRole': 'Роль',
   'platform.club.colSecurity': 'Безопасность',
@@ -775,8 +804,10 @@ export const ru: Dictionary = {
   'platform.sec.disable2fa': 'Отключить 2FA',
   'platform.sec.logout': 'Выйти на всех устройствах',
   'platform.sec.unlock': 'Разблокировать',
-  'platform.sec.resetPasswordHint': 'Для {name} будет установлен новый пароль, все сеансы будут завершены. Передайте пароль безопасным способом.',
-  'platform.sec.disable2faHint': '2FA будет отключена для {name} (если потерян телефон). После входа 2FA настраивается заново.',
+  'platform.sec.resetPasswordHint':
+    'Для {name} будет установлен новый пароль, все сеансы будут завершены. Передайте пароль безопасным способом.',
+  'platform.sec.disable2faHint':
+    '2FA будет отключена для {name} (если потерян телефон). После входа 2FA настраивается заново.',
   'platform.sec.logoutHint': '{name} будет сразу отключён от всех браузеров и устройств.',
   'platform.sec.unlockHint': '{name} заблокирован из-за неверных паролей — снять блокировку?',
   'platform.sec.newPassword': 'Новый пароль',
@@ -826,9 +857,12 @@ export const ru: Dictionary = {
   'platform.auditPage.platform': 'Действия платформы',
   'platform.auditPage.suspicious': 'Подозрительные',
   'platform.agentUpd.all': 'Обновить все агенты',
-  'platform.agentUpd.confirmAll': 'Во всех активных и пробных клубах {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
-  'platform.agentUpd.confirmClub': 'В этом клубе {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
-  'platform.agentUpd.done': '{v} отправлено: клубов {clubs}, ПК сейчас {sent}, при включении {queued}',
+  'platform.agentUpd.confirmAll':
+    'Во всех активных и пробных клубах {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
+  'platform.agentUpd.confirmClub':
+    'В этом клубе {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
+  'platform.agentUpd.done':
+    '{v} отправлено: клубов {clubs}, ПК сейчас {sent}, при включении {queued}',
 
   'settings.packages': 'Пакеты',
   'settings.packagesHint':

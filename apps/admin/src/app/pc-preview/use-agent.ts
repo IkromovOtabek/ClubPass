@@ -62,6 +62,8 @@ export interface AgentView {
   background: string | null;
   /** Klub sozlamasidagi ekran shabloni (null — neon) */
   theme: string | null;
+  /** Tema moslamalari (xom; pcThemeOptionsOf bilan tekshiriladi) */
+  themeOptions: unknown;
   /** false — admin o'chirgan (pc.shutdown); WoL signali kelganda qayta "yonadi" */
   powered: boolean;
   /** Relay sifatida yuborilgan oxirgi WoL (dev ko'rinish uchun) */
@@ -89,6 +91,7 @@ const initial: AgentView = {
   clockOffset: 0,
   background: null,
   theme: null,
+  themeOptions: null,
   powered: true,
 };
 
@@ -184,12 +187,17 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         paused: false,
         background: ready.config.background ?? null,
         theme: ready.config.theme ?? null,
+        themeOptions: ready.config.themeOptions ?? null,
       });
       void loadCatalog();
     });
     socket.on(ServerToAgentEvent.Config, (raw: unknown) => {
       const cfg = agentConfigSchema.parse(raw);
-      patch({ background: cfg.background ?? null, theme: cfg.theme ?? null });
+      patch({
+        background: cfg.background ?? null,
+        theme: cfg.theme ?? null,
+        themeOptions: cfg.themeOptions ?? null,
+      });
     });
     // QR faqat bo'sh qulf uchun: sessiya/pauzada kelgani (server poygasi) e'tiborsiz
     socket.on(ServerToAgentEvent.QrToken, (raw: unknown) => {

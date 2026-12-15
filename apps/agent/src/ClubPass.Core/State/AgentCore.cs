@@ -173,6 +173,7 @@ public sealed class AgentCore
             PinConfigured = _adminPin is not null,
             Background = p.Config.Background,
             Theme = p.Config.Theme,
+            ThemeOptions = PcThemeOptions.From(p.Config.ThemeOptions),
         };
         Recompute();
     });
@@ -187,6 +188,7 @@ public sealed class AgentCore
             PinConfigured = _adminPin is not null,
             Background = p.Background,
             Theme = p.Theme,
+            ThemeOptions = PcThemeOptions.From(p.ThemeOptions),
         };
     });
 

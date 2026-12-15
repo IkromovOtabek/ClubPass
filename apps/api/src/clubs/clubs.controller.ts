@@ -10,7 +10,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ClubStatus, StaffRole } from '@prisma/client';
+import { ClubStatus, Prisma, StaffRole } from '@prisma/client';
 import {
   ServerToAgentEvent,
   backgroundAssetId,
@@ -40,6 +40,7 @@ const clubSelect = {
   agentPinHash: true,
   pcBackground: true,
   pcTheme: true,
+  pcThemeOptions: true,
   bookingDepositMinutes: true,
   cashbackBps: true,
   birthdayBonus: true,
@@ -244,9 +245,12 @@ export class ClubsController {
         );
       }
     }
-    const { agentPin, discountTiers, ...rest } = body;
+    const { agentPin, discountTiers, pcThemeOptions, ...rest } = body;
     const data = {
       ...rest,
+      ...(pcThemeOptions !== undefined && {
+        pcThemeOptions: pcThemeOptions ?? Prisma.DbNull,
+      }),
       ...(discountTiers !== undefined && {
         // Soat bo'yicha tartiblangan; bo'sh ro'yxat — o'chiq
         discountTiers: [...discountTiers].sort((a, b) => a.hours - b.hours),
@@ -272,12 +276,14 @@ export class ClubsController {
       agentPin !== undefined ||
       body.pcBackground !== undefined ||
       body.pcTheme !== undefined ||
+      body.pcThemeOptions !== undefined ||
       body.pcSecurity !== undefined
     ) {
       this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
         adminPin: parseAgentPin(club.agentPinHash),
         background: club.pcBackground,
         theme: club.pcTheme,
+        themeOptions: club.pcThemeOptions,
         ...(body.pcSecurity !== undefined && { pcSecurity: parsePcSecurity(club.pcSecurity) }),
       });
     }

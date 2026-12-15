@@ -290,6 +290,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         adminPin: null,
         background: null,
         theme: null,
+        themeOptions: null,
         blockedApps: [],
         pcSecurity: DEFAULT_PC_SECURITY,
       });
@@ -319,7 +320,12 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .set(auth)
         .send({ agentPin: null })
         .expect(200);
-      expect(await removed).toEqual({ adminPin: null, background: null, theme: null });
+      expect(await removed).toEqual({
+        adminPin: null,
+        background: null,
+        theme: null,
+        themeOptions: null,
+      });
       await http
         .patch('/clubs/' + club.id)
         .set(auth)
@@ -398,6 +404,37 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .set(admin.auth)
         .send({ pcTheme: 'minimal' })
         .expect(403);
+    });
+
+    it("tema moslamalari saqlanadi, agentga boradi va null bilan tozalanadi; noto'g'risi 400", async () => {
+      const { agentKey, auth, club } = await setup();
+      const agent = await connect(agentKey);
+      expect(agent.config?.themeOptions ?? null).toBeNull();
+
+      const opts = { primary: '#22D3EE', tileSize: 'L', shape: 'rounded', banner: false };
+      const config = waitFor<{ theme: string | null; themeOptions: unknown }>(agent, 'config');
+      const res = await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcTheme: 'arena', pcThemeOptions: opts })
+        .expect(200);
+      expect(res.body.pcThemeOptions).toEqual(opts);
+      expect(await config).toMatchObject({ theme: 'arena', themeOptions: opts });
+      agent.disconnect();
+      const again = await connect(agentKey);
+      expect(again.config?.themeOptions).toEqual(opts);
+
+      await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcThemeOptions: { primary: 'qizil' } })
+        .expect(400);
+      const cleared = await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcThemeOptions: null })
+        .expect(200);
+      expect(cleared.body.pcThemeOptions).toBeNull();
     });
   });
   describe("PC holati va quvvat (nosozliklar, o'chirish, Wake-on-LAN)", () => {

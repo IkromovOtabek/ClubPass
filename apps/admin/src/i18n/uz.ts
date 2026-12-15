@@ -348,6 +348,33 @@ export const uz = {
   'settings.theme.minimal.hint': 'Nursiz, kichik kartalar — ko‘p o‘yin sig‘adi',
   'settings.theme.arena': 'Arena',
   'settings.theme.arena.hint': 'Esport uslubi: katta banner, qiya burchakli kartalar',
+  'settings.theme.toxic': 'Toksik',
+  'settings.theme.toxic.hint': 'Kislotali yashil, hacker kayfiyati',
+  'settings.theme.frost': 'Muz',
+  'settings.theme.frost.hint': 'Sovuq havorang va oq, toza ko‘rinish',
+  'settings.theme.royal': 'Qirollik',
+  'settings.theme.royal.hint': 'Oltin va binafsha — VIP zal uchun',
+  'settings.theme.synthwave': 'Synthwave',
+  'settings.theme.synthwave.hint': 'Retro neon: pushti va binafsha nur',
+  'settings.theme.carbon': 'Karbon',
+  'settings.theme.carbon.hint': 'Monoxrom kulrang, to‘q sariq urg‘u',
+  'settings.themeCustom.title': 'Temani moslash: {theme}',
+  'settings.themeCustom.hint':
+    'Tanlangan tema ustidan o‘zgartiring — kompyuterlarga saqlangach darhol boradi',
+  'settings.themeCustom.primary': 'Asosiy rang',
+  'settings.themeCustom.secondary': 'Ikkinchi rang',
+  'settings.themeCustom.pick': 'Boshqa rang tanlash',
+  'settings.themeCustom.tileSize': 'Kartalar o‘lchami',
+  'settings.themeCustom.size.S': 'Kichik',
+  'settings.themeCustom.size.M': 'O‘rta',
+  'settings.themeCustom.size.L': 'Katta',
+  'settings.themeCustom.shape': 'Burchak shakli',
+  'settings.themeCustom.shape.rounded': 'Yumaloq',
+  'settings.themeCustom.shape.angular': 'Qiya',
+  'settings.themeCustom.glow': 'Nur effekti',
+  'settings.themeCustom.banner': 'Tepadagi banner',
+  'settings.themeCustom.reset': 'Asl holiga qaytarish',
+  'settings.themeCustom.preview': 'Namuna',
   'settings.background': 'Kompyuter ekrani foni',
   'settings.backgroundHint':
     "Mijoz kompyuterlarida qulf va ochiq ekran foni. O'zgarish darhol barcha kompyuterlarga boradi.",
@@ -596,7 +623,8 @@ export const uz = {
   'owner.hourly': 'Soatlik tushum',
   'owner.peak': 'eng yuqori: {h}:00 · {sum}',
   'owner.live': 'Jonli',
-  'owner.liveEmpty': 'Hozircha hodisa yo‘q — buyurtma, chaqiruv va sessiya tugashi shu yerda chiqadi',
+  'owner.liveEmpty':
+    'Hozircha hodisa yo‘q — buyurtma, chaqiruv va sessiya tugashi shu yerda chiqadi',
   'hall.stats': "Holat bo'yicha",
   'staff.title': 'Xodimlar',
   'staff.hint':
@@ -738,7 +766,8 @@ export const uz = {
   'platform.dash.days': '{days} kun',
   'platform.dash.last30': 'Oxirgi 30 kun',
   'platform.dash.chart': 'Kunlik tushum va komissiya',
-  'platform.dash.chartHint': 'Ustun — klublar tushumi, sariq qism — komissiya, yashil nuqta — yangi klub (Toshkent vaqti)',
+  'platform.dash.chartHint':
+    'Ustun — klublar tushumi, sariq qism — komissiya, yashil nuqta — yangi klub (Toshkent vaqti)',
   'platform.dash.trialsEnding': 'Sinovi tugayotganlar (7 kun)',
   'platform.dash.none': "Yo'q",
   'platform.dash.attention': "E'tibor talab qiladi",
@@ -754,7 +783,8 @@ export const uz = {
   'platform.club.rate': 'Stavka {pct}%',
   'platform.club.lastSession': 'Oxirgi sessiya: {at}',
   'platform.club.staff': 'Xodimlar',
-  'platform.club.staffHint': "Parolni tiklash, 2FA'ni o'chirish, chiqarish va blokdan ochish — sabab bilan, auditga yoziladi",
+  'platform.club.staffHint':
+    "Parolni tiklash, 2FA'ni o'chirish, chiqarish va blokdan ochish — sabab bilan, auditga yoziladi",
   'platform.club.colUser': 'Xodim',
   'platform.club.colRole': 'Rol',
   'platform.club.colSecurity': 'Xavfsizlik',
@@ -776,10 +806,14 @@ export const uz = {
   'platform.sec.disable2fa': "2FA'ni o'chirish",
   'platform.sec.logout': 'Barcha qurilmalardan chiqarish',
   'platform.sec.unlock': 'Blokdan ochish',
-  'platform.sec.resetPasswordHint': "{name} uchun yangi parol o'rnatiladi va u barcha qurilmalardan chiqariladi. Parolni xavfsiz yo'l bilan yetkazing.",
-  'platform.sec.disable2faHint': "{name} hisobidan 2FA o'chiriladi (telefon yo'qolganda). U qayta kirib, 2FA'ni yangidan sozlaydi.",
-  'platform.sec.logoutHint': '{name} barcha brauzer va qurilmalardagi seanslardan darhol chiqariladi.',
-  'platform.sec.unlockHint': "{name} ko'p marta xato parol kiritgani uchun bloklangan — blokni olib tashlaysizmi?",
+  'platform.sec.resetPasswordHint':
+    "{name} uchun yangi parol o'rnatiladi va u barcha qurilmalardan chiqariladi. Parolni xavfsiz yo'l bilan yetkazing.",
+  'platform.sec.disable2faHint':
+    "{name} hisobidan 2FA o'chiriladi (telefon yo'qolganda). U qayta kirib, 2FA'ni yangidan sozlaydi.",
+  'platform.sec.logoutHint':
+    '{name} barcha brauzer va qurilmalardagi seanslardan darhol chiqariladi.',
+  'platform.sec.unlockHint':
+    "{name} ko'p marta xato parol kiritgani uchun bloklangan — blokni olib tashlaysizmi?",
   'platform.sec.newPassword': 'Yangi parol',
   'platform.sec.newPasswordHint': 'Kamida 8 belgi',
   'platform.sec.reason': 'Sabab',
@@ -827,9 +861,12 @@ export const uz = {
   'platform.auditPage.platform': 'Platforma amallari',
   'platform.auditPage.suspicious': 'Shubhali',
   'platform.agentUpd.all': 'Barcha agentlarni yangilash',
-  'platform.agentUpd.confirmAll': 'Barcha faol va sinovdagi klublarda {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
-  'platform.agentUpd.confirmClub': 'Shu klubdagi {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
-  'platform.agentUpd.done': '{v} yuborildi: {clubs} ta klub, {sent} ta PC hozir, {queued} tasi yoqilganda',
+  'platform.agentUpd.confirmAll':
+    'Barcha faol va sinovdagi klublarda {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
+  'platform.agentUpd.confirmClub':
+    'Shu klubdagi {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
+  'platform.agentUpd.done':
+    '{v} yuborildi: {clubs} ta klub, {sent} ta PC hozir, {queued} tasi yoqilganda',
 
   'settings.packages': 'Paketlar',
   'settings.packagesHint':

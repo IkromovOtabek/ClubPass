@@ -1,4 +1,5 @@
 using System.Windows;
+using ClubPass.Core.Protocol;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 
@@ -26,7 +27,9 @@ internal sealed record ThemeSpec(
     Color Secondary,
     bool Glow,
     double TileWidth,
-    double TileRatio)
+    double TileRatio,
+    bool Angular = false,
+    bool Banner = false)
 {
     public double TileHeight => Math.Round(TileWidth / TileRatio);
 
@@ -48,8 +51,38 @@ internal static class Themes
         ["library"] = new("library", ThemeLayout.Sidebar, Rgb(0x60A5FA), Rgb(0xA78BFA), false, 170, 2.0 / 3),
         ["showcase"] = new("showcase", ThemeLayout.Rows, Rgb(0xA855F7), Rgb(0xEC4899), true, 190, 2.0 / 3),
         ["minimal"] = new("minimal", ThemeLayout.Grid, Rgb(0xF1F5F9), Rgb(0x94A3B8), false, 150, 3.0 / 4),
-        ["arena"] = new("arena", ThemeLayout.Hero, Rgb(0xFF3B3B), Rgb(0xF59E0B), false, 180, 3.0 / 4),
+        ["arena"] = Hero("arena", 0xFF3B3B, 0xF59E0B, false),
+        ["toxic"] = Hero("toxic", 0xA3E635, 0x22C55E, true),
+        ["frost"] = Hero("frost", 0x38BDF8, 0xE0F2FE, false),
+        ["royal"] = Hero("royal", 0xFACC15, 0xA855F7, false),
+        ["synthwave"] = Hero("synthwave", 0xF472B6, 0x8B5CF6, true),
+        ["carbon"] = Hero("carbon", 0xE5E7EB, 0xF97316, false),
     };
+
+    /// <summary>Arena uslubi: banner + qiya kartalar, faqat ranglar va nur farq qiladi</summary>
+    private static ThemeSpec Hero(string key, int primary, int secondary, bool glow) =>
+        new(key, ThemeLayout.Hero, Rgb(primary), Rgb(secondary), glow, 180, 3.0 / 4, Angular: true, Banner: true);
+
+    /// <summary>Tema + egasining moslamalari → yakuniy ta'rif (`resolvePcTheme` bilan bir xil)</summary>
+    public static ThemeSpec Resolve(string? key, PcThemeOptions? o)
+    {
+        var b = Of(key);
+        if (o is null) return b;
+        return b with
+        {
+            Primary = Parse(o.Primary) ?? b.Primary,
+            Secondary = Parse(o.Secondary) ?? b.Secondary,
+            Glow = o.Glow ?? b.Glow,
+            Angular = o.Shape is null ? b.Angular : o.Shape == "angular",
+            Banner = b.Layout == ThemeLayout.Hero && (o.Banner ?? b.Banner),
+            TileWidth = Math.Round(b.TileWidth * o.TileScale),
+        };
+    }
+
+    private static Color? Parse(string? hex) =>
+        hex is { Length: 7 } && int.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var v)
+            ? Rgb(v)
+            : null;
 
     private static readonly string[] Thawed =
         ["Accent", "AccentSoft", "Pink", "PinkSoft", "CyanGlow", "PinkGlow", "NeonFrame"];
@@ -72,9 +105,9 @@ internal static class Themes
         }
     }
 
-    public static void Apply(string? key)
+    public static void Apply(string? key, PcThemeOptions? options = null)
     {
-        var next = Of(key);
+        var next = Resolve(key, options);
         if (next == Current) return;
         Current = next;
         var r = Application.Current.Resources;
@@ -90,6 +123,19 @@ internal static class Themes
             frame.GradientStops[^1].Color = next.Secondary;
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Joriy shakl bo'yicha: qiya (cut px) yoki yumaloq (radius ~0.6·cut) burchak</summary>
+    public static void Shape(FrameworkElement el, double cut)
+    {
+        if (Current.Angular)
+        {
+            CutCorners(el, cut);
+            return;
+        }
+        var r = Math.Round(cut * 0.6);
+        el.SizeChanged += (_, e) =>
+            el.Clip = new RectangleGeometry(new Rect(e.NewSize), r, r);
     }
 
     /// <summary>Arena: qarama-qarshi ikki burchagi qiya kesilgan shakl (o'lchamga moslanadi)</summary>

@@ -189,6 +189,8 @@ export const agentConfigSchema = z.object({
   background: z.string().nullable().optional(),
   /** Ekran shabloni (PC_THEMES); null/yo'q — neon. Noma'lum qiymatni agent neon deb oladi */
   theme: z.string().nullable().optional(),
+  /** Tema moslamalari (pcThemeOptionsSchema); null/yo'q — tema o'z holicha. Agent noto'g'risini e'tiborsiz qoldiradi */
+  themeOptions: z.unknown().optional(),
   /** Taqiqlangan dasturlar (EXE nomi, `.exe`siz, kichik harf) — agent darhol yopadi */
   blockedApps: z.array(z.string()).optional(),
   /** Xavfsizlik siyosati; yo'q — o'zgarmagan (agent oldingisini saqlaydi) */

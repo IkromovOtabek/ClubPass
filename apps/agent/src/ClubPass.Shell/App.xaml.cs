@@ -142,7 +142,7 @@ public partial class App : Application
         _techHotkeyActive = connected && !techMode;
         _techExitHotkeyActive = connected && techMode;
 
-        Themes.Apply(view.Theme);
+        Themes.Apply(view.Theme, view.ThemeOptions);
         _lock!.Render(view, connected);
         _session!.Render(view);
         _launcher!.Render(view);

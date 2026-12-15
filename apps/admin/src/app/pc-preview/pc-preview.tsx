@@ -27,7 +27,7 @@ import {
 import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { ARENA_CLIP, pcThemeVars } from '@/lib/pc-themes';
-import { PC_THEME_SPECS, pcThemeOf, type PcThemeSpec } from '@clubpass/shared';
+import { pcThemeOf, pcThemeOptionsOf, resolvePcTheme, type PcThemeSpec } from '@clubpass/shared';
 import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
@@ -96,7 +96,7 @@ function PcScreen() {
   const [settings, setSettings] = useState<PcSettings>(DEFAULT_SETTINGS);
   // Dev: ?theme= bilan klub sozlamasidan qat'i nazar shablonni ko'rish
   const theme = pcThemeOf(useSearchParams().get('theme') ?? view.theme);
-  const spec = PC_THEME_SPECS[theme];
+  const spec = resolvePcTheme(theme, pcThemeOptionsOf(view.themeOptions));
   const warn = useTimeWarnings(s, now, { on: settings.sound, volume: settings.volume });
   // Soat, sana va sessiya faqat brauzerda — serverda chizilmaydi (hydration mos kelmasligi)
   const mounted = useSyncExternalStore(
@@ -125,7 +125,7 @@ function PcScreen() {
       data-pc-glow={spec.glow ? undefined : 'off'}
       style={{
         ...pcBackgroundStyle(view.background),
-        ...pcThemeVars(theme),
+        ...pcThemeVars(spec),
         filter: settings.brightness < 100 ? `brightness(${settings.brightness / 100})` : undefined,
       }}
     >
@@ -454,7 +454,7 @@ function Desktop({
       ratio={spec.tileRatio}
       width={width}
       compact={spec.tileWidth < 180}
-      angular={spec.layout === 'hero'}
+      angular={spec.shape === 'angular'}
       onHover={() => setHovered(g.id)}
       onOpen={() => setLaunched(g.name)}
     />
@@ -471,7 +471,7 @@ function Desktop({
       <div className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
     </div>
   );
-  const angular = spec.layout === 'hero';
+  const angular = spec.shape === 'angular';
   const chips = groups.length > 1 && (
     <div className="mt-6 flex flex-wrap gap-2">
       {[null, ...groups.map(([k]) => k)].map((k) => (
@@ -578,7 +578,7 @@ function Desktop({
         ))}
       </>
     );
-  } else if (spec.layout === 'hero' && heroGame) {
+  } else if (spec.layout === 'hero' && spec.banner && heroGame) {
     // Arena: tepada birinchi o'yin — keng banner, pastda filtr va qiya burchakli kartalar
     const top = heroGame;
     body = (
@@ -620,7 +620,7 @@ function Desktop({
         <div
           className={cn(
             'mt-6 text-6xl font-black',
-            angular ? 'tracking-wide uppercase italic' : neonText,
+            spec.layout === 'hero' ? cn('tracking-wide uppercase italic', neonText) : neonText,
           )}
         >
           {t('pcsim.games')}

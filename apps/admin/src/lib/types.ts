@@ -27,6 +27,8 @@ export interface Club {
   pcBackground: string | null;
   /** Kompyuter ekrani shabloni (PC_THEMES); null — neon */
   pcTheme: string | null;
+  /** Tema moslamalari (pcThemeOptionsSchema); null — tema o'z holicha */
+  pcThemeOptions: unknown;
   /** Mini App broni depoziti, daqiqa */
   bookingDepositMinutes: number;
   /** Keshbek, bazis punkt (500 = 5%) */
@@ -256,7 +258,12 @@ export interface PlatformAuditEntry {
   suspicious: boolean;
   createdAt: string;
   club: { id: string; name: string } | null;
-  actor: { id: string; login: string | null; firstName: string | null; isSuperAdmin: boolean } | null;
+  actor: {
+    id: string;
+    login: string | null;
+    firstName: string | null;
+    isSuperAdmin: boolean;
+  } | null;
 }
 
 export interface PlatformAuditPage {

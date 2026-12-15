@@ -96,8 +96,11 @@ public sealed record ShellView
     /// <summary>Ekran foni: tayyor fon kaliti, `asset:&lt;uuid&gt;` yoki https havola; null — neon</summary>
     public string? Background { get; init; }
 
-    /// <summary>Ekran shabloni (`PC_THEMES`): neon, cinema, library, showcase, minimal, arena; null — neon</summary>
+    /// <summary>Ekran shabloni (`PC_THEMES`); null — neon</summary>
     public string? Theme { get; init; }
+
+    /// <summary>Klub egasining tema moslamalari; null — tema o'z holicha</summary>
+    public Protocol.PcThemeOptions? ThemeOptions { get; init; }
 
     /// <summary>Naqd, summa bilan ochilgan sessiya: mijoz bergan summa</summary>
     public long? PrepaidAmountTiyin { get; init; }

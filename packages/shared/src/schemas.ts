@@ -5,7 +5,7 @@ import { nonNegativeTiyinSchema } from './loyalty';
 import { positiveTiyinSchema } from './money';
 import { pcSecuritySchema } from './pc-security';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
-import { PC_THEMES } from './pc-themes';
+import { PC_THEMES, pcThemeOptionsSchema } from './pc-themes';
 
 // --- Auth ---
 export const adminLoginSchema = z.object({
@@ -29,6 +29,7 @@ export const updateClubSchema = z
     pcBackground: pcBackgroundSchema.nullable(),
     /** Kompyuter ekrani shabloni; null — neon */
     pcTheme: z.enum(PC_THEMES).nullable(),
+    pcThemeOptions: pcThemeOptionsSchema.nullable(),
     /** Mini App broni depoziti: necha daqiqalik narx (0 — depozitsiz) */
     bookingDepositMinutes: z.number().int().min(0).max(240),
     /** Keshbek, bazis punkt (500 = 5%), 0–5000 */

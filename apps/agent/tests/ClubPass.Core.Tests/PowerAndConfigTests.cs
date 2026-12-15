@@ -76,6 +76,26 @@ public class PowerAndConfigTests
     }
 
     [Fact]
+    public void tema_moslamalari_keladi_notogri_maydon_etiborsiz()
+    {
+        var raw = System.Text.Json.JsonDocument.Parse(
+            "{\"primary\":\"#22d3ee\",\"secondary\":\"qizil\",\"tileSize\":\"L\",\"shape\":\"rounded\",\"glow\":true,\"banner\":\"ha\"}")
+            .RootElement;
+        _core.OnConfig(new AgentConfigPayload(null, Theme: "arena", ThemeOptions: raw));
+        var o = _core.View.ThemeOptions;
+        Assert.NotNull(o);
+        Assert.Equal("#22D3EE", o.Primary);
+        Assert.Null(o.Secondary);
+        Assert.Equal(1.25, o.TileScale);
+        Assert.Equal("rounded", o.Shape);
+        Assert.True(o.Glow);
+        Assert.Null(o.Banner);
+        // Moslama olib tashlansa — tema o'z holicha
+        _core.OnConfig(new AgentConfigPayload(null, Theme: "arena"));
+        Assert.Null(_core.View.ThemeOptions);
+    }
+
+    [Fact]
     public void tarif_almashsa_qolgan_vaqt_yangi_narxdan()
     {
         _core.OnReady(FakeServer.Ready());

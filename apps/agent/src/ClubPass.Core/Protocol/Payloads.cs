@@ -11,13 +11,15 @@ public sealed record AgentPin(string Salt, int Iterations, string Hash);
 /// <summary>Background: tayyor fon kaliti (neon, aurora…), `asset:&lt;uuid&gt;` (yuklangan rasm) yoki https havola; null — standart</summary>
 /// <summary>BlockedApps — taqiqlangan dasturlar (normallashgan nom); null — o'zgarmagan (oldingisi qoladi)</summary>
 /// <summary>PcSecurity — xavfsizlik siyosati; null — o'zgarmagan (oldingisi qoladi)</summary>
-/// <summary>Theme — ekran shabloni (neon, cinema, library, showcase, minimal, arena); null — neon</summary>
+/// <summary>Theme — ekran shabloni (`PC_THEMES`); null — neon</summary>
+/// <summary>ThemeOptions — tema moslamalari (xom JSON, `PcThemeOptions.From`); null — tema o'z holicha</summary>
 public sealed record AgentConfigPayload(
     AgentPin? AdminPin,
     string? Background = null,
     IReadOnlyList<string>? BlockedApps = null,
     PcSecurityPolicy? PcSecurity = null,
-    string? Theme = null);
+    string? Theme = null,
+    JsonElement? ThemeOptions = null);
 
 /// <summary>
 /// Klub kompyuterlari xavfsizlik siyosati (`pcSecuritySchema` — packages/shared/src/pc-security.ts).
