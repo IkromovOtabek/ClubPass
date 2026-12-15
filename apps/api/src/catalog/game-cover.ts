@@ -1,12 +1,19 @@
-import { HorizontalAlign, Jimp, JimpMime, VerticalAlign, loadFont } from 'jimp';
+import { HorizontalAlign, Jimp, JimpMime, ResizeStrategy, VerticalAlign, loadFont } from 'jimp';
 import { SANS_32_WHITE, SANS_64_WHITE } from 'jimp/fonts';
 
 // Rasm ishlovi sof JS (jimp): prod VPS protsessori (QEMU, SSE4'siz) native kutubxonalarni
 // (sharp/libvips) yurgiza olmaydi — bu kod istalgan x86/ARM'da ishlaydi.
 
-/** O'yin rasmi: launcher kartasi tik (2:3); kattaroq rasm shu chegaraga kichraytiriladi */
+/** Neon muqova o'lchami (launcher kartasi tik, 2:3) */
 export const GAME_COVER_MAX_W = 600;
 export const GAME_COVER_MAX_H = 900;
+/**
+ * Yuklangan/topilgan rasm shu chegaradan katta bo'lsa kichraytiriladi — 2K/4K ekranda
+ * (DPI 150–200%) ham karta xira ko'rinmasin.
+ */
+export const GAME_ICON_MAX_W = 1200;
+export const GAME_ICON_MAX_H = 1800;
+const GAME_ICON_JPEG_QUALITY = 92;
 /** Yuklanadigan xom fayl chegarasi (telefon rasmi, GIF va h.k.) — saqlanadigani ancha kichik */
 export const MAX_GAME_ICON_UPLOAD_BYTES = 15 * 1024 * 1024;
 /** Juda katta o'lchamli rasm xotirani to'ldirmasin (piksellar soni) */
@@ -35,13 +42,14 @@ export async function normalizeCover(input: Buffer): Promise<Cover | null> {
   try {
     const img = await Jimp.read(input);
     if (img.bitmap.width * img.bitmap.height > MAX_INPUT_PIXELS) return null;
-    if (img.bitmap.width > GAME_COVER_MAX_W || img.bitmap.height > GAME_COVER_MAX_H) {
-      img.scaleToFit({ w: GAME_COVER_MAX_W, h: GAME_COVER_MAX_H });
+    if (img.bitmap.width > GAME_ICON_MAX_W || img.bitmap.height > GAME_ICON_MAX_H) {
+      // Mitchell — tiniq, deyarli "halqa"siz (standart bilinear xiralashtiradi)
+      img.scaleToFit({ w: GAME_ICON_MAX_W, h: GAME_ICON_MAX_H, mode: ResizeStrategy.MITCHELL });
     }
     // Shaffof joylar to'q fonga yotqiziladi (JPEG'da alfa yo'q)
     const out = new Jimp({ width: img.bitmap.width, height: img.bitmap.height, color: 0x0b1020ff });
     out.composite(img, 0, 0);
-    const data = await out.getBuffer(JimpMime.jpeg, { quality: 85 });
+    const data = await out.getBuffer(JimpMime.jpeg, { quality: GAME_ICON_JPEG_QUALITY });
     return { data, mime: 'image/jpeg' };
   } catch {
     return null;

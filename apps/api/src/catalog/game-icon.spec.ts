@@ -1,6 +1,7 @@
 import { cleanGameTitle, steamNameMatches } from './game-icon.service';
 import { newGamesFrom } from '../programs/game-auto-import.service';
-import { wrapTitle } from './game-cover';
+import { Jimp, JimpMime } from 'jimp';
+import { GAME_ICON_MAX_H, GAME_ICON_MAX_W, normalizeCover, wrapTitle } from './game-cover';
 
 describe("O'yin rasmi — Steam nomini moslash", () => {
   it('izoh va versiya tashlanadi', () => {
@@ -39,5 +40,25 @@ describe('Avto-katalog — yangi o‘yinlarni ajratish', () => {
       ],
     );
     expect(fresh.map((g) => g.name)).toEqual(['Ballance']);
+  });
+});
+
+describe('Yuklangan o‘yin rasmi — sifat', () => {
+  it('katta rasm nisbati saqlanib 1200×1800 ga kichrayadi, kichigi kattalashtirilmaydi', async () => {
+    const big = await new Jimp({ width: 3000, height: 4000, color: 0x3366ccff }).getBuffer(
+      JimpMime.png,
+    );
+    const out = await normalizeCover(big);
+    expect(out?.mime).toBe('image/jpeg');
+    const img = await Jimp.read(out!.data);
+    // 3000×4000 → 1200×1600 (eni chegarada, bo'yi GAME_ICON_MAX_H ichida)
+    expect([img.bitmap.width, img.bitmap.height]).toEqual([GAME_ICON_MAX_W, 1600]);
+    expect(img.bitmap.height).toBeLessThanOrEqual(GAME_ICON_MAX_H);
+
+    const small = await new Jimp({ width: 460, height: 215, color: 0xff0000ff }).getBuffer(
+      JimpMime.png,
+    );
+    const s = await Jimp.read((await normalizeCover(small))!.data);
+    expect([s.bitmap.width, s.bitmap.height]).toEqual([460, 215]);
   });
 });

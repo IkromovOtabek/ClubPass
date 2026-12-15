@@ -293,7 +293,7 @@ export const ru: Dictionary = {
   'games.autoIconsNone': 'У всех игр есть изображения',
   'games.icon': 'Изображение (иконка)',
   'games.iconHint':
-    'Любой файл изображения (JPG, PNG, WEBP, GIF, BMP, AVIF, SVG). Без изображения — подставится из Steam, ИИ или неоновая обложка.',
+    'JPG, PNG, WEBP, GIF, BMP или TIFF, до 15 МБ. Лучше всего — вертикальное изображение (2:3, например 1200×1800). Без изображения — подставится из Steam, ИИ или неоновая обложка.',
   'games.iconUpload': 'Загрузить изображение',
   'games.iconUploaded': 'Изображение загружено',
   'games.iconUploadHint':

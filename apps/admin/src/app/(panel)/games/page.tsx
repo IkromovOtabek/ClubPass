@@ -435,10 +435,10 @@ function GameDialog({
               <img
                 src={iconPreview}
                 alt=""
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                className="h-24 w-16 shrink-0 rounded-lg object-cover"
               />
             ) : (
-              <div className="bg-muted text-muted-foreground flex h-14 w-14 shrink-0 items-center justify-center rounded-lg text-2xl">
+              <div className="bg-muted text-muted-foreground flex h-24 w-16 shrink-0 items-center justify-center rounded-lg text-2xl">
                 🎮
               </div>
             )}
@@ -447,7 +447,7 @@ function GameDialog({
                 <input
                   id="game-icon-file"
                   type="file"
-                  accept="image/*,.svg,.bmp,.avif"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];

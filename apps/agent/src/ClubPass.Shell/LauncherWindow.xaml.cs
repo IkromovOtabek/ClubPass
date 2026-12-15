@@ -167,29 +167,44 @@ public partial class LauncherWindow : Window
         return dock;
     }
 
+    /// <summary>
+    /// Karta rasmi: tik rasm kartani to'liq qoplaydi; nisbati juda farq qilsa (gorizontal banner,
+    /// kvadrat logo) — rasm butunligicha ko'rinadi, atrofi o'sha rasmning xira nusxasi bilan to'ladi.
+    /// Rasm yuklangach gamepad belgisi yashiriladi.
+    /// </summary>
+    private static void AddCover(Grid content, UIElement placeholder, BitmapImage bmp)
+    {
+        var fill = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+        var fit = new Image { Source = bmp, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
+        // Katta rasm kichik kartaga tushganda donador bo'lmasin
+        RenderOptions.SetBitmapScalingMode(fill, BitmapScalingMode.HighQuality);
+        RenderOptions.SetBitmapScalingMode(fit, BitmapScalingMode.HighQuality);
+        content.Children.Insert(0, fit);
+        content.Children.Insert(0, fill);
+
+        void Apply()
+        {
+            if (bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0) return;
+            placeholder.Visibility = Visibility.Collapsed;
+            var ratio = (double)bmp.PixelWidth / bmp.PixelHeight;
+            // Karta 210×262 (0.8); 2:3 muqova (0.67) ham qoplanadi
+            if (ratio is >= 0.55 and <= 1.0) return;
+            fill.Effect = new BlurEffect { Radius = 24 };
+            fill.Opacity = 0.6;
+            fit.Visibility = Visibility.Visible;
+        }
+
+        if (bmp.IsDownloading) bmp.DownloadCompleted += (_, _) => Apply();
+        else Apply();
+    }
+
     /// <summary>Neon kartochka: ikonka yoki gamepad belgisi, pastda nom; hover — "Ochish"</summary>
     private Border Tile(CatalogGame game, bool pink)
     {
         var color = pink ? Pink : Cyan;
         var content = new Grid();
 
-        if (Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl) is { } iconUri)
-        {
-            try
-            {
-                content.Children.Add(new Image
-                {
-                    Source = new BitmapImage(iconUri),
-                    Stretch = Stretch.UniformToFill,
-                    Opacity = 0.85,
-                });
-            }
-            catch (Exception)
-            {
-                // ikonka yuklanmasa — belgi qoladi
-            }
-        }
-        content.Children.Add(new Ico
+        var placeholder = new Ico
         {
             Glyph = "",
             Size = 72,
@@ -197,7 +212,19 @@ public partial class LauncherWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 40),
-        });
+        };
+        content.Children.Add(placeholder);
+        if (Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl) is { } iconUri)
+        {
+            try
+            {
+                AddCover(content, placeholder, new BitmapImage(iconUri));
+            }
+            catch (Exception)
+            {
+                // ikonka yuklanmasa — belgi qoladi
+            }
+        }
         content.Children.Add(new Border
         {
             VerticalAlignment = VerticalAlignment.Bottom,

@@ -504,6 +504,35 @@ function Desktop({
   );
 }
 
+/**
+ * Karta rasmi (Windows agentidagi `AddCover` bilan bir xil): tik rasm kartani qoplaydi;
+ * nisbati juda farq qilsa (banner, kvadrat logo) — butunligicha, atrofi xira nusxa bilan.
+ */
+function GameCover({ src }: { src: string }) {
+  const [fit, setFit] = useState(false);
+  const zoom = 'transition-transform duration-200 group-hover:scale-105';
+  return (
+    <>
+      <img
+        src={src}
+        alt=""
+        onLoad={(e) => {
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+          const ratio = h > 0 ? w / h : 0;
+          setFit(ratio > 0 && (ratio < 0.55 || ratio > 1));
+        }}
+        className={cn(
+          'absolute inset-0 h-full w-full object-cover',
+          fit ? 'scale-110 opacity-60 blur-xl' : zoom,
+        )}
+      />
+      {fit && (
+        <img src={src} alt="" className={cn('absolute inset-0 h-full w-full object-contain', zoom)} />
+      )}
+    </>
+  );
+}
+
 function GameTile({
   name,
   icon,
@@ -525,11 +554,7 @@ function GameTile({
       )}
     >
       {icon ? (
-        <img
-          src={icon}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-        />
+        <GameCover src={icon} />
       ) : (
         <Gamepad2
           className={cn(

@@ -292,7 +292,7 @@ export const uz = {
   'games.autoIconsNone': 'Barcha o‘yinlarda rasm bor',
   'games.icon': 'Rasm (ikonka)',
   'games.iconHint':
-    'Istalgan rasm fayli (JPG, PNG, WEBP, GIF, BMP, AVIF, SVG). Rasm bo‘lmasa — Steam’dan, AI bilan yoki neon muqova avtomatik qo‘yiladi.',
+    'JPG, PNG, WEBP, GIF, BMP yoki TIFF, 15 MB gacha. Eng yaxshisi — tik rasm (2:3, masalan 1200×1800). Rasm bo‘lmasa — Steam’dan, AI bilan yoki neon muqova avtomatik qo‘yiladi.',
   'games.iconUpload': 'Rasm yuklash',
   'games.iconUploaded': 'Rasm yuklandi',
   'games.iconUploadHint': 'Fayl yuklash uchun avval o‘yinni saqlang, so‘ng tahrirlashda yuklang.',
