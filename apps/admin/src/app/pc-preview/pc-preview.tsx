@@ -71,7 +71,8 @@ export function useQrImage(value: string | undefined): string | null {
       (data) => setImg({ value, img: data }),
     );
   }, [value]);
-  return img && img.value === value ? img.img : null;
+  // QR yangilanayotganda eskisi turadi — yangisi tayyor bo'lguncha bo'sh joy chiqib, ekran miltillamasin
+  return value && img ? img.img : null;
 }
 
 /**
