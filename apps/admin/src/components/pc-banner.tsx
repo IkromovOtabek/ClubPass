@@ -56,7 +56,7 @@ export function BannerSlideView({
             className={cn(
               'absolute shadow-2xl',
               banner.kind === 'GAME'
-                ? 'top-1/2 right-[5%] h-[84%] -translate-y-1/2 rounded-2xl object-cover'
+                ? 'top-1/2 right-[5%] h-[84%] max-w-[45%] -translate-y-1/2 rounded-2xl object-cover'
                 : 'inset-y-0 right-0 h-full w-[62%] object-cover [mask-image:linear-gradient(to_right,transparent,black_35%)]',
             )}
           />

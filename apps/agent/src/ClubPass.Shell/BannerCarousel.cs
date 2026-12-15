@@ -137,6 +137,25 @@ internal sealed class BannerCarousel : Grid
         return arrow;
     }
 
+    /// <summary>Rasm bilan to'ldirish: nisbat saqlanadi, ortig'i markazdan kesiladi (Image UniformToFill chap-tepadan kesadi)</summary>
+    private static ImageBrush Fill(ImageSource src) => new(src)
+    {
+        Stretch = Stretch.UniformToFill,
+        AlignmentX = AlignmentX.Center,
+        AlignmentY = AlignmentY.Center,
+    };
+
+    /// <summary>Rasm nisbati (en/bo'y) ma'lum bo'lganda — tarmoqdan yuklanadigan rasm uchun yuklanib bo'lgach</summary>
+    private static void WhenSized(BitmapImage bmp, Action<double> onAspect)
+    {
+        void Fire()
+        {
+            if (bmp.PixelHeight > 0) onAspect((double)bmp.PixelWidth / bmp.PixelHeight);
+        }
+        if (bmp.IsDownloading) bmp.DownloadCompleted += (_, _) => Fire();
+        else Fire();
+    }
+
     /// <summary>Slayd: xira rasm fon, o'ngda rasm (o'yin — muqova), chapda belgi, sarlavha, matn, tugma</summary>
     private static Grid Slide(CatalogBanner b, string? serverUrl, double height, Action<CatalogBanner>? onAction)
     {
@@ -159,30 +178,41 @@ internal sealed class BannerCarousel : Grid
                 content.Children.Add(new Image { Source = bmp, Stretch = Stretch.UniformToFill, Opacity = 0.55, Effect = new BlurEffect { Radius = 40 } });
                 if (b.IsGame)
                 {
-                    var cover = new Image
+                    // Muqova — rasmning o'z nisbatida (kvadrat logo ham, vertikal poster ham to'liq ko'rinadi);
+                    // juda cho'zilgan rasm markazdan kesiladi, eni banner enining 45% idan oshmaydi
+                    var coverH = height - 36;
+                    var cover = new Border
                     {
-                        Source = bmp,
-                        Stretch = Stretch.UniformToFill,
-                        Width = (height - 36) * 0.66,
-                        Margin = new Thickness(0, 18, 48, 18),
+                        Height = coverH,
+                        Width = coverH * 0.75,
+                        Margin = new Thickness(0, 0, 48, 0),
                         HorizontalAlignment = HorizontalAlignment.Right,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Background = Fill(bmp),
                     };
                     RenderOptions.SetBitmapScalingMode(cover, BitmapScalingMode.HighQuality);
+                    WhenSized(bmp, aspect => cover.Width = coverH * Math.Clamp(aspect, 0.6, 1.9));
+                    content.SizeChanged += (_, e) => cover.MaxWidth = Math.Max(0, e.NewSize.Width * 0.45);
                     Themes.Shape(cover, 14);
                     content.Children.Add(cover);
                 }
                 else
                 {
-                    // Reklama rasmi — o'ng tomonda katta, chap cheti xiralashib fonga qo'shiladi
-                    content.Children.Add(new Image
+                    // Reklama rasmi — o'ng 62% da, markazdan kesiladi, chap cheti xiralashib fonga qo'shiladi
+                    var promo = new Grid();
+                    promo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38, GridUnitType.Star) });
+                    promo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62, GridUnitType.Star) });
+                    var pic = new Border
                     {
-                        Source = bmp,
-                        Stretch = Stretch.UniformToFill,
-                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Background = Fill(bmp),
                         OpacityMask = new LinearGradientBrush(
-                            [new GradientStop(Colors.Transparent, 0.3), new GradientStop(Colors.Black, 0.7)],
+                            [new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.Black, 0.35)],
                             0),
-                    });
+                    };
+                    RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality);
+                    Grid.SetColumn(pic, 1);
+                    promo.Children.Add(pic);
+                    content.Children.Add(promo);
                 }
             }
             catch (Exception)
@@ -202,6 +232,8 @@ internal sealed class BannerCarousel : Grid
         });
 
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 0, 0), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+        // Matn rasm ustiga chiqmasin — kenglikning 60% igacha
+        content.SizeChanged += (_, e) => info.MaxWidth = Math.Clamp(e.NewSize.Width * 0.6 - 40, 200, 900);
         info.Children.Add(new Border
         {
             Background = new SolidColorBrush(b.IsGame ? primary : secondary),
