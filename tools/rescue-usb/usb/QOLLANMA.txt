@@ -1,0 +1,82 @@
+RESCUE USB - QO'LLANMA
+======================
+
+Fleshka ichida:
+  ISO\ papkasidagi barcha .iso fayllarni Ventoy yuklash menyusida ko'rsatadi.
+  ISO\HBCD_PE_x64.iso   - Hiren's BootCD PE: Windows ochilmaganda ishlaydigan qutqaruv Windows'i.
+  ISO\memtest86plus.iso - operativ xotira (RAM) testi.
+  Doctor\Doctor.cmd     - avtomatik diagnostika + tuzatish menyusi.
+  Tools\                - dasturlar (drayverlar, disk, harorat, antivirus, runtime'lar, brauzer).
+  Reports\              - har tekshiruv hisoboti (HTML) shu yerga yoziladi.
+  Backup\               - Doctor orqali nusxalangan foydalanuvchi fayllari.
+  Windows ISO kerak bo'lsa: microsoft.com dan yuklab, ISO\ papkasiga tashlang (boshqa hech narsa qilish shart emas).
+
+
+1-HOLAT. KOMPYUTER YONADI, WINDOWS OCHILADI, LEKIN ISHLAMAYDI
+---------------------------------------------------------------
+(internet yo'q, sekin, qotadi, o'yin ishlamaydi, ClubPass ulanmaydi, ko'k ekran)
+  1. Fleshkani ulang, Doctor\Doctor.cmd ni ikki marta bosing (Ha - administrator).
+  2. Skript o'zi tekshiradi: disklar, RAM, harorat, ko'k ekranlar, drayverlar, tarmoq/internet/DNS,
+     xizmatlar, ClubPass agent, bo'sh joy, avtoyuklash.
+  3. Qizil (FAIL) va sariq (WARN) qatorlar yonida yechim yoziladi. Menyudan raqamni tanlang:
+       1 tarmoqni tiklash   2 tizim fayllarini tiklash   3 chkdsk   4 tozalash
+       5 ClubPass agent     6 Windows Update   7 drayverlar   8 SMART   9 HWiNFO   V virus
+
+
+2-HOLAT. KOMPYUTER YONADI, LEKIN WINDOWS OCHILMAYDI
+------------------------------------------------------
+(qora ekran, "Automatic Repair" aylanadi, "Boot device not found", BSOD yoqilishda)
+  1. Fleshkani ulang, kompyuterni yoqing va yuklash menyusi tugmasini bosing:
+       Asus F8/Esc, MSI F11, Gigabyte F12, ASRock F11, HP F9, Lenovo F12, Dell F12, Acer F12.
+  2. Fleshkani tanlang -> Ventoy menyusi -> HBCD_PE_x64.iso -> "Boot in normal mode".
+  3. Hiren's ochilgach: Fayl menejeri bilan fleshkaga kiring (odatda RESCUE nomli disk),
+     Doctor\Doctor.cmd ni ishga tushiring. WinPE rejimida menyu:
+       P1 yuklovchini qayta yaratish   P2 tizim fayllari (oflayn)   P3 chala yangilanishni bekor qilish
+       P4 xavfsiz rejim                P5 fayllarni fleshkaga zaxiralash   3 chkdsk
+  4. Tuzatgach fleshkani chiqarib, kompyuterni qayta yoqing.
+  5. Hech narsa yordam bermasa: P5 bilan fayllarni saqlang, keyin Windows ISO'dan qayta o'rnating.
+
+  Secure Boot haqida: birinchi marta "Verification failed" chiqsa -> OK -> "Enroll key from disk"
+  -> VTOYEFI -> ENROLL_THIS_KEY_IN_MOKMANAGER.cer -> Continue -> Yes -> Reboot. Har kompyuterda bir marta.
+  Yoki BIOS'da Secure Boot'ni vaqtincha o'chiring.
+
+  Ko'k ekran bo'lsa RAM'ni tekshiring: Ventoy menyusi -> memtest86plus.iso (kamida 1 to'liq aylanish).
+  Bitta ham xato chiqsa - RAM plankasi nosoz (plankalarni bittalab sinab, aybdorini toping).
+
+
+3-HOLAT. KOMPYUTER UMUMAN YONMAYDI / EKRANGA HECH NARSA CHIQMAYDI
+--------------------------------------------------------------------
+Fleshka bu holatda ishlay olmaydi - bu apparat muammosi. Tartib bilan tekshiring:
+  A. Umuman jon yo'q (chang aylanmaydi):
+     - Rozetka, uzaytirgich, blok pitaniya orqasidagi tugma (I holatida), kabel.
+     - Korpus tugmasi: platadagi PWR_SW ikki pinini otvertka bilan qisqa tutashtiring - yonsa, tugma nosoz.
+     - Blok pitaniya (BP): 24-pin ulagichda yashil (PS_ON) va qora simni skrepka bilan ulang - BP changi
+       aylanmasa, BP nosoz.
+     - Plata ustida shishgan kondensator, kuygan hid - servisga.
+  B. Changlar aylanadi, ekran qora:
+     - Monitor kabeli videokartaga ulanganmi (platadagi chiqishga emas)? Monitor kirish manbasi to'g'rimi?
+     - RAM'ni chiqarib, kontaktlarini o'chirg'ich bilan arting, boshqa slotga bittadan qo'ying.
+     - Videokartani chiqarib qayta qo'ying, qo'shimcha quvvat (6/8-pin) ulanganmi.
+     - BIOS'ni tiklash: platadagi CR2032 batareyani 5 daqiqaga chiqaring yoki CLR_CMOS jumper.
+     - Platadagi diagnostika chiroqlari (CPU / DRAM / VGA / BOOT) qaysi biri yonib qolsa - o'sha qism.
+     - Signal (beep) kodlari: 1 uzun 2 qisqa - video; uzluksiz qisqa - RAM/quvvat; 1 uzun 3 qisqa - video.
+  C. Yonib-o'chib turadi (sikl):
+     - RAM yoki CPU kuleri noto'g'ri o'rnatilgan, qisqa tutashuv (korpusga tegib turgan vint), BP kuchsiz.
+  D. Bir muddat ishlab o'chadi:
+     - Qizish: kuler aylanayaptimi, chang, termopasta. Windows ochilsa Doctor -> 9 (HWiNFO) bilan haroratni ko'ring.
+
+
+TOOLS PAPKASI
+-------------
+  Sysinternals\    Autoruns (avtoyuklash), Process Explorer, TCPView va b.
+  CrystalDiskInfo\ disk SMART (sog'ligi, harorati, yeyilishi)
+  HWiNFO\          barcha harorat/kuchlanish/chastotalar, apparat ro'yxati
+  BlueScreenView\  ko'k ekran sababi (Reports\...-minidump papkasini oching)
+  KVRT\            Kaspersky Virus Removal Tool (o'rnatmasdan virus tozalash)
+  AdwCleaner\      reklama/brauzer viruslari
+  Runtimes\        Visual C++ (hammasi bir joyda) va DirectX - o'yinlar ishlamasa o'rnating
+  Browsers\        Chrome oflayn o'rnatuvchi
+  7-Zip\           arxivchi
+  SDIO\            Snappy Driver Installer Origin (drayverlar) - sdi-tool.org dan zip'ni shu yerga oching
+  Drivers\         o'zingizning drayverlaringiz (NVIDIA/AMD/LAN) uchun
+  ClubPass\        ClubPass-ulash.exe (admin paneldan yuklab olib qo'ying)

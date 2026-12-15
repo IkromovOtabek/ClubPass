@@ -24,3 +24,6 @@ apps/admin/next-env.d.ts
 *.tsbuildinfo
 apps/agent/installer/ffmpeg/
 AUDIT-*.md
+
+# Claude Code worktree nusxalari
+.claude/worktrees/
