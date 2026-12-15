@@ -4,7 +4,7 @@ import { BookingsService } from '../bookings/bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
-import { SessionsService, type ChargeResult } from '../sessions/sessions.service';
+import { CHARGE_LEAD_MS, SessionsService, type ChargeResult } from '../sessions/sessions.service';
 
 const BATCH = 500;
 
@@ -25,11 +25,12 @@ export class BillingService {
   async processDue(): Promise<Record<ChargeResult, number>> {
     const stats: Record<ChargeResult, number> = { charged: 0, not_due: 0, ended: 0, skipped: 0 };
     const now = this.clock.now();
+    const dueBefore = new Date(now.getTime() + CHARGE_LEAD_MS);
     const due = await this.prisma.session.findMany({
       where: {
         status: SessionStatus.ACTIVE,
         OR: [
-          { pausedAt: null, paidUntil: { lte: now } },
+          { pausedAt: null, paidUntil: { lte: dueBefore } },
           { club: { status: ClubStatus.SUSPENDED } },
           { club: { status: ClubStatus.TRIAL, trialEndsAt: { lte: now } } },
         ],

@@ -60,7 +60,7 @@ import { PcPowerService } from './pc-power.service';
 import { ChatService } from '../chat/chat.service';
 import { NewsService } from '../news/news.service';
 import { AccessCodesService } from './access-codes.service';
-import { SessionsService } from './sessions.service';
+import { CHARGE_LEAD_MS, SessionsService } from './sessions.service';
 
 interface AgentSocketData {
   pcId?: string;
@@ -183,10 +183,10 @@ export class AgentGateway
         // Pauzadagi sessiya: PC qulf qoladi (davom ettirilganda session.start yuboriladi)
         socket.emit(ServerToAgentEvent.PcLock, { maintenance: false, paused: true });
       } else if (active) {
-        // Qayta ulanish: uzilish paytida paidUntil o'tgan bo'lsa — avval keyingi daqiqa
+        // Qayta ulanish: uzilish paytida paidUntil o'tgan (yoki yaqin) bo'lsa — avval keyingi daqiqa
         // (hozirdan boshlab), keyin resync. Aks holda agent eski paidUntil bilan darhol qulflanardi.
         let current = active;
-        if (current.paidUntil <= this.clock.now()) {
+        if (current.paidUntil.getTime() - this.clock.now().getTime() <= CHARGE_LEAD_MS) {
           await this.sessions.chargeNextMinute(current.id);
           current = await this.prisma.session.findUniqueOrThrow({ where: { id: current.id } });
         }

@@ -234,7 +234,8 @@ describe('Paketlar (e2e)', () => {
     expect((await billing.processDue()).charged).toBe(0);
 
     // Paket tugadi — keyingi daqiqalar oddiy tarifda, balans tugagach NO_BALANCE
-    clock.advance(90 * MIN - 2_000);
+    // Navbatdagi daqiqa paidUntil'dan CHARGE_LEAD_MS (15 s) oldin yechiladi — undan oldin emas
+    clock.advance(90 * MIN - 16_000);
     expect((await billing.processDue()).charged).toBe(0);
     expect(await prisma.ledgerEntry.count({ where: { refId: started.body.id } })).toBe(1);
     clock.advance(2_000);

@@ -51,6 +51,12 @@ import {
 
 const MINUTE_MS = 60_000;
 /**
+ * Navbatdagi daqiqa paidUntil'dan shuncha oldin yechiladi — agent yangi paidUntil'ni o'z vaqtida oladi
+ * (tick oralig'i, tarmoq kechikishi uchun zaxira). Aks holda agent har daqiqada paidUntil'da qulflanib
+ * (QR ekrani) kech tick bilan qayta ochilardi, paidUntil esa har safar tick kechikishicha surilardi.
+ */
+export const CHARGE_LEAD_MS = 15_000;
+/**
  * Agent uzilgan bo'lsa yechim to'xtaydi (PC paidUntil'da o'zi qulflanadi), sessiya esa ochiq turadi:
  * qisqa uzilish yoki router qayta yuklanishi mijoz vaqtini yo'qotmasin. paidUntil'dan shuncha
  * o'tib ham qaytmasa — AGENT_OFFLINE.
@@ -786,9 +792,12 @@ export class SessionsService {
         reason,
       });
       if (!isClubUsable(clubAccessState(club, now))) return finish(SessionEndReason.ClubBlocked);
-      if (s.pausedAt || now < s.paidUntil) return { kind: 'not_due' as const };
+      if (s.pausedAt || s.paidUntil.getTime() - now.getTime() > CHARGE_LEAD_MS) {
+        return { kind: 'not_due' as const };
+      }
 
-      const gapMs = now.getTime() - s.paidUntil.getTime();
+      // paidUntil o'tib ketgan (uzilish, server to'xtagani) — agent o'sha paytdan beri qulf edi
+      const gapMs = Math.max(0, now.getTime() - s.paidUntil.getTime());
       if (!this.realtime.isAgentOnline(s.pcId)) {
         const overdue = gapMs > OFFLINE_END_MS;
         const booted = now.getTime() - this.bootedAt > BOOT_GRACE_MS;
@@ -797,12 +806,16 @@ export class SessionsService {
           : { kind: 'not_due' as const };
       }
       if (s.prepaidMinutes !== null && s.chargedMinutes >= s.prepaidMinutes) {
+        // To'langan vaqt oxirigacha o'ynaladi — oldindan yechish oynasida yopilmaydi
+        if (now < s.paidUntil) return { kind: 'not_due' as const };
         return finish(SessionEndReason.PrepaidOver);
       }
 
-      // Agent paidUntil'da qulflanadi. Kechikkan tick uchun faqat hozirdan keyingi daqiqa olinadi.
+      // Navbatdagi daqiqa paidUntil'dan davom etadi; kechikkan tick uchun — hozirdan (qulf oralig'i
+      // pul olinmaydi). Tarif o'sha daqiqa boshida amal qiladigani.
+      const base = gapMs > 0 ? now : s.paidUntil;
       const minute = s.chargedMinutes + 1;
-      const tariff = s.isFree ? null : selectTariff(s.pc.zone.tariffs, now, club.timezone);
+      const tariff = s.isFree ? null : selectTariff(s.pc.zone.tariffs, base, club.timezone);
       const tariffPrice = tariff
         ? discountedPrice(pricePerMinute(tariff.pricePerHour), s.discountPct)
         : s.pricePerMinute;
@@ -838,7 +851,7 @@ export class SessionsService {
         where: { id: s.id },
         data: {
           chargedMinutes: minute,
-          paidUntil: new Date(now.getTime() + MINUTE_MS),
+          paidUntil: new Date(base.getTime() + MINUTE_MS),
           totalCharged: { increment: price },
           // Qulf turgan oraliq o'ynalgan vaqtga qo'shilmaydi.
           ...(gapMs > 0 && { pausedMs: { increment: gapMs } }),

@@ -384,6 +384,26 @@ describe('Sessiya sikli: QR → start → daqiqalik yechim → balans tugashi (e
     expect(db.paidUntil.getTime()).toBe(clock.now().getTime() + 60_000);
   });
 
+  it("daqiqa paidUntil'dan oldin yechiladi va paidUntil surilmaydi (agent qulflanmaydi)", async () => {
+    const { agentKey } = await setupPc();
+    const agent = await connectAgent(agentKey);
+    const c = await customer(PER_MIN * 30n);
+    const session = await startSession(agent, c.auth);
+    const first = (await prisma.session.findUniqueOrThrow({ where: { id: session.id } })).paidUntil;
+
+    // 5 daqiqa davomida tick har safar paidUntil'dan 10 s oldin keladi
+    for (let i = 1; i <= 5; i++) {
+      const paid = (await prisma.session.findUniqueOrThrow({ where: { id: session.id } })).paidUntil;
+      clock.advance(paid.getTime() - 20_000 - clock.now().getTime());
+      expect((await billing.processDue()).charged).toBe(0);
+      clock.advance(10_000);
+      expect((await billing.processDue()).charged).toBe(1);
+    }
+    const db = await prisma.session.findUniqueOrThrow({ where: { id: session.id } });
+    expect(db.paidUntil.getTime()).toBe(first.getTime() + 5 * 60_000);
+    expect(db.pausedMs).toBe(0);
+  });
+
   it('qayta ulangan agent joriy sessiyani oladi (resync)', async () => {
     const { agentKey } = await setupPc();
     const agent = await connectAgent(agentKey);
