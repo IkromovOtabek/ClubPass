@@ -6,7 +6,7 @@ export type {
   PcStatusPayload,
   SessionUpdatedPayload,
 } from '@clubpass/shared';
-import type { PcHealthPayload } from '@clubpass/shared';
+import type { PcHealthPayload, PcIssue } from '@clubpass/shared';
 export type PcHealth = PcHealthPayload['health'];
 
 export type StaffRole = 'OWNER' | 'ADMIN' | 'CASHIER';
@@ -107,6 +107,155 @@ export interface PlatformStats {
   windowDays: number;
   revenue: string;
   commission: string;
+}
+
+export type PlatformAttention = 'NO_PCS' | 'ALL_OFFLINE' | 'NO_SESSIONS' | 'TRIAL_EXPIRED';
+
+export interface PlatformDashboard {
+  days: number;
+  timeZone: string;
+  daily: { date: string; revenue: string; commission: string; newClubs: number }[];
+  trialsEnding: {
+    id: string;
+    name: string;
+    trialEndsAt: string;
+    contactPhone: string | null;
+    owner: { login: string | null; firstName: string | null };
+  }[];
+  attention: { id: string; name: string; reasons: PlatformAttention[] }[];
+  topClubs: ({ id: string; name: string } & ClubStatsView)[];
+}
+
+export interface PlatformStaffView {
+  userId: string;
+  login: string | null;
+  firstName: string | null;
+  role: StaffRole;
+  isSuperAdmin: boolean;
+  twoFactorEnabled: boolean;
+  locked: boolean;
+  since: string;
+}
+
+export interface PlatformClubDetail {
+  id: string;
+  name: string;
+  address: string | null;
+  timezone: string;
+  status: ClubStatus;
+  trialEndsAt: string | null;
+  contactPhone: string | null;
+  platformNote: string | null;
+  commissionBps: number;
+  walletFundingBalance: string;
+  require2fa: boolean;
+  createdAt: string;
+  accessState: ClubAccessState;
+  zones: number;
+  customers: number;
+  lastSessionAt: string | null;
+  staff: PlatformStaffView[];
+  branches: { id: string; name: string; accessState: ClubAccessState }[];
+  pcs: ClubStatsView['pcs'] & {
+    outdated: number;
+    withIssues: number;
+    latestVersion: string | null;
+    versions: { version: string; count: number }[];
+  };
+  stats: ClubStatsView;
+  settlement: { gross: string; commission: string; payable: string };
+  platformActions: {
+    seq: string;
+    action: string;
+    reason: string | null;
+    createdAt: string;
+    actor: { login: string | null; firstName: string | null } | null;
+  }[];
+}
+
+export type PlatformSecurityAction = 'resetPassword' | 'disable2fa' | 'logout' | 'unlock';
+
+export interface PlatformFinance {
+  from: string;
+  to: string;
+  totals: { gross: string; commission: string; payable: string; historicalGross: string };
+  payments: { provider: 'CLICK' | 'PAYME' | 'CASH'; count: number; amount: string }[];
+  clubs: {
+    id: string;
+    name: string;
+    accessState: ClubAccessState;
+    commissionBps: number;
+    walletFundingBalance: string;
+    gross: string;
+    commission: string;
+    payable: string;
+    historicalGross: string;
+  }[];
+}
+
+export type PlatformPaymentStatus = 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
+
+export interface PlatformPayment {
+  id: string;
+  seq: number;
+  provider: 'CLICK' | 'PAYME' | 'CASH';
+  amount: string;
+  status: PlatformPaymentStatus;
+  externalId: string | null;
+  createdAt: string;
+  performedAt: string | null;
+  cancelledAt: string | null;
+  user: { id: string; firstName: string | null; phone: string | null; telegramId: string | null };
+  club: { id: string; name: string } | null;
+}
+
+export interface PlatformPaymentsPage {
+  items: PlatformPayment[];
+  nextCursor: number | null;
+}
+
+export interface PlatformPc {
+  id: string;
+  number: number;
+  status: PcStatus;
+  hostname: string | null;
+  localIp: string | null;
+  publicIp: string | null;
+  agentVersion: string | null;
+  lastSeenAt: string | null;
+  healthAt: string | null;
+  hardware: { cpu?: string; gpu?: string; ramGb?: number; osVersion?: string } | null;
+  club: { id: string; name: string };
+  online: boolean;
+  outdated: boolean;
+  issues: PcIssue[];
+}
+
+export interface PlatformPcs {
+  latestVersion: string | null;
+  summary: { total: number; online: number; outdated: number; withIssues: number };
+  versions: { version: string; count: number }[];
+  pcs: PlatformPc[];
+  limit: number;
+}
+
+export interface PlatformAuditEntry {
+  seq: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  data: unknown;
+  reason: string | null;
+  ip: string | null;
+  suspicious: boolean;
+  createdAt: string;
+  club: { id: string; name: string } | null;
+  actor: { id: string; login: string | null; firstName: string | null; isSuperAdmin: boolean } | null;
+}
+
+export interface PlatformAuditPage {
+  items: PlatformAuditEntry[];
+  nextCursor: string | null;
 }
 
 export interface Zone {

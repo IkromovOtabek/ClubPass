@@ -2,15 +2,34 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, LogOut } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  LayoutDashboard,
+  LogOut,
+  Monitor,
+  ScrollText,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { getToken, setToken } from '@/lib/api';
 import { useClubsQuery, useMe } from '@/lib/club';
 import { t } from '@/i18n';
 import { ErrorBox, Spinner } from '@/components/ui';
 import { LanguageSwitch } from '@/components/locale';
 import { Logo } from '@/components/logo';
+import { cn } from '@/lib/cn';
+import type { TextKey } from '@/i18n/uz';
+
+const NAV: { href: string; label: TextKey; icon: LucideIcon; exact?: boolean }[] = [
+  { href: '/platform', label: 'platform.nav.dashboard', icon: LayoutDashboard, exact: true },
+  { href: '/platform/clubs', label: 'platform.nav.clubs', icon: Building2 },
+  { href: '/platform/finance', label: 'platform.nav.finance', icon: Wallet },
+  { href: '/platform/pcs', label: 'platform.nav.pcs', icon: Monitor },
+  { href: '/platform/audit', label: 'platform.nav.audit', icon: ScrollText },
+];
 
 const noopSubscribe = () => () => {};
 
@@ -31,6 +50,7 @@ export default function PlatformLayout({ children }: { children: ReactNode }) {
 
 function Gate({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const qc = useQueryClient();
   const me = useMe();
   const clubs = useClubsQuery();
@@ -68,6 +88,30 @@ function Gate({ children }: { children: ReactNode }) {
           </button>
         </div>
       </header>
+      {me.data?.isSuperAdmin && (
+        <nav className="border-border bg-card/80 sticky top-[57px] z-20 border-b backdrop-blur">
+          <div className="flex gap-1 overflow-x-auto px-4 lg:px-8">
+            {NAV.map((n) => {
+              const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
+                    active
+                      ? 'border-primary text-primary'
+                      : 'text-muted-foreground hover:text-foreground border-transparent',
+                  )}
+                >
+                  <n.icon className="h-4 w-4" />
+                  {t(n.label)}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
       <main className="w-full px-4 py-6 lg:px-8 2xl:px-10">
         {me.isPending ? (
           <Spinner className="h-60" />

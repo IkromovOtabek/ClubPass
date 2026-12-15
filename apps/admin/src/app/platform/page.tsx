@@ -1,103 +1,73 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Activity, Building2, Monitor, Percent, Plus, Search, Settings2, TrendingUp } from 'lucide-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorText } from '@/lib/api';
-import { accessTone } from '@/lib/access';
-import { formatSum } from '@/lib/money';
-import type { ClubAccessState, ClubStatus, PlatformClub, PlatformStats } from '@/lib/types';
-import { cn } from '@/lib/cn';
-import { t } from '@/i18n';
-import { useToast } from '@/components/toast';
-import { WalletFinance } from './wallet-finance';
-import { CreateClubDialog } from './create-club';
+import { useState } from 'react';
+import Link from 'next/link';
 import {
-  Badge,
-  Button,
-  Card,
-  Dialog,
-  Empty,
-  ErrorBox,
-  Field,
-  Input,
-  Select,
-  Spinner,
-  StatCard,
-} from '@/components/ui';
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Building2,
+  Clock,
+  Monitor,
+  Percent,
+  Trophy,
+  TrendingUp,
+} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { formatSum } from '@/lib/money';
+import { cn } from '@/lib/cn';
+import type { PlatformAttention, PlatformDashboard, PlatformStats } from '@/lib/types';
+import { t } from '@/i18n';
+import { Badge, Card, CardHeader, Empty, ErrorBox, Spinner, StatCard } from '@/components/ui';
+import { formatDate } from './format';
 
-const DAY = 86_400_000;
-const EXTEND_DAYS = 7;
-const FILTERS: (ClubAccessState | '')[] = ['', 'ACTIVE', 'TRIAL', 'TRIAL_EXPIRED', 'SUSPENDED'];
+const RANGES = [7, 30, 90] as const;
+const attentionTone: Record<PlatformAttention, 'red' | 'amber' | 'neutral'> = {
+  TRIAL_EXPIRED: 'red',
+  ALL_OFFLINE: 'amber',
+  NO_PCS: 'neutral',
+  NO_SESSIONS: 'amber',
+};
 
-type Patch = Partial<{
-  status: ClubStatus;
-  trialEndsAt: string | null;
-  commissionBps: number;
-  platformNote: string | null;
-}>;
-
-function formatDate(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
-}
-
-export default function PlatformPage() {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState<ClubAccessState | ''>('');
-  const [edit, setEdit] = useState<PlatformClub | null>(null);
-  const [confirm, setConfirm] = useState<PlatformClub | null>(null);
-  const [creating, setCreating] = useState(false);
-
+export default function PlatformDashboardPage() {
+  const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const stats = useQuery({
     queryKey: ['platform', 'stats'],
     queryFn: () => api<PlatformStats>('/platform/stats'),
     refetchInterval: 60_000,
   });
-  const clubs = useQuery({
-    queryKey: ['platform', 'clubs', q.trim(), status],
-    queryFn: () => api<PlatformClub[]>('/platform/clubs', { query: { q: q.trim(), status } }),
+  const dash = useQuery({
+    queryKey: ['platform', 'dashboard', days],
+    queryFn: () => api<PlatformDashboard>('/platform/dashboard', { query: { days } }),
     placeholderData: (prev) => prev,
+    refetchInterval: 120_000,
   });
-
-  const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Patch }) =>
-      api<PlatformClub>('/platform/clubs/' + id, { method: 'PATCH', body }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['platform'] });
-      toast(t('platform.updated'));
-      setEdit(null);
-      setConfirm(null);
-    },
-    onError: (err) => toast(errorText(err), 'error'),
-  });
-
-  const extend = (c: PlatformClub) => {
-    const base = Math.max(Date.now(), c.trialEndsAt ? new Date(c.trialEndsAt).getTime() : 0);
-    update.mutate({
-      id: c.id,
-      body: { status: 'TRIAL', trialEndsAt: new Date(base + EXTEND_DAYS * DAY).toISOString() },
-    });
-  };
-
   const s = stats.data;
+  const d = dash.data;
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">{t('platform.title')}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {t('platform.subtitle', { days: s?.windowDays ?? 30 })}
-          </p>
+          <h1 className="text-2xl font-extrabold">{t('platform.nav.dashboard')}</h1>
+          <p className="text-muted-foreground mt-1 text-sm">{t('platform.dash.subtitle')}</p>
         </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus className="h-4 w-4" />
-          {t('platform.addClub')}
-        </Button>
+        <div className="bg-muted flex rounded-lg p-1">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setDays(r)}
+              className={cn(
+                'rounded-md px-3 py-1 text-xs font-semibold transition-colors',
+                days === r ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground',
+              )}
+            >
+              {t('platform.dash.days', { days: r })}
+            </button>
+          ))}
+        </div>
       </div>
 
       {stats.isError ? (
@@ -136,269 +106,179 @@ export default function PlatformPage() {
             tone="success"
             label={t('platform.revenue')}
             value={s ? formatSum(s.revenue) : '—'}
+            hint={t('platform.dash.last30')}
           />
           <StatCard
             icon={Percent}
             tone="warning"
             label={t('platform.commission')}
             value={s ? formatSum(s.commission) : '—'}
+            hint={t('platform.dash.last30')}
           />
         </div>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="border-border flex flex-wrap items-center gap-3 border-b p-4">
-          <div className="relative w-full max-w-xs">
-            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-            <Input
-              className="pl-9"
-              placeholder={t('platform.search')}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f || 'all'}
-                type="button"
-                onClick={() => setStatus(f)}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
-                  status === f
-                    ? 'bg-primary text-white'
-                    : 'bg-muted text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {f ? t(`access.${f}`) : t('common.all')}
-              </button>
-            ))}
-          </div>
-        </div>
+      {dash.isPending ? (
+        <Spinner className="h-60" />
+      ) : dash.isError ? (
+        <ErrorBox error={dash.error} onRetry={() => void dash.refetch()} />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Card className="xl:col-span-3">
+            <CardHeader icon={BarChart3} tone="primary" title={t('platform.dash.chart')}>
+              <p className="text-muted-foreground text-xs">{t('platform.dash.chartHint')}</p>
+            </CardHeader>
+            <RevenueChart daily={d!.daily} />
+          </Card>
 
-        {clubs.isPending ? (
-          <Spinner className="h-40" />
-        ) : clubs.isError ? (
-          <div className="p-4">
-            <ErrorBox error={clubs.error} onRetry={() => void clubs.refetch()} />
-          </div>
-        ) : clubs.data.length === 0 ? (
-          <Empty>{t('common.empty')}</Empty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
-              <thead className="text-muted-foreground bg-muted/40 text-left text-xs">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">{t('platform.colClub')}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t('platform.colOwner')}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t('platform.colState')}</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">{t('platform.colPcs')}</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">
-                    {t('platform.colRevenue')}
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-semibold">
-                    {t('platform.colCommission')}
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-semibold">
-                    {t('platform.colActions')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {clubs.data.map((c) => (
-                  <tr key={c.id} className="hover:bg-muted/30">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold">{c.name}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {c.address ?? '—'} ·{' '}
-                        {t('platform.registered', { date: formatDate(c.createdAt) })}
+          <Card>
+            <CardHeader icon={Clock} tone="amber" title={t('platform.dash.trialsEnding')} />
+            {d!.trialsEnding.length === 0 ? (
+              <Empty>{t('platform.dash.none')}</Empty>
+            ) : (
+              <ul className="divide-border divide-y px-5 pb-3">
+                {d!.trialsEnding.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <ClubLink id={c.id} name={c.name} />
+                      <div className="text-muted-foreground truncate text-xs">
+                        {c.owner.firstName ?? c.owner.login}{' '}
+                        {c.contactPhone && '· ' + c.contactPhone}
                       </div>
-                      {c.platformNote && (
-                        <div className="text-warning-foreground mt-0.5 text-xs italic">
-                          {c.platformNote}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{c.owner.firstName ?? '—'}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {c.owner.login} {c.contactPhone && '· ' + c.contactPhone}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={accessTone[c.accessState]}>{t(`access.${c.accessState}`)}</Badge>
-                      {c.status === 'TRIAL' && c.trialEndsAt && (
-                        <div className="text-muted-foreground mt-1 text-xs">
-                          {t('platform.trialUntil', { date: formatDate(c.trialEndsAt) })}
-                        </div>
-                      )}
-                    </td>
-                    <td className="tabular px-4 py-3 text-right">
-                      {c.stats.pcs.online}/{c.stats.pcs.total}
-                    </td>
-                    <td className="tabular px-4 py-3 text-right font-medium">
-                      {formatSum(c.stats.revenue)}
-                    </td>
-                    <td className="tabular px-4 py-3 text-right">
-                      {formatSum(c.commission)}
-                      <div className="text-muted-foreground text-xs">{c.commissionBps / 100}%</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1.5">
-                        {c.accessState !== 'ACTIVE' && (
-                          <Button
-                            size="sm"
-                            variant="success"
-                            disabled={update.isPending}
-                            onClick={() => update.mutate({ id: c.id, body: { status: 'ACTIVE' } })}
-                          >
-                            {t('platform.activate')}
-                          </Button>
-                        )}
-                        {(c.accessState === 'TRIAL' || c.accessState === 'TRIAL_EXPIRED') && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={update.isPending}
-                            onClick={() => extend(c)}
-                          >
-                            {t('platform.extend', { days: EXTEND_DAYS })}
-                          </Button>
-                        )}
-                        {c.status !== 'SUSPENDED' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-danger"
-                            onClick={() => setConfirm(c)}
-                          >
-                            {t('platform.suspend')}
-                          </Button>
-                        )}
-                        <Button
-                          size="icon"
-                          variant="slate"
-                          aria-label={t('platform.edit')}
-                          title={t('platform.edit')}
-                          onClick={() => setEdit(c)}
-                        >
-                          <Settings2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
+                    </div>
+                    <Badge tone="amber">{formatDate(c.trialEndsAt)}</Badge>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+              </ul>
+            )}
+          </Card>
 
-      <Dialog
-        open={confirm !== null}
-        onClose={() => setConfirm(null)}
-        title={t('platform.suspend')}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              loading={update.isPending}
-              onClick={() =>
-                confirm && update.mutate({ id: confirm.id, body: { status: 'SUSPENDED' } })
-              }
-            >
-              {t('platform.suspend')}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm">{confirm && t('platform.suspendConfirm', { name: confirm.name })}</p>
-      </Dialog>
+          <Card>
+            <CardHeader icon={AlertTriangle} tone="danger" title={t('platform.dash.attention')} />
+            {d!.attention.length === 0 ? (
+              <Empty>{t('platform.dash.allGood')}</Empty>
+            ) : (
+              <ul className="divide-border max-h-80 divide-y overflow-y-auto px-5 pb-3">
+                {d!.attention.map((c) => (
+                  <li key={c.id} className="py-2.5">
+                    <ClubLink id={c.id} name={c.name} />
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {c.reasons.map((r) => (
+                        <Badge key={r} tone={attentionTone[r]}>
+                          {t(`platform.attention.${r}`)}
+                        </Badge>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
-      {creating && <CreateClubDialog onClose={() => setCreating(false)} />}
-
-      {edit && (
-        <EditDialog
-          club={edit}
-          busy={update.isPending}
-          onClose={() => setEdit(null)}
-          onSave={(body) => update.mutate({ id: edit.id, body })}
-        />
+          <Card>
+            <CardHeader icon={Trophy} tone="success" title={t('platform.dash.top')}>
+              <p className="text-muted-foreground text-xs">{t('platform.dash.last30')}</p>
+            </CardHeader>
+            {d!.topClubs.length === 0 ? (
+              <Empty>{t('platform.dash.none')}</Empty>
+            ) : (
+              <ol className="px-5 pb-4">
+                {d!.topClubs.map((c, i) => {
+                  const max = BigInt(d!.topClubs[0]!.revenue) || 1n;
+                  const pct = Number((BigInt(c.revenue) * 100n) / max);
+                  return (
+                    <li key={c.id} className="py-2">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="text-muted-foreground tabular w-4 text-xs">{i + 1}</span>
+                          <ClubLink id={c.id} name={c.name} />
+                        </span>
+                        <span className="tabular font-semibold">{formatSum(c.revenue)}</span>
+                      </div>
+                      <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full">
+                        <div
+                          className="bg-success h-full rounded-full"
+                          style={{ width: pct + '%' }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Card>
+        </div>
       )}
     </div>
   );
 }
 
-function EditDialog({
-  club,
-  busy,
-  onClose,
-  onSave,
-}: {
-  club: PlatformClub;
-  busy: boolean;
-  onClose: () => void;
-  onSave: (body: Patch) => void;
-}) {
-  const [status, setStatus] = useState<ClubStatus>(club.status);
-  const [trialEnds, setTrialEnds] = useState(club.trialEndsAt?.slice(0, 10) ?? '');
-  const [pct, setPct] = useState(String(club.commissionBps / 100));
-  const [note, setNote] = useState(club.platformNote ?? '');
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const bps = Math.round(Number(pct.replace(',', '.')) * 100);
-    onSave({
-      status,
-      // Sana kun oxirigacha amal qiladi (brauzer vaqti)
-      trialEndsAt: trialEnds ? new Date(trialEnds + 'T23:59:59').toISOString() : null,
-      commissionBps: Number.isFinite(bps) ? Math.min(5000, Math.max(0, bps)) : club.commissionBps,
-      platformNote: note.trim() || null,
-    });
-  };
-
+function ClubLink({ id, name }: { id: string; name: string }) {
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('platform.editTitle', { name: club.name })}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="platform-edit" loading={busy}>
-            {t('common.save')}
-          </Button>
-        </>
-      }
+    <Link
+      href={'/platform/clubs/' + id}
+      className="hover:text-primary truncate font-semibold hover:underline"
     >
-      <form id="platform-edit" onSubmit={submit} className="flex flex-col gap-4">
-        <Field label={t('platform.status')}>
-          <Select value={status} onChange={(e) => setStatus(e.target.value as ClubStatus)}>
-            {(['TRIAL', 'ACTIVE', 'SUSPENDED'] as const).map((s) => (
-              <option key={s} value={s}>
-                {t(`access.${s}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {status === 'TRIAL' && (
-          <Field label={t('platform.trialEnds')}>
-            <Input type="date" value={trialEnds} onChange={(e) => setTrialEnds(e.target.value)} />
-          </Field>
-        )}
-        <Field label={t('platform.commissionPct')} hint={t('platform.commissionHint')}>
-          <Input inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
-        </Field>
-        <Field label={t('platform.note')}>
-          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-        </Field>
-      </form>
-      <WalletFinance club={club} />
-    </Dialog>
+      {name}
+    </Link>
+  );
+}
+
+/** Kunlik tushum ustunlari, ichida komissiya ulushi; pastda yangi klublar soni */
+function RevenueChart({ daily }: { daily: PlatformDashboard['daily'] }) {
+  const max = daily.reduce((m, x) => (BigInt(x.revenue) > m ? BigInt(x.revenue) : m), 0n) || 1n;
+  const total = daily.reduce((sum, x) => sum + BigInt(x.revenue), 0n);
+  const commission = daily.reduce((sum, x) => sum + BigInt(x.commission), 0n);
+  const newClubs = daily.reduce((sum, x) => sum + x.newClubs, 0);
+  const step = Math.ceil(daily.length / 10);
+  return (
+    <div className="px-5 pb-5">
+      <div className="mb-4 flex flex-wrap gap-6 text-sm">
+        <Legend color="bg-primary" label={t('platform.revenue')} value={formatSum(total)} />
+        <Legend color="bg-warning" label={t('platform.commission')} value={formatSum(commission)} />
+        <Legend color="bg-success" label={t('platform.dash.newClubs')} value={String(newClubs)} />
+      </div>
+      <div className="flex h-48 items-end gap-[3px]">
+        {daily.map((x) => {
+          const rev = BigInt(x.revenue);
+          const h = Number((rev * 1000n) / max) / 10;
+          const ch = rev > 0n ? Number((BigInt(x.commission) * 1000n) / rev) / 10 : 0;
+          return (
+            <div
+              key={x.date}
+              className="group relative flex h-full flex-1 flex-col justify-end"
+              title={`${x.date.split('-').reverse().join('.')}\n${t('platform.revenue')}: ${formatSum(x.revenue)}\n${t('platform.commission')}: ${formatSum(x.commission)}\n${t('platform.dash.newClubs')}: ${x.newClubs}`}
+            >
+              <div
+                className="bg-primary/70 group-hover:bg-primary flex min-h-[2px] flex-col justify-end overflow-hidden rounded-t transition-colors"
+                style={{ height: Math.max(h, rev > 0n ? 2 : 0.8) + '%' }}
+              >
+                <div className="bg-warning w-full" style={{ height: ch + '%' }} />
+              </div>
+              {x.newClubs > 0 && (
+                <span className="bg-success absolute -bottom-2.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full" />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="text-muted-foreground mt-4 flex gap-[3px] text-[10px]">
+        {daily.map((x, i) => (
+          <span key={x.date} className="flex-1 text-center whitespace-nowrap">
+            {i % step === 0 ? x.date.slice(8, 10) + '.' + x.date.slice(5, 7) : ''}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Legend({ color, label, value }: { color: string; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className={cn('h-2.5 w-2.5 rounded-sm', color)} />
+      <span className="text-muted-foreground">{label}:</span>
+      <span className="tabular font-bold">{value}</span>
+    </div>
   );
 }

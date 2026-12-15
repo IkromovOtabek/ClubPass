@@ -91,12 +91,7 @@ export function CreateClubDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('platform.ownerName')}>
-            <Input
-              value={form.firstName}
-              onChange={set('firstName')}
-              required
-              maxLength={64}
-            />
+            <Input value={form.firstName} onChange={set('firstName')} required maxLength={64} />
           </Field>
           <Field label={t('register.phone')}>
             <Input

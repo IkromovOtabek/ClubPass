@@ -25,6 +25,10 @@ export const SUSPICIOUS_AUDIT_ACTIONS: readonly string[] = [
   'customers.adjust',
   'customers.import',
   'screen.watch',
+  'platform.security.resetPassword',
+  'platform.security.disable2fa',
+  'platform.security.logout',
+  'platform.security.unlock',
 ];
 
 export function isSuspiciousAudit(action: string): boolean {

@@ -49,6 +49,11 @@ export class LoginLockService {
     return n === LOGIN_MAX_FAILURES;
   }
 
+  /** Hozir bloklanganmi (super admin paneli uchun). */
+  async isLocked(scope: string): Promise<boolean> {
+    return (Number(await this.redis.get(this.key(scope))) || 0) >= LOGIN_MAX_FAILURES;
+  }
+
   async reset(scope: string): Promise<void> {
     await this.redis.del(this.key(scope));
   }

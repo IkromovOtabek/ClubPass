@@ -42,6 +42,7 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
   exports: [
     JwtModule,
     AdminTokensService,
+    LoginLockService,
     AdminJwtGuard,
     ClubRolesGuard,
     SuperAdminGuard,
