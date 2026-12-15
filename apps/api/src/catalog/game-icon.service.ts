@@ -4,7 +4,7 @@ import { ClubStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
 import { Jimp } from 'jimp';
-import { ASSET_BACKGROUND_PREFIX } from '@clubpass/shared';
+import { ASSET_BACKGROUND_PREFIX, GAME_ICON_TINY_PX } from '@clubpass/shared';
 import type { Env } from '../config/env';
 import { REDIS } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -37,6 +37,17 @@ export interface CoverDims {
   w: number;
   h: number;
 }
+
+/** Yuklangan rasm dastur ikonkasi o'lchamidami (kartada xira) */
+export function isTinyIcon(d: CoverDims): boolean {
+  return d.w < GAME_ICON_TINY_PX && d.h < GAME_ICON_TINY_PX;
+}
+
+/**
+ * Kichik ikonka shu hajmdan (bayt) oshmaydi — kattaroq faylni o'qib o'lchash shart emas
+ * (200×200 PNG/JPEG odatda bundan kichik; har yugurishda katta rasmlarni ochmaymiz).
+ */
+const TINY_ICON_MAX_BYTES = 96 * 1024;
 
 /** Muqova kartaga mosmi: yetarli tiniq va tik */
 export function isGoodCover(d: CoverDims): boolean {
@@ -139,8 +150,8 @@ export function steamNameMatches(query: string, candidate: string): boolean {
  * O'yin rasmlari agenti. Rasmi yo'q o'yinga muqova qo'yadi va avtomatik qo'yilgan past sifatli
  * rasmni (neon, AI, kichik yoki gorizontal) yaxshisiga almashtiradi. Manbalar sifat tartibida:
  * Steam 600×900 (yuqori sifatli, `_2x`) → SteamGridDB (`STEAMGRIDDB_API_KEY`) → Steam 600×900 / gorizontal sarlavha →
- * OpenAI (`OPENAI_API_KEY`) → neon. Admin yuklagan yoki havola bergan rasm (UPLOAD/URL) hech qachon
- * almashtirilmaydi. Natija `ClubAsset` (GAME_ICON); ish fonda, klub uchun bir vaqtda bitta yugurish.
+ * OpenAI (`OPENAI_API_KEY`) → neon. Admin havola bergan rasm (URL) va yuklagan rasm (UPLOAD)
+ * almashtirilmaydi — faqat yuklangani kichik dastur ikonkasi bo'lsa (`isTinyIcon`) haqiqiy muqova qo'yiladi. Natija `ClubAsset` (GAME_ICON); ish fonda, klub uchun bir vaqtda bitta yugurish.
  */
 @Injectable()
 export class GameIconService implements OnModuleInit, OnModuleDestroy {
@@ -192,6 +203,8 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
               { iconUrl: null },
               { iconSource: null },
               { iconSource: { in: ['NEON', 'AI'] satisfies CoverSource[] } },
+              // yuklangan rasm — kichik ikonka bo'lsa almashtiriladi (upgrade tekshiradi)
+              { iconSource: 'UPLOAD' },
             ],
           },
         },
@@ -261,7 +274,11 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
       where: improve
         ? {
             clubId,
-            OR: [{ iconSource: null }, { iconSource: { notIn: [...MANUAL_ICON_SOURCES] } }],
+            OR: [
+              { iconSource: null },
+              { iconSource: { notIn: [...MANUAL_ICON_SOURCES] } },
+              { iconSource: 'UPLOAD' },
+            ],
           }
         : { clubId, iconUrl: null },
       select: { id: true, name: true, iconUrl: true, iconSource: true },
@@ -299,6 +316,9 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
       if (iconSource === null) await this.markSource(gameId, iconUrl, 'URL');
       return false;
     }
+    // Admin yuklagani: faqat kichik dastur ikonkasi bo'lsa (kartada xira) — haqiqiy muqova bilan almashadi
+    if (iconSource === 'UPLOAD')
+      return this.replaceTinyUpload(clubId, gameId, name, iconUrl, assetId);
     const asset = await this.prisma.clubAsset.findFirst({
       where: { id: assetId, clubId },
       select: { data: true },
@@ -310,7 +330,8 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
       source = await this.classifyLegacy(name, data);
       await this.markSource(gameId, iconUrl, source);
     }
-    if (source === 'UPLOAD' || source === 'URL') return false;
+    if (source === 'UPLOAD') return this.replaceTinyUpload(clubId, gameId, name, iconUrl, assetId);
+    if (source === 'URL') return false;
     const old = { source, dims: await coverDims(data) };
     if (old.source !== 'NEON' && old.source !== 'AI' && old.dims && isGoodCover(old.dims)) {
       return false;
@@ -318,6 +339,33 @@ export class GameIconService implements OnModuleInit, OnModuleDestroy {
     const next = await this.coverFor(name);
     const dims = await coverDims(next.data);
     if (!dims || !isBetterCover(old, { source: next.source, dims })) return false;
+    return this.attach(clubId, gameId, iconUrl, next);
+  }
+
+  /**
+   * Yuklangan kichik ikonka (< GAME_ICON_TINY_PX): topilgan Steam/SteamGridDB/AI muqovasi bilan
+   * almashtiriladi. Neon qo'yilmaydi — tanish ikonka nomli neon kartadan yomonroq emas.
+   */
+  private async replaceTinyUpload(
+    clubId: string,
+    gameId: string,
+    name: string,
+    iconUrl: string,
+    assetId: string,
+  ): Promise<boolean> {
+    const meta = await this.prisma.clubAsset.findFirst({
+      where: { id: assetId, clubId },
+      select: { size: true },
+    });
+    if (!meta || meta.size > TINY_ICON_MAX_BYTES) return false;
+    const asset = await this.prisma.clubAsset.findUniqueOrThrow({
+      where: { id: assetId },
+      select: { data: true },
+    });
+    const dims = await coverDims(Buffer.from(asset.data));
+    if (!dims || !isTinyIcon(dims)) return false;
+    const next = await this.coverFor(name);
+    if (next.source === 'NEON') return false;
     return this.attach(clubId, gameId, iconUrl, next);
   }
 

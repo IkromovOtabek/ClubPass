@@ -301,6 +301,8 @@ export const uz = {
   'games.iconUpload': 'Rasm yuklash',
   'games.iconUploaded': 'Rasm yuklandi',
   'games.iconUploadHint': 'Fayl yuklash uchun avval o‘yinni saqlang, so‘ng tahrirlashda yuklang.',
+  'games.iconTiny':
+    'Rasm juda kichik ({w}×{h}) — bu dastur ikonkasi, kompyuter ekranida xira chiqadi. Kamida {min} px muqova yuklang; aks holda rasmlar agenti uni topilgan muqovaga almashtiradi.',
   'games.iconClear': 'Olib tashlash',
   'games.add': "O'yin qo'shish",
   'games.editTitle': "O'yinni tahrirlash",

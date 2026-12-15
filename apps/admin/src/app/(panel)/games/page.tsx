@@ -10,7 +10,7 @@ import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
-import { fixLaunchArgs, suggestGameGroup } from '@clubpass/shared';
+import { GAME_ICON_TINY_PX, fixLaunchArgs, suggestGameGroup } from '@clubpass/shared';
 
 /** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
 type ScannedGame = { name: string; exePath: string; source?: string | null; args?: string | null };
@@ -66,7 +66,11 @@ export default function GamesPage() {
         actions={
           isManager && (
             <div className="flex gap-2">
-              <Button variant="outline" loading={autoIcons.isPending} onClick={() => autoIcons.mutate()}>
+              <Button
+                variant="outline"
+                loading={autoIcons.isPending}
+                onClick={() => autoIcons.mutate()}
+              >
                 <ImagePlus className="h-4 w-4" />
                 {t('games.autoIcons')}
               </Button>
@@ -369,6 +373,13 @@ function GameDialog({
     },
   );
   const iconPreview = assetSrc(iconUrl);
+  // Dastur ikonkasi o'lchamidagi rasm kartada xira chiqadi — ogohlantiramiz
+  const [iconSize, setIconSize] = useState<{ src: string; w: number; h: number } | null>(null);
+  const tinyIcon =
+    iconSize !== null &&
+    iconSize.src === iconPreview &&
+    iconSize.w < GAME_ICON_TINY_PX &&
+    iconSize.h < GAME_ICON_TINY_PX;
 
   return (
     <Dialog
@@ -436,6 +447,13 @@ function GameDialog({
               <img
                 src={iconPreview}
                 alt=""
+                onLoad={(e) =>
+                  setIconSize({
+                    src: iconPreview,
+                    w: e.currentTarget.naturalWidth,
+                    h: e.currentTarget.naturalHeight,
+                  })
+                }
                 className="h-24 w-16 shrink-0 rounded-lg object-cover"
               />
             ) : (
@@ -475,6 +493,11 @@ function GameDialog({
               <p className="text-muted-foreground text-xs">{t('games.iconUploadHint')}</p>
             )}
           </div>
+          {tinyIcon && (
+            <p className="text-warning-foreground bg-warning/15 rounded-lg px-3 py-2 text-xs">
+              {t('games.iconTiny', { w: iconSize.w, h: iconSize.h, min: GAME_ICON_TINY_PX })}
+            </p>
+          )}
         </Field>
         <Field label={t('common.order')}>
           <Input

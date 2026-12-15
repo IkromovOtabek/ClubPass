@@ -173,6 +173,61 @@ describe("O'yin rasmlari — istalgan format va avtomatik muqova (e2e)", () => {
     });
   });
 
+  it('yuklangan kichik ikonka (dastur belgisi) topilgan muqova bilan almashadi; katta yuklangan rasm qoladi', async () => {
+    const { club, auth } = await login('OWNER');
+    const base = '/clubs/' + club.id + '/games';
+    const mk = async (name: string) =>
+      (
+        await http
+          .post(base)
+          .set(auth)
+          .send({ name, exePath: 'C:\\G\\' + name + '.exe' })
+          .expect(201)
+      ).body as { id: string };
+    const tiny = await mk('Kichik ikonka');
+    const big = await mk('Katta rasm');
+    await Promise.all([waitIcon(prisma, tiny.id), waitIcon(prisma, big.id)]);
+    const upload = async (id: string, w: number, h: number) =>
+      (
+        await http
+          .post(`${base}/${id}/icon`)
+          .set(auth)
+          .attach(
+            'file',
+            await new Jimp({ width: w, height: h, color: 0xff0000ff }).getBuffer(JimpMime.png),
+            { filename: 'i.png', contentType: 'image/png' },
+          )
+          .expect(201)
+      ).body as { iconUrl: string; iconSource: string };
+    const tinyUp = await upload(tiny.id, 32, 32);
+    const bigUp = await upload(big.id, 200, 300);
+    expect(tinyUp.iconSource).toBe('UPLOAD');
+
+    // Tarmoq testda o'chiq — topilgan Steam muqovasini soxtalaymiz
+    const icons = app.get(GameIconService);
+    const cover = await new Jimp({ width: 600, height: 900, color: 0x0000ffff }).getBuffer(
+      JimpMime.jpeg,
+    );
+    const spy = vi.spyOn(icons, 'coverFor').mockResolvedValue({ data: cover, source: 'STEAM' });
+    try {
+      expect(await icons.improve(club.id)).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await prisma.game.findMany({
+      where: { id: { in: [tiny.id, big.id] } },
+      select: { id: true, iconUrl: true, iconSource: true },
+    });
+    const byId = new Map(after.map((g) => [g.id, g]));
+    expect(byId.get(tiny.id)?.iconSource).toBe('STEAM');
+    expect(byId.get(tiny.id)?.iconUrl).not.toBe(tinyUp.iconUrl);
+    expect(byId.get(big.id)).toMatchObject({ iconUrl: bigUp.iconUrl, iconSource: 'UPLOAD' });
+    // Eski ikonka fayli o'chirildi
+    expect(
+      await prisma.clubAsset.count({ where: { id: tinyUp.iconUrl.slice('asset:'.length) } }),
+    ).toBe(0);
+  });
+
   it("rasmlar agenti tugmasiz: eski/rasmsiz o'yinlar ko'riladi, admin havolasi tegilmaydi, oraliqda bir marta", async () => {
     const { club } = await login('OWNER');
     const redis = app.get<import('ioredis').default>(REDIS);

@@ -288,7 +288,10 @@ export type SessionFreeTimeInput = z.infer<typeof sessionFreeTimeSchema>;
 
 /** Qo'shimcha to'lov (jarima: buzilgan jihoz va h.k.) — sessiya summasiga qo'shiladi */
 export const sessionPenaltySchema = z.object({
-  amount: positiveTiyinSchema.refine((amount) => amount <= 100_000_000n, 'Jarima 1 000 000 so‘mdan oshmasin'),
+  amount: positiveTiyinSchema.refine(
+    (amount) => amount <= 100_000_000n,
+    'Jarima 1 000 000 so‘mdan oshmasin',
+  ),
   reason: actionReason,
   requestId: z.uuid().optional(),
 });
@@ -360,6 +363,11 @@ export const customerImportSchema = z.object({
 export type CustomerImportInput = z.infer<typeof customerImportSchema>;
 
 // --- O'yinlar katalogi ---
+/**
+ * Bundan kichik (eni va bo'yi) yuklangan o'yin rasmi — dastur ikonkasi: kartada xira chiqadi.
+ * Admin ogohlantiriladi, rasmlar agenti uni topilgan muqovaga almashtiradi.
+ */
+export const GAME_ICON_TINY_PX = 200;
 const gameFields = z.object({
   name: z.string().trim().min(1).max(80),
   /** Windows'dagi to'liq yo'l: C:\Games\...\game.exe */
