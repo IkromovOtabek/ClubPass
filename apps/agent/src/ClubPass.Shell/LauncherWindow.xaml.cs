@@ -102,7 +102,6 @@ public partial class LauncherWindow : Window
             Body.Background = Backgrounds.Create(v.Background, v.ServerUrl);
         }
         ClubText.Text = (v.ClubName ?? "ClubPass").ToUpperInvariant();
-        TitleText.Text = Texts.Get("launcher.title");
         EmptyText.Text = Texts.Get("launcher.empty");
         ExplorerButton.Content = Texts.Get("launcher.explorer");
         RunningLabel.Text = Texts.Get("launcher.running");
@@ -177,21 +176,19 @@ public partial class LauncherWindow : Window
             foreach (var game in _games.Take(3)) hero.Children.Add(FeaturedCard(game, pink[game]));
             Sections.Children.Add(hero);
         }
-        // Admin bannerlari (karusel) — har qanday shablonda tepada; GAME «O'ynash» o'sha o'yinni ochadi.
-        // Banner sozlanmagan Arena'da — eskicha birinchi o'yin keng banneri
+        // Admin bannerlari (karusel) — har qanday shablonda tepada, filtr uning ostida; GAME «O'ynash»
+        // o'sha o'yinni ochadi. Banner sozlanmagan Arena'da — eskicha birinchi o'yin keng banneri
         var banners = _catalog.LauncherBanners;
         if (banners.Count > 0)
         {
-            var carousel = new BannerCarousel(banners, _catalog.BannerInterval, _view.ServerUrl, 230, b =>
+            BannerHost.Content = new BannerCarousel(banners, _catalog.BannerInterval, _view.ServerUrl, 230, b =>
             {
                 if (_games.FirstOrDefault(g => g.Id == b.GameId) is { } game) Launch(game);
             })
-            { Margin = new Thickness(0, 6, 0, 18) };
-            if (spec.Layout == ThemeLayout.Rows) Sections.Children.Insert(0, carousel);
-            else Sections.Children.Add(carousel);
+            { Margin = new Thickness(0, 6, 0, 0) };
         }
-        else if (spec.Layout == ThemeLayout.Hero && spec.Banner && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
-        TitleText.FontStyle = spec.Layout == ThemeLayout.Hero ? FontStyles.Italic : FontStyles.Normal;
+        else if (spec.Layout == ThemeLayout.Hero && spec.Banner && _games.Count > 0) BannerHost.Content = HeroBanner(_games[0]);
+        else BannerHost.Content = null;
         foreach (var (key, games) in groups)
         {
             if (_filter is not null && key != _filter) continue;
@@ -465,7 +462,7 @@ public partial class LauncherWindow : Window
         content.Children.Add(info);
 
         Themes.Shape(content, 34);
-        return new Border { Margin = new Thickness(0, 6, 0, 18), Child = content };
+        return new Border { Margin = new Thickness(0, 6, 0, 0), Child = content };
     }
 
     private static string GroupName(string key) => key.Length == 0 ? Texts.Get("launcher.other") : key;

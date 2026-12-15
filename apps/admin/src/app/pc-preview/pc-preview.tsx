@@ -659,14 +659,6 @@ function Desktop({
       {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] py-8 pr-[420px] pl-14">
         <TopLeftHud now={now} />
-        <div
-          className={cn(
-            'mt-6 text-6xl font-black',
-            spec.layout === 'hero' ? cn('tracking-wide uppercase italic', neonText) : neonText,
-          )}
-        >
-          {t('pcsim.games')}
-        </div>
         {spec.layout !== 'hero' && carousel}
         {body}
         {launched && (

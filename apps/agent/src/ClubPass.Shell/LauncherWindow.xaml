@@ -31,11 +31,13 @@
                    VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16,0,0,0" />
         <StackPanel>
           <TextBlock x:Name="ClubText" FontSize="18" Foreground="{StaticResource Accent}" Opacity="0.7" />
-          <TextBlock x:Name="TitleText" FontSize="60" FontWeight="Black" Foreground="{StaticResource Accent}"
-                     Effect="{StaticResource CyanGlow}" Margin="0,-4,0,0" />
         </StackPanel>
       </DockPanel>
-      <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,18,0,4" HorizontalAlignment="Center" />
+      <!-- Banner (karusel yoki Arena keng banneri), uning ostida filtr -->
+      <StackPanel Grid.Row="2">
+        <ContentControl x:Name="BannerHost" />
+        <WrapPanel x:Name="Filters" Margin="0,18,0,4" HorizontalAlignment="Center" />
+      </StackPanel>
       <Grid Grid.Row="3" Margin="0,8,0,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
