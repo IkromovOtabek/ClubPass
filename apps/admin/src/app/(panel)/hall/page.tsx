@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
@@ -544,6 +545,7 @@ function PcCard({
 }) {
   const { isManager, club } = useClub();
   const [menu, setMenu] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
   const [sessionDialog, setSessionDialog] = useState<SessionDialogMode | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
   const [shotOpen, setShotOpen] = useState(false);
@@ -975,24 +977,19 @@ function PcCard({
           )}
           {visible.length > 1 && (
             <Button
+              ref={menuBtn}
               size="icon"
               variant="outline"
               aria-label={t('common.more')}
+              aria-expanded={menu}
               onClick={() => setMenu((v) => !v)}
             >
               <MoreVertical className="h-4 w-4" />
             </Button>
           )}
           {menu && (
-            <>
-              <button
-                type="button"
-                className="fixed inset-0 z-10 cursor-default"
-                aria-label={t('common.close')}
-                onClick={() => setMenu(false)}
-              />
-              <div className="border-border bg-card absolute top-9 right-0 z-20 w-60 rounded-lg border py-1 shadow-lg">
-                {visible.slice(1).map((a) => (
+            <FloatingMenu anchor={menuBtn} onClose={() => setMenu(false)}>
+              {visible.slice(1).map((a) => (
                   <button
                     key={a.label}
                     type="button"
@@ -1016,8 +1013,7 @@ function PcCard({
                     {a.label}
                   </button>
                 ))}
-              </div>
-            </>
+            </FloatingMenu>
           )}
         </div>
       )}
@@ -1314,5 +1310,84 @@ function SessionActionDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Karta menyusi: portal + fixed — sahifa/karta chetidan chiqmaydi, pastda joy bo'lmasa yuqoriga ochiladi. */
+function FloatingMenu({
+  anchor,
+  onClose,
+  children,
+}: {
+  anchor: React.RefObject<HTMLElement | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const a = anchor.current?.getBoundingClientRect();
+      const el = box.current;
+      if (!a || !el) return;
+      const m = 8;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const h = el.scrollHeight;
+      const w = el.offsetWidth;
+      const below = vh - a.bottom - m * 2;
+      const above = a.top - m * 2;
+      const up = h > below && above > below;
+      const maxHeight = Math.max(120, up ? above : below);
+      const top = up ? Math.max(m, a.top - m / 2 - Math.min(h, maxHeight)) : a.bottom + m / 2;
+      const left = Math.min(Math.max(m, a.right - w), vw - w - m);
+      setPos({ top, left, maxHeight });
+    };
+    place();
+    const close = () => closeRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    // Menyuning o'zi ichidagi scroll uni yopmasin.
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && box.current?.contains(e.target)) return;
+      close();
+    };
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [anchor]);
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <>
+      <button
+        type="button"
+        className="fixed inset-0 z-40 cursor-default"
+        aria-label={t('common.close')}
+        onClick={onClose}
+      />
+      <div
+        ref={box}
+        role="menu"
+        className="border-border bg-card fixed z-50 w-60 overflow-y-auto overscroll-contain rounded-lg border py-1 shadow-lg"
+        style={
+          pos
+            ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight }
+            : { top: 0, left: 0, visibility: 'hidden' }
+        }
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
   );
 }
