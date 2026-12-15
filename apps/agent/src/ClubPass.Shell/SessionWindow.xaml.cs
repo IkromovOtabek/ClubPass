@@ -33,7 +33,7 @@ public partial class SessionWindow : Window
         Sound,
         Mic,
         Mouse,
-        Brightness,
+        Display,
         Keyboard,
     }
 
@@ -407,7 +407,7 @@ public partial class SessionWindow : Window
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Sound, QuickSettings.Muted == true ? "" : "", "set.sound"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mic, "", "set.mic"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Mouse, "", "set.mouse"));
-        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Brightness, "", "set.brightness"));
+        SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Display, "\uE8AF", "set.display"));
         SettingsIcons.Children.Add(SettingsIcon(SettingsSection.Keyboard, "", "set.layout"));
         foreach (var (vendor, target) in GpuPanel.Available()) GpuIcons.Children.Add(GpuButton(vendor, target));
         GpuIcons.Visibility = GpuIcons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -438,12 +438,13 @@ public partial class SessionWindow : Window
                     v => QuickSettings.DoubleClickMs = (int)Math.Round(v)));
                 SettingsContent.Children.Add(Toggle("set.mouseSwap", QuickSettings.ButtonsSwapped, on => QuickSettings.ButtonsSwapped = on));
                 break;
-            case SettingsSection.Brightness:
+            case SettingsSection.Display:
                 SettingsContent.Children.Add(SliderRow("set.brightness", 40, 100, _brightness, "{0:0}%", v =>
                 {
                     _brightness = v;
                     QuickSettings.SetBrightness(v / 100);
                 }));
+                AddDisplayModes();
                 break;
             case SettingsSection.Keyboard:
                 var current = QuickSettings.CurrentLayout();
@@ -543,6 +544,49 @@ public partial class SessionWindow : Window
         }
         SettingsContent.Children.Add(Label("set.output"));
         SettingsContent.Children.Add(row);
+    }
+
+    /// <summary>Ekran chastotasi (Hz) va o'lchami — drayver bir nechta rejim bersagina ko'rinadi</summary>
+    private void AddDisplayModes()
+    {
+        var cur = QuickSettings.CurrentDisplay();
+        if (cur is null) return;
+        var rates = QuickSettings.RefreshRates();
+        if (rates.Count > 1)
+        {
+            var row = new WrapPanel();
+            foreach (var hz in rates)
+            {
+                var b = Chip(hz.ToString(CultureInfo.InvariantCulture) + " Hz", hz == cur.Hz);
+                b.Click += (_, _) => ApplyDisplayChange(() => QuickSettings.SetRefreshRate(hz));
+                row.Children.Add(b);
+            }
+            SettingsContent.Children.Add(Label("set.refreshRate"));
+            SettingsContent.Children.Add(row);
+        }
+        var sizes = QuickSettings.Resolutions();
+        if (sizes.Count > 1)
+        {
+            var row = new WrapPanel();
+            foreach (var (w, h) in sizes)
+            {
+                var b = Chip(string.Create(CultureInfo.InvariantCulture, $"{w}×{h}"), w == cur.Width && h == cur.Height);
+                b.Click += (_, _) => ApplyDisplayChange(() => QuickSettings.SetResolution(w, h));
+                row.Children.Add(b);
+            }
+            SettingsContent.Children.Add(Label("set.resolution"));
+            SettingsContent.Children.Add(row);
+        }
+    }
+
+    private void ApplyDisplayChange(Func<bool> change)
+    {
+        if (!change())
+        {
+            MessageBox.Show(Texts.Get("set.displayFailed"), Texts.Get("confirm.title"));
+        }
+        BuildSettings();
+        PlaceInCorner();
     }
 
     private StackPanel SliderRow(string key, double min, double max, double value, string format, Action<double> apply)

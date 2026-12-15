@@ -8,7 +8,7 @@ import {
   Mic,
   MicOff,
   Mouse,
-  Sun,
+  Monitor,
   VolumeX,
   Wifi,
   WifiOff,
@@ -182,8 +182,15 @@ export interface PcSettings {
   mouseSwap: boolean;
   doubleClick: number;
   brightness: number;
+  /** Ekran chastotasi (Hz) va o'lchami — brauzer nusxasida faqat ko'rinish */
+  hz: number;
+  resolution: string;
   layout: 'UZ' | 'RU' | 'EN';
 }
+
+/** Brauzer nusxasidagi namunaviy monitor rejimlari (Windows'da drayver bergan ro'yxat chiqadi) */
+const PREVIEW_HZ = [240, 165, 144, 120, 60];
+const PREVIEW_RESOLUTIONS = ['2560×1440', '1920×1080', '1600×900', '1280×720'];
 
 export const DEFAULT_SETTINGS: PcSettings = {
   sound: true,
@@ -193,13 +200,15 @@ export const DEFAULT_SETTINGS: PcSettings = {
   mouseSwap: false,
   doubleClick: 5,
   brightness: 80,
+  hz: 144,
+  resolution: '1920×1080',
   layout: 'UZ',
 };
 
-type Pop = 'sound' | 'mouse' | 'brightness' | 'gpu' | null;
+type Pop = 'sound' | 'mouse' | 'display' | 'gpu' | null;
 
 /**
- * Quloqchin, mikrofon, sichqoncha, yorqinlik va klaviatura tili. Brauzer nusxasida holat shu
+ * Quloqchin, mikrofon, sichqoncha, ekran (yorqinlik, Hz, o'lcham) va klaviatura tili. Brauzer nusxasida holat shu
  * ekranda saqlanadi; Windows agentida tegishli tizim sozlamasiga qo'llanadi.
  */
 export function SettingsBar({
@@ -242,11 +251,11 @@ export function SettingsBar({
         </SetButton>
         <SetButton
           active
-          open={pop === 'brightness'}
-          label={t('pcsim.set.brightness')}
-          onClick={() => toggle('brightness')}
+          open={pop === 'display'}
+          label={t('pcsim.set.display')}
+          onClick={() => toggle('display')}
         >
-          <Sun className="h-5 w-5" />
+          <Monitor className="h-5 w-5" />
         </SetButton>
         <SetButton
           active
@@ -325,18 +334,68 @@ export function SettingsBar({
             </>
           )}
           {pop === 'gpu' && <p className="text-sm text-white/70">{t('pcsim.set.gpuHint')}</p>}
-          {pop === 'brightness' && (
-            <Slider
-              label={t('pcsim.set.brightness')}
-              value={value.brightness}
-              min={10}
-              max={100}
-              onChange={(v) => set({ brightness: v })}
-              suffix="%"
-            />
+          {pop === 'display' && (
+            <>
+              <Slider
+                label={t('pcsim.set.brightness')}
+                value={value.brightness}
+                min={10}
+                max={100}
+                onChange={(v) => set({ brightness: v })}
+                suffix="%"
+              />
+              <Chips
+                label={t('pcsim.set.refreshRate')}
+                options={PREVIEW_HZ.map((hz) => ({ key: String(hz), text: `${hz} Hz` }))}
+                active={String(value.hz)}
+                onPick={(k) => set({ hz: Number(k) })}
+              />
+              <Chips
+                label={t('pcsim.set.resolution')}
+                options={PREVIEW_RESOLUTIONS.map((r) => ({ key: r, text: r }))}
+                active={value.resolution}
+                onPick={(k) => set({ resolution: k })}
+              />
+            </>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function Chips({
+  label,
+  options,
+  active,
+  onPick,
+}: {
+  label: string;
+  options: { key: string; text: string }[];
+  active: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            type="button"
+            aria-pressed={o.key === active}
+            onClick={() => onPick(o.key)}
+            className={cn(
+              'rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors',
+              o.key === active
+                ? 'border-cyan-300 bg-cyan-300/15 text-cyan-200'
+                : 'border-white/15 text-white/80 hover:bg-white/5',
+            )}
+          >
+            {o.text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

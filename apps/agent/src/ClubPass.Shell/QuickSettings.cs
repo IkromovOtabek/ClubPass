@@ -4,7 +4,7 @@ namespace ClubPass.Shell;
 
 /// <summary>
 /// Panel sozlamalari — haqiqiy Windows sozlamalarini o'zgartiradi (ovoz, mikrofon, sichqoncha, yorqinlik,
-/// klaviatura tili). O'zgarishlar ro'yxatga (registry) yozilmaydi; birinchi o'zgarishdan oldingi qiymatlar
+/// ekran chastotasi/o'lchami — QuickSettings.Display.cs, klaviatura tili). O'zgarishlar ro'yxatga (registry) yozilmaydi; birinchi o'zgarishdan oldingi qiymatlar
 /// eslab qolinadi va sessiya tugaganda <see cref="Reset"/> bilan qaytariladi (keyingi mijoz uchun).
 /// Har bir amal xatoga chidamli: qurilma bo'lmasa — jim o'tib ketadi.
 /// </summary>
@@ -363,6 +363,7 @@ internal static partial class QuickSettings
         {
             if (_origOutputId is { } o && o != CurrentOutputId()) SetDefaultOutput(o);
         });
+        Try(ResetDisplay);
         _origMouseSpeed = null;
         _origDoubleClick = null;
         _origSwap = null;
