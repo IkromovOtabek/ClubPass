@@ -1,10 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
-import { suggestGameGroup, type ScannedGame } from '@clubpass/shared';
+import { suggestGameGroup } from '@clubpass/shared';
 import type { Env } from '../config/env';
 import { CatalogService } from '../catalog/catalog.service';
 import { GameIconService } from '../catalog/game-icon.service';
+import { newGamesFrom } from '../catalog/game-sync';
+
+export { newGamesFrom };
 import { REDIS } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { GameScanService } from './game-scan.service';
@@ -25,26 +28,6 @@ const VISIBLE_SOURCES = new Set(['steam', 'epic', 'riot', 'papka']);
 
 export function autoVisible(source: string | null | undefined): boolean {
   return VISIBLE_SOURCES.has((source ?? '').toLowerCase());
-}
-
-/** Skaner natijasidan katalogga qo'shiladiganlar: yo'li ham, nomi ham katalogda yo'q (bir xil nom — bitta) */
-export function newGamesFrom(
-  scanned: ScannedGame[],
-  existing: { name: string; exePath: string }[],
-): ScannedGame[] {
-  const names = new Set(existing.map((g) => g.name.trim().toLowerCase()));
-  const paths = new Set(existing.map((g) => g.exePath.trim().toLowerCase()));
-  const out: ScannedGame[] = [];
-  for (const g of scanned) {
-    const name = g.name.trim();
-    const n = name.toLowerCase();
-    const p = g.exePath.trim().toLowerCase();
-    if (!name || names.has(n) || paths.has(p)) continue;
-    names.add(n);
-    paths.add(p);
-    out.push({ ...g, name });
-  }
-  return out;
 }
 
 /**

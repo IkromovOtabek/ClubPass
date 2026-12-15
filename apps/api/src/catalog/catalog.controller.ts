@@ -5,6 +5,8 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,12 +18,14 @@ import {
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
-import { ASSET_BACKGROUND_PREFIX } from '@clubpass/shared';
+import { ASSET_BACKGROUND_PREFIX, suggestGameGroup } from '@clubpass/shared';
+import { newGamesFrom } from './game-sync';
 import { sniffImage, MAX_BACKGROUND_BYTES } from '../clubs/club-assets.controller';
 import { MAX_GAME_ICON_UPLOAD_BYTES, normalizeCover } from './game-cover';
 import { GameIconService } from './game-icon.service';
 import {
   createGameSchema,
+  gamesSyncSchema,
   createMenuCategorySchema,
   createMenuItemSchema,
   stockMoveSchema,
@@ -30,6 +34,7 @@ import {
   updateMenuCategorySchema,
   updateMenuItemSchema,
   type CreateGameInput,
+  type GamesSyncInput,
   type CreateMenuCategoryInput,
   type CreateMenuItemInput,
   type StockMoveInput,
@@ -50,6 +55,9 @@ import { AuditAction } from '../audit/audit.interceptor';
 const itemInclude = {
   components: { include: { item: { select: { id: true, name: true, stock: true } } } },
 } as const;
+
+/** `games/sync`: yangi o'yinlar muqovasini shuncha kutadi (qolgani fonda) */
+const SYNC_COVER_WAIT_MS = 20_000;
 
 /** Nom takrorlansa — 409 (unique [clubId, name]). */
 async function uniqueName<T>(op: Promise<T>): Promise<T> {
@@ -122,6 +130,65 @@ export class GamesController {
     ]);
     if (checked > 0) this.icons.improveInBackground(clubId);
     return { missing, checked };
+  }
+
+  /**
+   * Katalogni kompyuter skaneri bilan moslash (admin tanlagan ro'yxat): kompyuterda topilmagan
+   * o'yinlar o'chiriladi (yuklangan rasmi bilan), yangilari ko'rinadigan qilib qo'shiladi va
+   * muqovasi shu so'rovning o'zida qo'yiladi (`SYNC_COVER_WAIT_MS` gacha, qolgani fonda davom etadi).
+   */
+  @Post('sync')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  @ApiZodBody(gamesSyncSchema)
+  async sync(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body(new ZodValidationPipe(gamesSyncSchema)) body: GamesSyncInput,
+  ) {
+    const { added, removed } = await this.prisma.$transaction(async (tx) => {
+      const gone = await tx.game.findMany({
+        where: { clubId, id: { in: body.removeIds } },
+        select: { id: true, iconUrl: true },
+      });
+      const assetIds = gone.flatMap((g) =>
+        g.iconUrl?.startsWith(ASSET_BACKGROUND_PREFIX)
+          ? [g.iconUrl.slice(ASSET_BACKGROUND_PREFIX.length)]
+          : [],
+      );
+      if (gone.length) await tx.game.deleteMany({ where: { id: { in: gone.map((g) => g.id) } } });
+      if (assetIds.length) {
+        await tx.clubAsset.deleteMany({
+          where: { clubId, kind: 'GAME_ICON', id: { in: assetIds } },
+        });
+      }
+      const existing = await tx.game.findMany({
+        where: { clubId },
+        select: { name: true, exePath: true, sortOrder: true },
+      });
+      const fresh = newGamesFrom(body.add, existing);
+      let order = existing.reduce((m, g) => Math.max(m, g.sortOrder), 0);
+      const res = fresh.length
+        ? await tx.game.createMany({
+            data: fresh.map((g) => ({
+              clubId,
+              name: g.name,
+              exePath: g.exePath,
+              args: g.args || null,
+              groupName: g.groupName ?? suggestGameGroup(g.exePath),
+              sortOrder: ++order,
+            })),
+            skipDuplicates: true,
+          })
+        : { count: 0 };
+      return { added: res.count, removed: gone.length };
+    });
+    if (added || removed) this.catalog.changed(clubId);
+    if (added) {
+      // Rasmlar darhol ko'rinsin: muqovalarni kutamiz, uzoq cho'zilsa qolgani fonda tugaydi
+      const fill = this.icons.fillMissing(clubId).catch(() => 0);
+      await Promise.race([fill, new Promise((r) => setTimeout(r, SYNC_COVER_WAIT_MS).unref())]);
+    }
+    return { added, removed };
   }
 
   @Patch(':gameId')

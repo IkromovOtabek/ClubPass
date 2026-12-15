@@ -400,6 +400,20 @@ export const updateGameSchema = gameFields
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");
 export type UpdateGameInput = z.infer<typeof updateGameSchema>;
 
+/**
+ * Katalogni kompyuter skaneri bilan moslash: topilgan yangi o'yinlar qo'shiladi (rasm bilan),
+ * kompyuterda topilmaganlar katalogdan o'chiriladi.
+ */
+export const gamesSyncSchema = z
+  .object({
+    add: z
+      .array(gameFields.pick({ name: true, exePath: true, args: true, groupName: true }))
+      .max(500),
+    removeIds: z.array(z.uuid()).max(500),
+  })
+  .refine((v) => v.add.length + v.removeIds.length > 0, "Kamida bitta o'zgarish kerak");
+export type GamesSyncInput = z.infer<typeof gamesSyncSchema>;
+
 // --- Menyu ---
 const menuCategoryFields = z.object({
   name: z.string().trim().min(1).max(64),

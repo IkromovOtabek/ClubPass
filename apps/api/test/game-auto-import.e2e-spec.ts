@@ -88,4 +88,56 @@ describe("O'yinlarni avtomatik topib katalogga qo'shish (e2e)", () => {
     // Qayta skaner — hech narsa qo'shilmaydi
     expect(await importer.importFrom(pc.id, club.id, 5000)).toBe(0);
   });
+  it("games/sync: topilmaganlar o'chadi (yuklangan rasmi bilan), yangilari muqova bilan darhol qo'shiladi; kassir — 403", async () => {
+    const { club, login, password } = await createClubWithStaff(prisma, 'OWNER');
+    const asset = await prisma.clubAsset.create({
+      data: { clubId: club.id, kind: 'GAME_ICON', mime: 'image/png', size: 1, data: new Uint8Array([1]) },
+    });
+    const old = await prisma.game.create({
+      data: { clubId: club.id, name: 'Eski', exePath: 'C:\\Old\\old.exe', iconUrl: 'asset:' + asset.id },
+    });
+    const kept = await prisma.game.create({
+      data: { clubId: club.id, name: 'Dota 2', exePath: 'C:\\Steam\\dota2.exe', sortOrder: 3 },
+    });
+    const other = await createClubWithStaff(prisma, 'OWNER');
+    const foreign = await prisma.game.create({
+      data: { clubId: other.club.id, name: 'Begona', exePath: 'C:\\X\\x.exe' },
+    });
+    const res = await http.post('/auth/admin/login').send({ login, password }).expect(200);
+    const auth = { Authorization: 'Bearer ' + (res.body.accessToken as string) };
+
+    const r = await http
+      .post(`/clubs/${club.id}/games/sync`)
+      .set(auth)
+      .send({
+        add: [
+          { name: 'Ballance', exePath: 'D:\\Ballance\\Ballance.exe' },
+          { name: 'Dota 2', exePath: 'D:\\Dota\\dota2.exe' },
+        ],
+        removeIds: [old.id, foreign.id],
+      })
+      .expect(200);
+    expect(r.body).toEqual({ added: 1, removed: 1 });
+
+    const games = await prisma.game.findMany({ where: { clubId: club.id }, orderBy: { sortOrder: 'asc' } });
+    expect(games.map((g) => g.name)).toEqual(['Dota 2', 'Ballance']);
+    expect(games[0]!.id).toBe(kept.id);
+    // Muqova javobdan oldin qo'yilgan
+    expect(games[1]!.iconUrl).toMatch(/^asset:/);
+    expect(games[1]!.isActive).toBe(true);
+    expect(await prisma.clubAsset.count({ where: { id: asset.id } })).toBe(0);
+    expect(await prisma.game.count({ where: { id: foreign.id } })).toBe(1);
+
+    await http.post(`/clubs/${club.id}/games/sync`).set(auth).send({ add: [], removeIds: [] }).expect(400);
+    const cashier = await createClubWithStaff(prisma, 'CASHIER');
+    const c = await http
+      .post('/auth/admin/login')
+      .send({ login: cashier.login, password: cashier.password })
+      .expect(200);
+    await http
+      .post(`/clubs/${cashier.club.id}/games/sync`)
+      .set({ Authorization: 'Bearer ' + (c.body.accessToken as string) })
+      .send({ add: [], removeIds: [old.id] })
+      .expect(403);
+  });
 });

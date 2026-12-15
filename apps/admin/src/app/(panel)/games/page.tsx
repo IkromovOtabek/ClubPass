@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Gamepad2, Search, ImagePlus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus, Gamepad2, Search, ImagePlus, RefreshCw } from 'lucide-react';
 import { clubKey, useClub } from '@/lib/club';
-import { api, errorText } from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
@@ -75,7 +74,7 @@ export default function GamesPage() {
                 {t('games.autoIcons')}
               </Button>
               <Button variant="sky" onClick={() => setScan(true)}>
-                <Search className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {t('games.scan')}
               </Button>
               <Button onClick={() => setEdit('new')} variant="emerald">
@@ -170,17 +169,34 @@ export default function GamesPage() {
 
 const EXE_OK = (p: string) => EXE_RE.test(p.trim());
 
-/** Kompyuterga o'rnatilgan o'yinlarni skanerlab, tanlanganlarni katalogga qo'shadi. */
+/**
+ * Katalogni kompyuter bilan yangilash: agent topgan yangi o'yinlar qo'shiladi (muqovasi bilan),
+ * kompyuterda topilmagan o'yinlar katalogdan o'chiriladi. Admin ikkala ro'yxatni ham ko'rib chiqadi.
+ */
 function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => void }) {
-  const { club, base } = useClub();
-  const qc = useQueryClient();
   const toast = useToast();
   const pcs = usePcs();
   const online = (pcs.data ?? []).filter((p) => p.status !== 'OFFLINE' && p.hasAgent);
   const [pcId, setPcId] = useState('');
+  const selectedPc = pcId || online[0]?.id || '';
   const [found, setFound] = useState<ScannedGame[] | null>(null);
   const [picked, setPicked] = useState<Record<number, boolean>>({});
-  const existingNames = new Set(existing.map((g) => g.name.trim().toLowerCase()));
+  const [drop, setDrop] = useState<Record<string, boolean>>({});
+  const key = (s: string) => s.trim().toLowerCase();
+  const existingNames = new Set(existing.map((g) => key(g.name)));
+  const existingPaths = new Set(existing.map((g) => key(g.exePath)));
+
+  // Skaner natijasi: katalogda yo'q yangilari va kompyuterda topilmagan katalog o'yinlari
+  const fresh = (found ?? [])
+    .map((g, i) => ({ g, i }))
+    .filter(({ g }) => !existingNames.has(key(g.name)) && !existingPaths.has(key(g.exePath)));
+  const foundNames = new Set((found ?? []).map((g) => key(g.name)));
+  const foundPaths = new Set((found ?? []).map((g) => key(g.exePath)));
+  // Bo'sh javobda hech narsa o'chirilmaydi (skaner ishlamagan bo'lishi mumkin)
+  const missing =
+    found && found.length > 0
+      ? existing.filter((g) => !foundNames.has(key(g.name)) && !foundPaths.has(key(g.exePath)))
+      : [];
 
   const scan = useClubMutation<string, { games: ScannedGame[] }>(
     (id) => ({ path: `/pcs/${id}/scan-games` }),
@@ -189,41 +205,44 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
         setFound(r.games);
         const init: Record<number, boolean> = {};
         r.games.forEach((g, i) => {
-          init[i] = EXE_OK(g.exePath) && !existingNames.has(g.name.trim().toLowerCase());
+          init[i] = EXE_OK(g.exePath);
         });
         setPicked(init);
+        setDrop({});
       },
     },
   );
 
-  const add = useMutation({
-    mutationFn: async () => {
-      const toAdd = (found ?? []).filter((_, i) => picked[i]);
-      let order = existing.length;
-      for (const g of toAdd) {
-        await api(base + '/games', {
-          method: 'POST',
-          body: {
-            name: g.name.trim().slice(0, 80),
-            exePath: g.exePath.trim(),
-            args: g.args?.trim() || null,
-            iconUrl: null,
-            groupName: suggestGameGroup(g.exePath),
-            sortOrder: order++,
-          },
-        });
-      }
-      return toAdd.length;
-    },
-    onSuccess: (n) => {
-      void qc.invalidateQueries({ queryKey: clubKey(club.id, 'games') });
-      toast(t('games.scanAdded').replace('{n}', String(n)));
-      onClose();
-    },
-    onError: (e) => toast(errorText(e), 'error'),
-  });
+  const toAdd = fresh.filter(({ g, i }) => picked[i] && EXE_OK(g.exePath)).map(({ g }) => g);
+  const toRemove = missing.filter((g) => drop[g.id] !== false);
 
-  const pickedCount = Object.values(picked).filter(Boolean).length;
+  const sync = useClubMutation<void, { added: number; removed: number }>(
+    () => ({
+      path: '/games/sync',
+      body: {
+        add: toAdd.map((g) => ({
+          name: g.name.trim().slice(0, 80),
+          exePath: g.exePath.trim(),
+          args: g.args?.trim() || null,
+          groupName: suggestGameGroup(g.exePath),
+        })),
+        removeIds: toRemove.map((g) => g.id),
+      },
+    }),
+    {
+      invalidate: ['games'],
+      onSuccess: (r) => {
+        toast(
+          t('games.syncDone')
+            .replace('{added}', String(r.added))
+            .replace('{removed}', String(r.removed)),
+        );
+        onClose();
+      },
+    },
+  );
+
+  const changes = toAdd.length + toRemove.length;
 
   return (
     <Dialog
@@ -235,13 +254,12 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          {found && found.length > 0 && (
-            <Button
-              disabled={pickedCount === 0}
-              loading={add.isPending}
-              onClick={() => add.mutate()}
-            >
-              {t('games.scanAdd').replace('{n}', String(pickedCount))}
+          {found && (
+            <Button disabled={changes === 0} loading={sync.isPending} onClick={() => sync.mutate()}>
+              <RefreshCw className="h-4 w-4" />
+              {t('games.syncApply')
+                .replace('{added}', String(toAdd.length))
+                .replace('{removed}', String(toRemove.length))}
             </Button>
           )}
         </>
@@ -256,10 +274,9 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
             <Field label={t('games.scanPc')} className="flex-1">
               <select
                 className="border-border bg-background h-9 w-full rounded-lg border px-2 text-sm"
-                value={pcId}
+                value={selectedPc}
                 onChange={(e) => setPcId(e.target.value)}
               >
-                <option value="">{t('games.scanPcPick')}</option>
                 {online.map((p) => (
                   <option key={p.id} value={p.id}>
                     PC #{p.number}
@@ -269,11 +286,11 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
               </select>
             </Field>
             <Button
-              disabled={!pcId}
+              disabled={!selectedPc}
               loading={scan.isPending}
               onClick={() => {
                 setFound(null);
-                scan.mutate(pcId);
+                scan.mutate(selectedPc);
               }}
               variant="sky"
             >
@@ -284,39 +301,76 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
         )}
 
         {found && found.length === 0 && <Empty>{t('games.scanEmpty')}</Empty>}
-        {found && found.length > 0 && (
-          <div className="border-border max-h-80 divide-y divide-border overflow-y-auto rounded-lg border">
-            {found.map((g, i) => {
-              const exists = existingNames.has(g.name.trim().toLowerCase());
-              const ok = EXE_OK(g.exePath);
-              return (
+        {found && found.length > 0 && fresh.length === 0 && missing.length === 0 && (
+          <Empty>{t('games.syncNothing')}</Empty>
+        )}
+        {fresh.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">
+              {t('games.syncNew').replace('{n}', String(fresh.length))}
+            </p>
+            <div className="border-border divide-border max-h-64 divide-y overflow-y-auto rounded-lg border">
+              {fresh.map(({ g, i }) => {
+                const ok = EXE_OK(g.exePath);
+                return (
+                  <label
+                    key={i}
+                    className={`flex cursor-pointer items-start gap-3 px-3 py-2 text-sm ${ok ? '' : 'opacity-50'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      disabled={!ok}
+                      checked={!!picked[i]}
+                      onChange={(e) => setPicked((s) => ({ ...s, [i]: e.target.checked }))}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 font-medium">
+                        {g.name}
+                        {g.source && <Badge tone="neutral">{g.source}</Badge>}
+                        {suggestGameGroup(g.exePath) && (
+                          <Badge tone="blue">{suggestGameGroup(g.exePath)}</Badge>
+                        )}
+                      </span>
+                      <span className="text-muted-foreground block truncate font-mono text-xs">
+                        {g.exePath}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {missing.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">
+              {t('games.syncMissing').replace('{n}', String(missing.length))}
+            </p>
+            <div className="border-border divide-border max-h-64 divide-y overflow-y-auto rounded-lg border">
+              {missing.map((g) => (
                 <label
-                  key={i}
-                  className={`flex cursor-pointer items-start gap-3 px-3 py-2 text-sm ${ok ? '' : 'opacity-50'}`}
+                  key={g.id}
+                  className="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm"
                 >
                   <input
                     type="checkbox"
                     className="mt-1"
-                    disabled={!ok}
-                    checked={!!picked[i]}
-                    onChange={(e) => setPicked((s) => ({ ...s, [i]: e.target.checked }))}
+                    checked={drop[g.id] !== false}
+                    onChange={(e) => setDrop((s) => ({ ...s, [g.id]: e.target.checked }))}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 font-medium">
                       {g.name}
-                      {g.source && <Badge tone="neutral">{g.source}</Badge>}
-                      {suggestGameGroup(g.exePath) && (
-                        <Badge tone="blue">{suggestGameGroup(g.exePath)}</Badge>
-                      )}
-                      {exists && <Badge tone="amber">{t('games.scanExists')}</Badge>}
+                      <Badge tone="red">{t('games.syncRemove')}</Badge>
                     </span>
                     <span className="text-muted-foreground block truncate font-mono text-xs">
                       {g.exePath}
                     </span>
                   </span>
                 </label>
-              );
-            })}
+              ))}
+            </div>
           </div>
         )}
       </div>
