@@ -25,6 +25,8 @@ export interface Club {
   hasAgentPin: boolean;
   /** Kompyuter ekrani foni: tayyor fon kaliti yoki https havola; null — standart */
   pcBackground: string | null;
+  /** Kompyuter ekrani shabloni (PC_THEMES); null — neon */
+  pcTheme: string | null;
   /** Mini App broni depoziti, daqiqa */
   bookingDepositMinutes: number;
   /** Keshbek, bazis punkt (500 = 5%) */

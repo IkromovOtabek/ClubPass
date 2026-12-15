@@ -331,6 +331,19 @@ export const ru: Dictionary = {
 
   'settings.title': 'Настройки',
   'settings.club': 'Клуб',
+  'settings.pcTheme': 'Шаблон экрана компьютера',
+  'settings.pcThemeHint':
+    'Как расположены игры на экране клиента и цвета. Фон выбирается отдельно. Изменения сразу уходят на компьютеры',
+  'settings.theme.neon': 'Неон',
+  'settings.theme.neon.hint': 'Карточки по группам, сине-розовое свечение',
+  'settings.theme.cinema': 'Кинотеатр',
+  'settings.theme.cinema.hint': 'Большие афиши, на фоне выбранная игра',
+  'settings.theme.library': 'Библиотека',
+  'settings.theme.library.hint': 'Слева группы, справа компактный список',
+  'settings.theme.showcase': 'Витрина',
+  'settings.theme.showcase.hint': 'Сверху 3 рекомендации, ниже ряды по группам',
+  'settings.theme.minimal': 'Минимал',
+  'settings.theme.minimal.hint': 'Без свечения, маленькие карточки — помещается больше игр',
   'settings.background': 'Фон экрана компьютера',
   'settings.backgroundHint':
     'Фон экрана блокировки и рабочего стола на компьютерах клиентов. Применяется ко всем компьютерам сразу.',

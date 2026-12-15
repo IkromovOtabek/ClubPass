@@ -39,6 +39,7 @@ const clubSelect = {
   commissionBps: true,
   agentPinHash: true,
   pcBackground: true,
+  pcTheme: true,
   bookingDepositMinutes: true,
   cashbackBps: true,
   birthdayBonus: true,
@@ -206,7 +207,7 @@ export class ClubsController {
 
   /**
    * Komissiya (commissionBps) bu yerda o'zgarmaydi — u ClubPass bilan shartnoma bo'yicha.
-   * `agentPin` yoki `pcBackground` o'zgarsa, ulangan agentlarga darhol `agent.config` yuboriladi.
+   * `agentPin`, `pcBackground` yoki `pcTheme` o'zgarsa, ulangan agentlarga darhol `agent.config` yuboriladi.
    */
   @Patch(':clubId')
   @AdminAuth('OWNER')
@@ -270,11 +271,13 @@ export class ClubsController {
     if (
       agentPin !== undefined ||
       body.pcBackground !== undefined ||
+      body.pcTheme !== undefined ||
       body.pcSecurity !== undefined
     ) {
       this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
         adminPin: parseAgentPin(club.agentPinHash),
         background: club.pcBackground,
+        theme: club.pcTheme,
         ...(body.pcSecurity !== undefined && { pcSecurity: parsePcSecurity(club.pcSecurity) }),
       });
     }

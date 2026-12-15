@@ -52,6 +52,8 @@ public partial class App : Application
 
         // Kutilmagan xato Shell'ni yopadi — xizmat (watchdog) uni darhol qayta ochadi
 
+        // Shablon ranglari o'zgarishi uchun — oynalardan oldin
+        Themes.Init();
         _lock = new LockWindow();
         _lock.TechModeRequested += ShowPin;
         _lock.CodeLoginRequested += code => _ = _link?.SendAsync(ShellMessage.CodeLogin, new CodeLoginData(code));
@@ -140,6 +142,7 @@ public partial class App : Application
         _techHotkeyActive = connected && !techMode;
         _techExitHotkeyActive = connected && techMode;
 
+        Themes.Apply(view.Theme);
         _lock!.Render(view, connected);
         _session!.Render(view);
         _launcher!.Render(view);

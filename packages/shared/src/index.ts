@@ -13,6 +13,7 @@ export * from './money';
 export * from './news';
 export * from './platform';
 export * from './pc-security';
+export * from './pc-themes';
 export * from './pricing';
 export * from './schemas';
 export * from './screen';

@@ -329,6 +329,19 @@ export const uz = {
 
   'settings.title': 'Sozlamalar',
   'settings.club': 'Klub',
+  'settings.pcTheme': 'Kompyuter ekrani shabloni',
+  'settings.pcThemeHint':
+    'Mijoz ekranida o‘yinlar qanday joylashishi va ranglar. Fon alohida tanlanadi. O‘zgarish kompyuterlarga darhol boradi',
+  'settings.theme.neon': 'Neon',
+  'settings.theme.neon.hint': 'Guruhlar bo‘yicha kartalar, ko‘k-pushti nur',
+  'settings.theme.cinema': 'Kinoteatr',
+  'settings.theme.cinema.hint': 'Katta afishalar, orqada tanlangan o‘yin rasmi',
+  'settings.theme.library': 'Kutubxona',
+  'settings.theme.library.hint': 'Chapda guruhlar, o‘ngda ixcham ro‘yxat',
+  'settings.theme.showcase': 'Vitrina',
+  'settings.theme.showcase.hint': 'Tepada 3 ta tavsiya, pastda guruh qatorlari',
+  'settings.theme.minimal': 'Minimal',
+  'settings.theme.minimal.hint': 'Nursiz, kichik kartalar — ko‘p o‘yin sig‘adi',
   'settings.background': 'Kompyuter ekrani foni',
   'settings.backgroundHint':
     "Mijoz kompyuterlarida qulf va ochiq ekran foni. O'zgarish darhol barcha kompyuterlarga boradi.",

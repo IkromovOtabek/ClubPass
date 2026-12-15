@@ -18,8 +18,9 @@ namespace ClubPass.Shell;
 /// </summary>
 public partial class LauncherWindow : Window
 {
-    private static readonly Color Cyan = Color.FromRgb(0x22, 0xD3, 0xEE);
-    private static readonly Color Pink = Color.FromRgb(0xD9, 0x46, 0xEF);
+    /// <summary>Shablonning asosiy va ikkinchi urg'u rangi (neon: ko'k va pushti)</summary>
+    private static Color Cyan => Themes.Current.Primary;
+    private static Color Pink => Themes.Current.Secondary;
     /// <summary>O'yin kartasi chekkasi (hover'da kartaning rangiga o'tadi)</summary>
     private static readonly Color TileBorder = Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF);
 
@@ -39,6 +40,7 @@ public partial class LauncherWindow : Window
             Render(_view);
             Rebuild();
         };
+        Themes.Changed += Rebuild;
         UpdateClock();
         var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         clock.Tick += (_, _) => UpdateClock();
@@ -95,28 +97,243 @@ public partial class LauncherWindow : Window
 
     private void Rebuild()
     {
+        var spec = Themes.Current;
         var groups = Groups();
         if (_filter is not null && groups.All(g => g.Key != _filter)) _filter = null;
 
+        // Filtr: to'r/afisha — chiplar tepada; kutubxona — chapda ro'yxat; vitrina — filtrsiz
         Filters.Children.Clear();
-        Filters.Visibility = groups.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (groups.Count > 1)
+        SideNav.Children.Clear();
+        var chips = groups.Count > 1 && spec.Layout is ThemeLayout.Grid or ThemeLayout.Posters;
+        Filters.Visibility = chips ? Visibility.Visible : Visibility.Collapsed;
+        if (chips)
         {
             Filters.Children.Add(FilterChip(null, Texts.Get("launcher.all")));
             foreach (var (key, _) in groups) Filters.Children.Add(FilterChip(key, GroupName(key)));
         }
+        var nav = spec.Layout == ThemeLayout.Sidebar && _games.Count > 0;
+        SideNavFrame.Visibility = nav ? Visibility.Visible : Visibility.Collapsed;
+        if (nav)
+        {
+            SideNav.Children.Add(NavItem(null, Texts.Get("launcher.all"), _games.Count));
+            foreach (var (key, games) in groups) SideNav.Children.Add(NavItem(key, GroupName(key), games.Count));
+        }
+        if (spec.Layout == ThemeLayout.Rows) _filter = null;
+
+        // Juft kartalar ikkinchi urg'u rangida
+        var pink = new Dictionary<CatalogGame, bool>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < _games.Count; i++) pink[_games[i]] = i % 2 == 1;
 
         Sections.Children.Clear();
-        var index = 0;
+        if (spec.Layout == ThemeLayout.Rows && _games.Count > 0)
+        {
+            // Vitrina: katalog tartibida birinchi 3 ta o'yin — katta tavsiya kartalari
+            var hero = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 8) };
+            foreach (var game in _games.Take(3)) hero.Children.Add(FeaturedCard(game, pink[game]));
+            Sections.Children.Add(hero);
+        }
         foreach (var (key, games) in groups)
         {
             if (_filter is not null && key != _filter) continue;
+            if (spec.Layout == ThemeLayout.Rows)
+            {
+                Sections.Children.Add(SectionHeader(groups.Count > 1 ? GroupName(key) : Texts.Get("launcher.all"), games.Count));
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var game in games) row.Children.Add(Tile(game, pink[game]));
+                var scroll = new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Content = row,
+                    Margin = new Thickness(0, 0, 0, 8),
+                };
+                ForwardWheel(scroll);
+                Sections.Children.Add(scroll);
+                continue;
+            }
             if (groups.Count > 1) Sections.Children.Add(SectionHeader(GroupName(key), games.Count));
             var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            foreach (var game in games) wrap.Children.Add(Tile(game, index++ % 2 == 1));
+            foreach (var game in games) wrap.Children.Add(Tile(game, pink[game]));
             Sections.Children.Add(wrap);
         }
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // Kinoteatr: orqada birinchi rasmli o'yin (sichqoncha kelganda — o'sha o'yin)
+        if (spec.Layout == ThemeLayout.Posters) SetBackdrop(_games.FirstOrDefault(g => g.IconUrl is not null));
+        else SetBackdrop(null);
+    }
+
+    /// <summary>Gorizontal qator vertikal g'ildirakni yutmasin — sahifa aylanaversin</summary>
+    private static void ForwardWheel(ScrollViewer inner)
+    {
+        inner.PreviewMouseWheel += (sender, e) =>
+        {
+            if (e.Handled) return;
+            e.Handled = true;
+            if (inner.Parent is UIElement parent)
+            {
+                parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+                {
+                    RoutedEvent = MouseWheelEvent,
+                    Source = sender,
+                });
+            }
+        };
+    }
+
+    private string? _backdropUrl;
+
+    private void SetBackdrop(CatalogGame? game)
+    {
+        var uri = game is null ? null : Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl);
+        if (uri is null || Themes.Current.Layout != ThemeLayout.Posters)
+        {
+            Backdrop.Visibility = Visibility.Collapsed;
+            Backdrop.Source = null;
+            _backdropUrl = null;
+            return;
+        }
+        if (uri.AbsoluteUri == _backdropUrl) return;
+        _backdropUrl = uri.AbsoluteUri;
+        try
+        {
+            Backdrop.Source = new BitmapImage(uri);
+            Backdrop.Visibility = Visibility.Visible;
+        }
+        catch (Exception)
+        {
+            Backdrop.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>Kutubxona: chap ro'yxatdagi guruh (nom va o'yinlar soni)</summary>
+    private Button NavItem(string? key, string label, int count)
+    {
+        var active = _filter == key;
+        // Tugma shabloni kontentni markazlaydi — kenglik qat'iy (ro'yxat 240 − ichki chekinishlar)
+        var dock = new DockPanel { LastChildFill = true, Width = 186 };
+        var n = new TextBlock
+        {
+            Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            FontSize = 14,
+            Foreground = new SolidColorBrush(Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(n, Dock.Right);
+        dock.Children.Add(n);
+        dock.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 17,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = active ? new SolidColorBrush(Cyan) : (Brush)FindResource("Text"),
+        });
+        var b = new Button
+        {
+            Content = dock,
+            Style = (Style)FindResource("ChipButton"),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 4),
+            Background = active ? new SolidColorBrush(Themes.WithAlpha(Cyan, 0x33)) : Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+        };
+        b.Click += (_, _) =>
+        {
+            _filter = key;
+            Rebuild();
+        };
+        return b;
+    }
+
+    /// <summary>Vitrina: katta gorizontal tavsiya kartasi (xira fon + muqova, nom, «Ochish»)</summary>
+    private Border FeaturedCard(CatalogGame game, bool pink)
+    {
+        var color = pink ? Pink : Cyan;
+        var content = new Grid { Height = 220 };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (Backgrounds.ImageUri(game.IconUrl, _view.ServerUrl) is { } uri)
+        {
+            try
+            {
+                var bmp = new BitmapImage(uri);
+                var blur = new Image { Source = bmp, Stretch = Stretch.UniformToFill, Opacity = 0.45, Effect = new BlurEffect { Radius = 30 } };
+                Grid.SetColumnSpan(blur, 2);
+                content.Children.Add(blur);
+                var cover = new Image { Source = bmp, Stretch = Stretch.UniformToFill, Margin = new Thickness(18, 18, 0, 18) };
+                RenderOptions.SetBitmapScalingMode(cover, BitmapScalingMode.HighQuality);
+                var coverClip = new RectangleGeometry { RadiusX = 10, RadiusY = 10 };
+                cover.Clip = coverClip;
+                cover.SizeChanged += (_, e) => coverClip.Rect = new Rect(e.NewSize);
+                content.Children.Add(cover);
+            }
+            catch (Exception)
+            {
+                // rasm yuklanmasa — faqat nom
+            }
+        }
+        var shade = new Border
+        {
+            Background = new LinearGradientBrush(Color.FromArgb(0x10, 0, 0, 0), Color.FromArgb(0xC0, 0, 0, 0), 0),
+        };
+        Grid.SetColumnSpan(shade, 2);
+        content.Children.Add(shade);
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 18, 0) };
+        if (game.Group is { Length: > 0 } group)
+        {
+            info.Children.Add(new TextBlock
+            {
+                Text = group.ToUpperInvariant(),
+                FontSize = 13,
+                Foreground = new SolidColorBrush(Pink),
+                Margin = new Thickness(0, 0, 0, 6),
+            });
+        }
+        info.Children.Add(new TextBlock
+        {
+            Text = game.Name,
+            FontSize = 24,
+            FontWeight = FontWeights.Black,
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 64,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        var open = new Button
+        {
+            Style = (Style)FindResource("ActionButton"),
+            Background = new SolidColorBrush(color),
+            Foreground = Brushes.Black,
+            Padding = new Thickness(20, 9, 20, 9),
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 14, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = "▶  " + Texts.Get("launcher.open"),
+        };
+        open.Click += (_, _) => Launch(game);
+        info.Children.Add(open);
+        Grid.SetColumn(info, 1);
+        content.Children.Add(info);
+
+        var clip = new RectangleGeometry { RadiusX = 15, RadiusY = 15 };
+        content.Clip = clip;
+        content.SizeChanged += (_, e) => clip.Rect = new Rect(e.NewSize);
+        var border = new SolidColorBrush(TileBorder);
+        var card = new Border
+        {
+            Margin = new Thickness(0, 0, 18, 0),
+            CornerRadius = new CornerRadius(16),
+            BorderThickness = new Thickness(1),
+            BorderBrush = border,
+            Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
+            SnapsToDevicePixels = true,
+            Child = content,
+        };
+        card.MouseEnter += (_, _) => border.Color = color;
+        card.MouseLeave += (_, _) => border.Color = TileBorder;
+        return card;
     }
 
     private static string GroupName(string key) => key.Length == 0 ? Texts.Get("launcher.other") : key;
@@ -135,7 +352,7 @@ public partial class LauncherWindow : Window
             Foreground = active ? Brushes.Black : (Brush)FindResource("Muted"),
             BorderBrush = active ? new SolidColorBrush(Cyan) : new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
         };
-        if (active) b.Effect = new DropShadowEffect { Color = Cyan, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 };
+        if (active && Themes.Current.Glow) b.Effect = new DropShadowEffect { Color = Cyan, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.7 };
         b.Click += (_, _) =>
         {
             _filter = key;
@@ -164,7 +381,7 @@ public partial class LauncherWindow : Window
         {
             Height = 1,
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new LinearGradientBrush(Color.FromArgb(0x66, 0x22, 0xD3, 0xEE), Colors.Transparent, 0),
+            Background = new LinearGradientBrush(Themes.WithAlpha(Cyan, 0x66), Colors.Transparent, 0),
         });
         return dock;
     }
@@ -191,7 +408,7 @@ public partial class LauncherWindow : Window
         {
             if (bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0) return;
             var ratio = (double)bmp.PixelWidth / bmp.PixelHeight;
-            // Karta 210×262 (0.8); 2:3 muqova (0.67) ham qoplanadi
+            // Karta 0.67–0.8 (shablonga qarab); 2:3 muqova ham qoplanadi
             if (ratio is >= 0.55 and <= 1.0) return;
             fill.Effect = new BlurEffect { Radius = 24 };
             fill.Opacity = 0.6;
@@ -205,6 +422,7 @@ public partial class LauncherWindow : Window
     /// <summary>Neon kartochka: ikonka yoki gamepad belgisi, pastda nom; hover — "Ochish"</summary>
     private Border Tile(CatalogGame game, bool pink)
     {
+        var spec = Themes.Current;
         var color = pink ? Pink : Cyan;
         var content = new Grid();
 
@@ -232,14 +450,16 @@ public partial class LauncherWindow : Window
         content.Children.Add(new Border
         {
             VerticalAlignment = VerticalAlignment.Bottom,
-            Padding = new Thickness(16, 40, 16, 14),
+            Padding = spec.Compact ? new Thickness(10, 34, 10, 10) : new Thickness(16, 40, 16, 14),
             Background = new LinearGradientBrush(Colors.Transparent, Color.FromArgb(0xCC, 0, 0, 0), 90),
             Child = new TextBlock
             {
                 Text = game.Name,
-                FontSize = 18,
+                FontSize = spec.Compact ? 14 : 18,
                 FontWeight = FontWeights.Bold,
                 TextWrapping = TextWrapping.Wrap,
+                MaxHeight = spec.Compact ? 40 : 50,
+                TextTrimming = TextTrimming.CharacterEllipsis,
             },
         });
 
@@ -248,10 +468,10 @@ public partial class LauncherWindow : Window
             Style = (Style)FindResource("ActionButton"),
             Background = new SolidColorBrush(color),
             Foreground = Brushes.Black,
-            Padding = new Thickness(24, 12, 24, 12),
-            FontSize = 17,
+            Padding = spec.Compact ? new Thickness(14, 8, 14, 8) : new Thickness(24, 12, 24, 12),
+            FontSize = spec.Compact ? 14 : 17,
             FontWeight = FontWeights.Bold,
-            Effect = new DropShadowEffect { Color = color, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.85 },
+            Effect = spec.Glow ? new DropShadowEffect { Color = color, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.85 } : null,
             Content = "▶  " + Texts.Get("launcher.open"),
         };
         open.Click += (_, _) => Launch(game);
@@ -273,9 +493,9 @@ public partial class LauncherWindow : Window
         content.SizeChanged += (_, e) => clip.Rect = new Rect(e.NewSize);
         var tile = new Border
         {
-            Width = 210,
-            Height = 262,
-            Margin = new Thickness(0, 0, 22, 22),
+            Width = spec.TileWidth,
+            Height = spec.TileHeight,
+            Margin = spec.Compact ? new Thickness(0, 0, 16, 16) : new Thickness(0, 0, 22, 22),
             CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1),
             BorderBrush = border,
@@ -290,6 +510,7 @@ public partial class LauncherWindow : Window
         {
             overlay.Visibility = Visibility.Visible;
             border.Color = color;
+            if (spec.Layout == ThemeLayout.Posters && game.IconUrl is not null) SetBackdrop(game);
         };
         tile.MouseLeave += (_, _) =>
         {

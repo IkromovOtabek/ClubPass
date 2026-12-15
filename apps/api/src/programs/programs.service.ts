@@ -67,11 +67,12 @@ export class ProgramsService {
   private async pushConfig(clubId: string) {
     const club = await this.prisma.club.findUniqueOrThrow({
       where: { id: clubId },
-      select: { agentPinHash: true, pcBackground: true },
+      select: { agentPinHash: true, pcBackground: true, pcTheme: true },
     });
     this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
       adminPin: parseAgentPin(club.agentPinHash),
       background: club.pcBackground,
+      theme: club.pcTheme,
       blockedApps: await this.blockedNames(clubId),
     });
   }

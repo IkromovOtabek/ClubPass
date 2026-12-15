@@ -260,6 +260,8 @@ model Club {
   agentPinHash          String?
   /// Kompyuter ekrani foni: tayyor fon kaliti (neon, aurora, ...) yoki https rasm havolasi; null — standart (neon)
   pcBackground          String?
+  /// Kompyuter ekrani shabloni (PC_THEMES); null — neon
+  pcTheme               String?
   /// Platforma holati; mavjud klublar ACTIVE, o'zi ro'yxatdan o'tgani TRIAL
   status                ClubStatus @default(ACTIVE)
   /// Sinov muddati tugashi (TRIAL'da); o'tgach klub bloklanadi

@@ -187,6 +187,8 @@ export const agentConfigSchema = z.object({
   adminPin: agentPinSchema.nullable(),
   /** Ekran foni (pcBackgroundSchema); null/yo'q — standart */
   background: z.string().nullable().optional(),
+  /** Ekran shabloni (PC_THEMES); null/yo'q — neon. Noma'lum qiymatni agent neon deb oladi */
+  theme: z.string().nullable().optional(),
   /** Taqiqlangan dasturlar (EXE nomi, `.exe`siz, kichik harf) — agent darhol yopadi */
   blockedApps: z.array(z.string()).optional(),
   /** Xavfsizlik siyosati; yo'q — o'zgarmagan (agent oldingisini saqlaydi) */

@@ -1,0 +1,22 @@
+import type { CSSProperties } from 'react';
+import { PC_THEME_SPECS, type PcTheme } from '@clubpass/shared';
+
+/**
+ * PC ekrani shablon ranglari: Tailwind v4 ranglari CSS o'zgaruvchilari, shuning uchun ekran
+ * ildizida `cyan` (asosiy urg'u) va `fuchsia` (ikkinchi urg'u) shkalasi shablon rangiga almashadi.
+ * Neon — Tailwind'ning o'z ranglari.
+ */
+export function pcThemeVars(theme: PcTheme): CSSProperties {
+  if (theme === 'neon') return {};
+  const { primary, secondary } = PC_THEME_SPECS[theme];
+  const light = (c: string, white: number) => `color-mix(in srgb, ${c} ${100 - white}%, white)`;
+  return {
+    '--color-cyan-100': light(primary, 80),
+    '--color-cyan-200': light(primary, 55),
+    '--color-cyan-300': light(primary, 15),
+    '--color-cyan-400': primary,
+    '--color-fuchsia-200': light(secondary, 55),
+    '--color-fuchsia-300': light(secondary, 15),
+    '--color-fuchsia-400': secondary,
+  } as CSSProperties;
+}

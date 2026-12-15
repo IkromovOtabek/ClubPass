@@ -112,3 +112,10 @@ h3 {
     display: none;
   }
 }
+
+/* PC ekrani (/pc-preview): nursiz shablonlar — neon matn va rangli soyalar o'chadi */
+[data-pc-glow='off'] *,
+[data-pc-glow='off'] *::before {
+  text-shadow: none !important;
+  --tw-shadow-color: transparent;
+}

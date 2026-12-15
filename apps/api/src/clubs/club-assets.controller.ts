@@ -94,12 +94,13 @@ export class ClubAssetsController {
       return tx.club.update({
         where: { id: clubId },
         data: { pcBackground: ASSET_BACKGROUND_PREFIX + asset.id },
-        select: { pcBackground: true, agentPinHash: true },
+        select: { pcBackground: true, pcTheme: true, agentPinHash: true },
       });
     });
     this.realtime.toClubAgents(clubId, ServerToAgentEvent.Config, {
       adminPin: parseAgentPin(club.agentPinHash),
       background: club.pcBackground,
+      theme: club.pcTheme,
     });
     return { pcBackground: club.pcBackground };
   }

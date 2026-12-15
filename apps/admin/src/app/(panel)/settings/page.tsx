@@ -30,6 +30,7 @@ import { PackagesCard } from './packages-card';
 import { PromoCodesCard } from './promo-card';
 import { PricingCard } from './pricing-card';
 import { PcSecurityCard } from './pc-security-card';
+import { PcThemeCard } from './pc-theme-card';
 import { AgentUpdateCard } from './agent-update-card';
 import { SmartPlugsCard } from './smart-plugs-card';
 import { ImportCard } from './import-card';
@@ -68,6 +69,7 @@ export default function SettingsPage() {
           { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
           { id: 'security', title: t('security.title'), span: 6, node: <SecurityCard /> },
           { id: 'background', title: t('settings.background'), span: 6, node: <BackgroundCard /> },
+          { id: 'pcTheme', title: t('settings.pcTheme'), span: 12, node: <PcThemeCard /> },
           {
             id: 'zones',
             title: t('settings.zones'),

@@ -60,6 +60,8 @@ export interface AgentView {
   clockOffset: number;
   /** Klub sozlamasidagi ekran foni (null — standart) */
   background: string | null;
+  /** Klub sozlamasidagi ekran shabloni (null — neon) */
+  theme: string | null;
   /** false — admin o'chirgan (pc.shutdown); WoL signali kelganda qayta "yonadi" */
   powered: boolean;
   /** Relay sifatida yuborilgan oxirgi WoL (dev ko'rinish uchun) */
@@ -86,6 +88,7 @@ const initial: AgentView = {
   chatUnread: 0,
   clockOffset: 0,
   background: null,
+  theme: null,
   powered: true,
 };
 
@@ -180,11 +183,13 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
         maintenance: ready.status === 'MAINTENANCE',
         paused: false,
         background: ready.config.background ?? null,
+        theme: ready.config.theme ?? null,
       });
       void loadCatalog();
     });
     socket.on(ServerToAgentEvent.Config, (raw: unknown) => {
-      patch({ background: agentConfigSchema.parse(raw).background ?? null });
+      const cfg = agentConfigSchema.parse(raw);
+      patch({ background: cfg.background ?? null, theme: cfg.theme ?? null });
     });
     socket.on(ServerToAgentEvent.QrToken, (raw: unknown) =>
       patch({ qr: qrTokenSchema.parse(raw) }),

@@ -126,6 +126,7 @@ export class AgentGateway
               name: true,
               agentPinHash: true,
               pcBackground: true,
+              pcTheme: true,
               pcSecurity: true,
               status: true,
               trialEndsAt: true,
@@ -169,6 +170,7 @@ export class AgentGateway
         config: {
           adminPin: parseAgentPin(pc.club.agentPinHash),
           background: pc.club.pcBackground,
+          theme: pc.club.pcTheme,
           blockedApps: await this.programs.blockedNames(pc.clubId),
           pcSecurity: parsePcSecurity(pc.club.pcSecurity),
         },

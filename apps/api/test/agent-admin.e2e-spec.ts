@@ -289,6 +289,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
       expect(agent.config).toEqual({
         adminPin: null,
         background: null,
+        theme: null,
         blockedApps: [],
         pcSecurity: DEFAULT_PC_SECURITY,
       });
@@ -318,7 +319,7 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .set(auth)
         .send({ agentPin: null })
         .expect(200);
-      expect(await removed).toEqual({ adminPin: null, background: null });
+      expect(await removed).toEqual({ adminPin: null, background: null, theme: null });
       await http
         .patch('/clubs/' + club.id)
         .set(auth)
@@ -368,6 +369,34 @@ describe("Agent: ro'yxatdan o'tish, admin buyruqlari, texnik rejim PIN'i (e2e)",
         .patch('/clubs/' + admin.club.id)
         .set(admin.auth)
         .send({ pcBackground: 'neon' })
+        .expect(403);
+    });
+
+    it("ekran shabloni agentga ready va agent.config orqali boradi; faqat ma'lum shablon, faqat egasi", async () => {
+      const { agentKey, auth, club } = await setup();
+      const agent = await connect(agentKey);
+      expect(agent.config?.theme).toBeNull();
+
+      const config = waitFor<{ theme: string | null; background: string | null }>(agent, 'config');
+      const res = await http
+        .patch('/clubs/' + club.id)
+        .set(auth)
+        .send({ pcTheme: 'cinema' })
+        .expect(200);
+      expect(res.body.pcTheme).toBe('cinema');
+      expect(await config).toMatchObject({ theme: 'cinema', background: null });
+      agent.disconnect();
+      const again = await connect(agentKey);
+      expect(again.config?.theme).toBe('cinema');
+
+      await http.patch('/clubs/' + club.id).set(auth).send({ pcTheme: 'retro' }).expect(400);
+      await http.patch('/clubs/' + club.id).set(auth).send({ pcTheme: null }).expect(200);
+
+      const admin = await setup('ADMIN');
+      await http
+        .patch('/clubs/' + admin.club.id)
+        .set(admin.auth)
+        .send({ pcTheme: 'minimal' })
         .expect(403);
     });
   });

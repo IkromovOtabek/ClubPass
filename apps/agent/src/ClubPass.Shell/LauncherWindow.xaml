@@ -3,8 +3,18 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ClubPass" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="{StaticResource Bg}" WindowStartupLocation="Manual">
-  <!-- Ochiq rejimdagi ish stoli (Neon): o'yinlar guruhlar bo'yicha; o'ngda sessiya paneli uchun joy -->
+  <!-- Ochiq rejimdagi ish stoli: o'yinlar shablon (Themes) bo'yicha joylashadi; o'ngda sessiya paneli uchun joy -->
   <Grid x:Name="Body">
+    <!-- Kinoteatr: orqada tanlangan o'yinning xira rasmi -->
+    <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity="0.3" Visibility="Collapsed" IsHitTestVisible="False"
+           RenderTransformOrigin="0.5,0.5">
+      <Image.RenderTransform>
+        <ScaleTransform ScaleX="1.1" ScaleY="1.1" />
+      </Image.RenderTransform>
+      <Image.Effect>
+        <BlurEffect Radius="60" />
+      </Image.Effect>
+    </Image>
     <Grid Margin="56,32,436,32">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
@@ -16,18 +26,30 @@
       <ContentControl x:Name="HudHost" Grid.Row="0" />
       <DockPanel Grid.Row="1" Margin="0,10,0,0" LastChildFill="True">
         <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="58" FontWeight="Black"
-                   Foreground="#E622D3EE" Effect="{StaticResource CyanGlow}"
+                   Foreground="{StaticResource Accent}" Opacity="0.9" Effect="{StaticResource CyanGlow}"
                    VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16,0,0,0" />
         <StackPanel>
-          <TextBlock x:Name="ClubText" FontSize="18" Foreground="#B322D3EE" />
+          <TextBlock x:Name="ClubText" FontSize="18" Foreground="{StaticResource Accent}" Opacity="0.7" />
           <TextBlock x:Name="TitleText" FontSize="60" FontWeight="Black" Foreground="{StaticResource Accent}"
                      Effect="{StaticResource CyanGlow}" Margin="0,-4,0,0" />
         </StackPanel>
       </DockPanel>
       <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,18,0,4" HorizontalAlignment="Center" />
-      <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
-        <StackPanel x:Name="Sections" Margin="0,0,0,24" />
-      </ScrollViewer>
+      <Grid Grid.Row="3" Margin="0,8,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <!-- Kutubxona: chapda guruhlar ro'yxati -->
+        <Border x:Name="SideNavFrame" Grid.Column="0" Width="240" Margin="0,4,28,0" VerticalAlignment="Top"
+                CornerRadius="16" Padding="10" Background="#59000000" BorderThickness="1"
+                BorderBrush="{StaticResource Line}" Visibility="Collapsed">
+          <StackPanel x:Name="SideNav" />
+        </Border>
+        <ScrollViewer x:Name="SectionsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="Sections" Margin="0,0,0,24" />
+        </ScrollViewer>
+      </Grid>
       <TextBlock x:Name="EmptyText" Grid.Row="3" FontSize="20" Foreground="{StaticResource Muted}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
       <TextBlock x:Name="LaunchMessage" Grid.Row="4" FontSize="15" Foreground="{StaticResource Accent}" Margin="0,8,0,0" />

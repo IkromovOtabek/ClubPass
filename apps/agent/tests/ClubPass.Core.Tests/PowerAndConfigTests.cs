@@ -63,6 +63,19 @@ public class PowerAndConfigTests
     }
 
     [Fact]
+    public void ekran_shabloni_ready_va_config_bilan_keladi()
+    {
+        _core.OnReady(FakeServer.Ready() with { Config = new AgentConfigPayload(null, Theme: "cinema") });
+        Assert.Equal("cinema", _core.View.Theme);
+        _core.OnConfig(new AgentConfigPayload(null, "aurora", Theme: "library"));
+        Assert.Equal("library", _core.View.Theme);
+        Assert.Equal("aurora", _core.View.Background);
+        // Eski server (theme yo'q) yoki null — neon
+        _core.OnConfig(new AgentConfigPayload(null));
+        Assert.Null(_core.View.Theme);
+    }
+
+    [Fact]
     public void tarif_almashsa_qolgan_vaqt_yangi_narxdan()
     {
         _core.OnReady(FakeServer.Ready());

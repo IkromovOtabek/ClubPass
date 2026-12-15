@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
+import { pcThemeVars } from '@/lib/pc-themes';
+import { PC_THEME_SPECS, pcThemeOf, type PcThemeSpec } from '@clubpass/shared';
 import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
@@ -44,7 +46,8 @@ const MINIAPP_URL = process.env.NEXT_PUBLIC_MINIAPP_URL ?? 'http://localhost:517
 /** Ilovani yuklab olish: API telefon turiga qarab App Store / Google Play'ga yo'naltiradi */
 const DOWNLOAD_URL = WS_URL + '/app/download';
 
-const neonText = 'text-cyan-300 [text-shadow:0_0_22px_rgba(34,211,238,0.75)]';
+const neonText =
+  'text-cyan-300 [text-shadow:0_0_22px_color-mix(in_srgb,var(--color-cyan-400)_75%,transparent)]';
 
 type OrderFn = ReturnType<typeof useAgent>['order'];
 type ChatFns = Pick<ReturnType<typeof useAgent>, 'chatSend' | 'chatOpen'>;
@@ -90,6 +93,9 @@ function PcScreen() {
   const s = view.session;
   const unlocked = view.freeUnlock || (!!s && now < s.paidUntil);
   const [settings, setSettings] = useState<PcSettings>(DEFAULT_SETTINGS);
+  // Dev: ?theme= bilan klub sozlamasidan qat'i nazar shablonni ko'rish
+  const theme = pcThemeOf(useSearchParams().get('theme') ?? view.theme);
+  const spec = PC_THEME_SPECS[theme];
   const warn = useTimeWarnings(s, now, { on: settings.sound, volume: settings.volume });
   // Soat, sana va sessiya faqat brauzerda — serverda chizilmaydi (hydration mos kelmasligi)
   const mounted = useSyncExternalStore(
@@ -115,8 +121,10 @@ function PcScreen() {
   return (
     <div
       className="fixed inset-0 flex flex-col overflow-hidden text-[#eef1f7]"
+      data-pc-glow={spec.glow ? undefined : 'off'}
       style={{
         ...pcBackgroundStyle(view.background),
+        ...pcThemeVars(theme),
         filter: settings.brightness < 100 ? `brightness(${settings.brightness / 100})` : undefined,
       }}
     >
@@ -161,6 +169,7 @@ function PcScreen() {
         {unlocked ? (
           <Desktop
             view={view}
+            spec={spec}
             now={now}
             settings={settings}
             onSettings={setSettings}
@@ -230,7 +239,7 @@ function LockScreen({
         </div>
         <div className="flex items-center gap-3">
           {view.ready && (
-            <div className="rounded-full border border-fuchsia-400/60 px-4 py-1 text-fuchsia-300 shadow-[0_0_18px_rgba(217,70,239,0.45)]">
+            <div className="rounded-full border border-fuchsia-400/60 px-4 py-1 text-fuchsia-300 shadow-[0_0_18px_color-mix(in_srgb,var(--color-fuchsia-400)_45%,transparent)]">
               {view.ready.zoneName}
             </div>
           )}
@@ -257,8 +266,8 @@ function LockScreen({
               className={cn(
                 'rounded-[28px] p-1 transition-shadow',
                 download
-                  ? '[background:linear-gradient(135deg,#d946ef,#f97316)] shadow-[0_0_40px_rgba(217,70,239,0.7),0_0_90px_rgba(249,115,22,0.35)]'
-                  : '[background:linear-gradient(135deg,#22d3ee,#d946ef)] shadow-[0_0_40px_rgba(34,211,238,0.7),0_0_90px_rgba(217,70,239,0.35)]',
+                  ? '[background:linear-gradient(135deg,var(--color-fuchsia-400),#f97316)] shadow-[0_0_40px_color-mix(in_srgb,var(--color-fuchsia-400)_70%,transparent),0_0_90px_rgba(249,115,22,0.35)]'
+                  : '[background:linear-gradient(135deg,var(--color-cyan-400),var(--color-fuchsia-400))] shadow-[0_0_40px_color-mix(in_srgb,var(--color-cyan-400)_70%,transparent),0_0_90px_color-mix(in_srgb,var(--color-fuchsia-400)_35%,transparent)]',
               )}
             >
               <div className="grid h-[300px] w-[300px] place-items-center rounded-3xl bg-white p-4">
@@ -354,7 +363,7 @@ function CodePad({
   };
   return (
     <div className="flex flex-col items-center text-center">
-      <KeyRound className="h-14 w-14 text-cyan-300 drop-shadow-[0_0_18px_rgba(34,211,238,0.7)]" />
+      <KeyRound className="h-14 w-14 text-cyan-300 drop-shadow-[0_0_18px_color-mix(in_srgb,var(--color-cyan-400)_70%,transparent)]" />
       <div className="mt-5 text-3xl font-bold">{t('pcsim.codeTitle')}</div>
       <form
         className="mt-7 flex flex-col items-center gap-4"
@@ -369,7 +378,7 @@ function CodePad({
           value={code}
           maxLength={6}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          className="w-[320px] rounded-2xl border border-cyan-400/50 bg-black/40 px-6 py-4 text-center font-mono text-5xl tracking-[0.4em] text-white outline-none focus:border-cyan-300 focus:shadow-[0_0_24px_rgba(34,211,238,0.5)]"
+          className="w-[320px] rounded-2xl border border-cyan-400/50 bg-black/40 px-6 py-4 text-center font-mono text-5xl tracking-[0.4em] text-white outline-none focus:border-cyan-300 focus:shadow-[0_0_24px_color-mix(in_srgb,var(--color-cyan-400)_50%,transparent)]"
         />
         {error && <div className="text-lg text-rose-300">{error}</div>}
         <button
@@ -396,6 +405,7 @@ function CodePad({
 
 function Desktop({
   view,
+  spec,
   now,
   settings,
   onSettings,
@@ -404,6 +414,7 @@ function Desktop({
   chat,
 }: {
   view: AgentView;
+  spec: PcThemeSpec;
   now: number;
   settings: PcSettings;
   onSettings: (v: PcSettings) => void;
@@ -430,61 +441,162 @@ function Desktop({
     return [...map.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0));
   }, [games]);
   const shown = filter === null ? groups : groups.filter(([k]) => k === filter);
-  let tileIndex = 0;
+  // Juft kartalar ikkinchi urg'u rangida (neon: ko'k/pushti)
+  const pinkOf = useMemo(() => new Map(games.map((g, i) => [g.id, i % 2 === 1])), [games]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const tile = (g: (typeof games)[number], width?: number) => (
+    <GameTile
+      key={g.id}
+      name={g.name}
+      icon={assetSrc(g.iconUrl)}
+      pink={pinkOf.get(g.id) ?? false}
+      ratio={spec.tileRatio}
+      width={width}
+      compact={spec.tileWidth < 180}
+      onHover={() => setHovered(g.id)}
+      onOpen={() => setLaunched(g.name)}
+    />
+  );
+  const gridStyle = {
+    gridTemplateColumns: `repeat(auto-fill,minmax(${spec.tileWidth}px,1fr))`,
+  };
+  const sectionHeader = (group: string, count: number) => (
+    <div className="mb-4 flex items-center gap-3">
+      <h3 className="text-xl font-black tracking-wide uppercase">
+        {group || t('pcsim.otherGroup')}
+      </h3>
+      <span className="text-sm text-white/45">{count}</span>
+      <div className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
+    </div>
+  );
+  const chips = groups.length > 1 && (
+    <div className="mt-6 flex flex-wrap gap-2">
+      {[null, ...groups.map(([k]) => k)].map((k) => (
+        <button
+          key={k ?? '__all'}
+          type="button"
+          onClick={() => setFilter(k)}
+          className={cn(
+            'rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+            filter === k
+              ? 'border-cyan-300 bg-cyan-300 text-black shadow-[0_0_16px_color-mix(in_srgb,var(--color-cyan-400)_60%,transparent)]'
+              : 'border-white/15 text-white/70 hover:border-cyan-400/60 hover:text-white',
+          )}
+        >
+          {k === null ? t('pcsim.allGames') : k || t('pcsim.otherGroup')}
+        </button>
+      ))}
+    </div>
+  );
+  const sections = shown.map(([group, list]) => (
+    <section key={group || '__other'} className="mt-8">
+      {groups.length > 1 && sectionHeader(group, list.length)}
+      <div className="grid gap-6" style={gridStyle}>
+        {list.map((g) => tile(g))}
+      </div>
+    </section>
+  ));
+  // Kinoteatr: orqada tanlangan (sichqoncha ustidagi) o'yinning xira rasmi
+  const backdropGame =
+    spec.layout === 'posters'
+      ? (games.find((g) => g.id === hovered && g.iconUrl) ?? games.find((g) => g.iconUrl))
+      : undefined;
 
-  return (
-    <>
-      {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto py-8 pr-[420px] pl-14">
-        <TopLeftHud now={now} />
-        <div className={cn('mt-6 text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
-        {groups.length > 1 && (
-          <div className="mt-6 flex flex-wrap gap-2">
-            {[null, ...groups.map(([k]) => k)].map((k) => (
+  let body: React.ReactNode;
+  if (games.length === 0) {
+    body = <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>;
+  } else if (spec.layout === 'sidebar') {
+    // Kutubxona: chapda guruhlar ro'yxati, o'ngda ixcham to'r
+    body = (
+      <div className="mt-6 flex min-h-0 gap-8">
+        <nav className="sticky top-0 flex w-56 shrink-0 flex-col gap-1 self-start rounded-2xl border border-white/10 bg-black/35 p-3 backdrop-blur">
+          {[null, ...groups.map(([k]) => k)].map((k) => {
+            const count =
+              k === null ? games.length : (groups.find(([g]) => g === k)?.[1].length ?? 0);
+            return (
               <button
                 key={k ?? '__all'}
                 type="button"
                 onClick={() => setFilter(k)}
                 className={cn(
-                  'rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+                  'flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-base font-semibold transition-colors',
                   filter === k
-                    ? 'border-cyan-300 bg-cyan-300 text-black shadow-[0_0_16px_rgba(34,211,238,0.6)]'
-                    : 'border-white/15 text-white/70 hover:border-cyan-400/60 hover:text-white',
+                    ? 'bg-cyan-400/20 text-cyan-200'
+                    : 'text-white/70 hover:bg-white/5 hover:text-white',
                 )}
               >
-                {k === null ? t('pcsim.allGames') : k || t('pcsim.otherGroup')}
+                <span className="truncate">
+                  {k === null ? t('pcsim.allGames') : k || t('pcsim.otherGroup')}
+                </span>
+                <span className="text-sm text-white/45">{count}</span>
               </button>
-            ))}
-          </div>
-        )}
-        {games.length === 0 ? (
-          <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>
-        ) : (
-          shown.map(([group, list]) => (
-            <section key={group || '__other'} className="mt-8">
-              {groups.length > 1 && (
-                <div className="mb-4 flex items-center gap-3">
-                  <h3 className="text-xl font-black tracking-wide uppercase">
-                    {group || t('pcsim.otherGroup')}
-                  </h3>
-                  <span className="text-sm text-white/45">{list.length}</span>
-                  <div className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
-                </div>
-              )}
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6">
-                {list.map((g) => (
-                  <GameTile
-                    key={g.id}
-                    name={g.name}
-                    icon={assetSrc(g.iconUrl)}
-                    pink={tileIndex++ % 2 === 1}
-                    onOpen={() => setLaunched(g.name)}
-                  />
-                ))}
+            );
+          })}
+        </nav>
+        <div className="min-w-0 flex-1">
+          {shown.map(([group, list]) => (
+            <section key={group || '__other'} className="mb-8">
+              {groups.length > 1 && sectionHeader(group, list.length)}
+              <div className="grid gap-4" style={gridStyle}>
+                {list.map((g) => tile(g))}
               </div>
             </section>
-          ))
-        )}
+          ))}
+        </div>
+      </div>
+    );
+  } else if (spec.layout === 'rows') {
+    // Vitrina: tepada 3 ta tavsiya (katalog tartibida birinchilar), pastda guruh qatorlari
+    const featured = games.slice(0, 3);
+    body = (
+      <>
+        <div className="mt-6 grid grid-cols-3 gap-5">
+          {featured.map((g) => (
+            <FeaturedCard
+              key={g.id}
+              name={g.name}
+              group={g.group}
+              icon={assetSrc(g.iconUrl)}
+              pink={pinkOf.get(g.id) ?? false}
+              onOpen={() => setLaunched(g.name)}
+            />
+          ))}
+        </div>
+        {groups.map(([group, list]) => (
+          <section key={group || '__other'} className="mt-8">
+            {sectionHeader(groups.length > 1 ? group : t('pcsim.allGames'), list.length)}
+            <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pt-1 pb-3">
+              {list.map((g) => tile(g, spec.tileWidth))}
+            </div>
+          </section>
+        ))}
+      </>
+    );
+  } else {
+    // Neon, Minimal, Kinoteatr: filtr chiplari va guruh bo'limlari
+    body = (
+      <>
+        {chips}
+        {sections}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {backdropGame && (
+        <img
+          key={backdropGame.id}
+          src={assetSrc(backdropGame.iconUrl) ?? undefined}
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-3xl transition-opacity duration-500"
+        />
+      )}
+      {/* O'yinlar — o'ng tepadagi panel uchun joy qoldiriladi */}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-y-auto py-8 pr-[420px] pl-14">
+        <TopLeftHud now={now} />
+        <div className={cn('mt-6 text-6xl font-black', neonText)}>{t('pcsim.games')}</div>
+        {body}
         {launched && (
           <div className="mt-8 self-start rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2 text-cyan-200">
             {t('pcsim.launched', { name: launched })}
@@ -527,7 +639,11 @@ function GameCover({ src }: { src: string }) {
         )}
       />
       {fit && (
-        <img src={src} alt="" className={cn('absolute inset-0 h-full w-full object-contain', zoom)} />
+        <img
+          src={src}
+          alt=""
+          className={cn('absolute inset-0 h-full w-full object-contain', zoom)}
+        />
       )}
     </>
   );
@@ -537,18 +653,31 @@ function GameTile({
   name,
   icon,
   pink,
+  ratio,
+  width,
+  compact,
+  onHover,
   onOpen,
 }: {
   name: string;
   icon?: string | null;
   pink: boolean;
+  /** Eni/bo'yi (shablondan) */
+  ratio: number;
+  /** Gorizontal qatorda — qat'iy en (px) */
+  width?: number;
+  /** Kichik karta — nom va tugma ixchamroq */
+  compact?: boolean;
+  onHover?: () => void;
   onOpen: () => void;
 }) {
   return (
     <div
+      onMouseEnter={onHover}
+      style={{ aspectRatio: String(ratio), width }}
       className={cn(
         // Chekka barcha kartada bir xil, ingichka va nursiz (agentdagi TileBorder bilan bir xil)
-        'group relative aspect-[4/5] overflow-hidden rounded-[14px] border border-white/28 bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
+        'group relative shrink-0 overflow-hidden rounded-[14px] border border-white/28 bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
         pink ? 'hover:border-fuchsia-400' : 'hover:border-cyan-400',
       )}
     >
@@ -562,8 +691,17 @@ function GameTile({
           )}
         />
       )}
-      <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent p-4 pt-12">
-        <div className="text-lg leading-tight font-bold">{name}</div>
+      <div
+        className={cn(
+          'absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent',
+          compact ? 'p-2.5 pt-10' : 'p-4 pt-12',
+        )}
+      >
+        <div
+          className={cn('line-clamp-2 leading-tight font-bold', compact ? 'text-sm' : 'text-lg')}
+        >
+          {name}
+        </div>
       </div>
       {/* Sichqoncha ustiga kelganda — "Ochish" */}
       <div className="absolute inset-0 grid place-items-center bg-black/55 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100">
@@ -571,10 +709,63 @@ function GameTile({
           type="button"
           onClick={onOpen}
           className={cn(
-            'flex items-center gap-2 rounded-xl px-6 py-3 text-base font-bold text-black transition-transform hover:scale-105',
+            'flex items-center gap-2 rounded-xl font-bold text-black transition-transform hover:scale-105',
+            compact ? 'px-4 py-2 text-sm' : 'px-6 py-3 text-base',
             pink
-              ? 'bg-fuchsia-400 shadow-[0_0_24px_rgba(217,70,239,0.8)]'
-              : 'bg-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.8)]',
+              ? 'bg-fuchsia-400 shadow-[0_0_24px_color-mix(in_srgb,var(--color-fuchsia-400)_80%,transparent)]'
+              : 'bg-cyan-300 shadow-[0_0_24px_color-mix(in_srgb,var(--color-cyan-400)_80%,transparent)]',
+          )}
+        >
+          <Play className="h-5 w-5 fill-current" />
+          {t('pcsim.open')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Vitrina: katta gorizontal tavsiya kartasi (muqova xira fon + butun rasm, nom va «Ochish») */
+function FeaturedCard({
+  name,
+  group,
+  icon,
+  pink,
+  onOpen,
+}: {
+  name: string;
+  group?: string | null;
+  icon?: string | null;
+  pink: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <div className="group relative aspect-video overflow-hidden rounded-2xl border border-white/20 bg-white/[0.04]">
+      {icon && (
+        <>
+          <img
+            src={icon}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl"
+          />
+          <img
+            src={icon}
+            alt=""
+            className="absolute top-1/2 left-5 h-[82%] -translate-y-1/2 rounded-xl object-cover shadow-2xl transition-transform duration-200 group-hover:scale-105"
+          />
+        </>
+      )}
+      <div className="absolute inset-0 bg-linear-to-r from-transparent via-black/30 to-black/75" />
+      <div className="absolute inset-y-0 right-0 flex w-1/2 flex-col justify-center gap-3 pr-6">
+        {group && (
+          <span className="text-xs tracking-[0.25em] text-fuchsia-300 uppercase">{group}</span>
+        )}
+        <div className="line-clamp-2 text-2xl leading-tight font-black">{name}</div>
+        <button
+          type="button"
+          onClick={onOpen}
+          className={cn(
+            'flex items-center gap-2 self-start rounded-xl px-5 py-2.5 text-base font-bold text-black transition-transform hover:scale-105',
+            pink ? 'bg-fuchsia-400' : 'bg-cyan-300',
           )}
         >
           <Play className="h-5 w-5 fill-current" />
@@ -616,12 +807,12 @@ function SidePanel({
       : t('pcsim.walletMode');
 
   return (
-    <aside className="absolute top-4 right-4 bottom-4 flex w-[380px] flex-col rounded-2xl border border-cyan-400/30 bg-[#070910]/90 shadow-[0_0_40px_rgba(34,211,238,0.15)] backdrop-blur-xl">
+    <aside className="absolute top-4 right-4 bottom-4 flex w-[380px] flex-col rounded-2xl border border-cyan-400/30 bg-[#070910]/90 shadow-[0_0_40px_color-mix(in_srgb,var(--color-cyan-400)_15%,transparent)] backdrop-blur-xl">
       {/* Tezkor sozlamalar: quloqchin, mikrofon, sichqoncha, yorqinlik, klaviatura */}
       <SettingsBar value={settings} onChange={onSettings} />
       {/* Sarlavha: joy raqami, zona, holat */}
       <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
-        <div className="flex flex-col items-center rounded-xl border border-cyan-400/50 px-3 py-1 shadow-[0_0_14px_rgba(34,211,238,0.35)]">
+        <div className="flex flex-col items-center rounded-xl border border-cyan-400/50 px-3 py-1 shadow-[0_0_14px_color-mix(in_srgb,var(--color-cyan-400)_35%,transparent)]">
           <span className="text-[10px] tracking-widest text-cyan-300/70 uppercase">
             {t('pcsim.seat')}
           </span>
@@ -808,7 +999,7 @@ function TimeBlock({ s, now }: { s: AgentSession; now: number }) {
       </div>
       <div className="bg-[#070910] px-4 py-3">
         <div className="text-xs text-white/55">{t('pcsim.leftLabel')}</div>
-        <div className="tabular text-3xl font-black text-fuchsia-300 [text-shadow:0_0_22px_rgba(217,70,239,0.7)]">
+        <div className="tabular text-3xl font-black text-fuchsia-300 [text-shadow:0_0_22px_color-mix(in_srgb,var(--color-fuchsia-400)_70%,transparent)]">
           {left === null ? '∞' : formatElapsed(left)}
         </div>
       </div>
@@ -1002,7 +1193,7 @@ function OrderForm({
         type="button"
         disabled={busy || total === 0n}
         onClick={() => void submit()}
-        className="rounded-xl bg-cyan-300 py-2.5 font-bold text-black shadow-[0_0_20px_rgba(34,211,238,0.5)] transition-opacity disabled:opacity-40 disabled:shadow-none"
+        className="rounded-xl bg-cyan-300 py-2.5 font-bold text-black shadow-[0_0_20px_color-mix(in_srgb,var(--color-cyan-400)_50%,transparent)] transition-opacity disabled:opacity-40 disabled:shadow-none"
       >
         {t('pcsim.submit')}
       </button>

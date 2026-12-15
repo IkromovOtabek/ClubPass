@@ -172,6 +172,7 @@ public sealed class AgentCore
             ZoneName = p.ZoneName,
             PinConfigured = _adminPin is not null,
             Background = p.Config.Background,
+            Theme = p.Config.Theme,
         };
         Recompute();
     });
@@ -181,7 +182,12 @@ public sealed class AgentCore
         _adminPin = p.AdminPin;
         SetBlockedApps(p.BlockedApps);
         SetSecurity(p.PcSecurity);
-        _view = _view with { PinConfigured = _adminPin is not null, Background = p.Background };
+        _view = _view with
+        {
+            PinConfigured = _adminPin is not null,
+            Background = p.Background,
+            Theme = p.Theme,
+        };
     });
 
     public void OnQrToken(QrTokenPayload p) => Mutate(() => _view = _view with { QrUrl = p.Url });
