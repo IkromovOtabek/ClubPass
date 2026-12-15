@@ -118,6 +118,13 @@ export class AgentUpdateService {
     return { sent, queued: targets.length - sent };
   }
 
+  /** Oxirgi holatlar (super admin kompyuterlar ro'yxati uchun) */
+  async statuses(pcIds: string[]): Promise<Map<string, AgentUpdatePcView['update']>> {
+    if (pcIds.length === 0) return new Map();
+    const raw = await this.redis.mget(pcIds.map(statusKey));
+    return new Map(pcIds.map((id, i) => [id, parseStatus(raw[i])]));
+  }
+
   /** Agent ulandi (`agent.info`): so'rov kutilayotgan va versiyasi eski bo'lsa — yangilash buyrug'i */
   async onAgentConnected(
     pcId: string,

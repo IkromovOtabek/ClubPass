@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClubStatus, Prisma } from '@prisma/client';
 import {
@@ -14,6 +19,8 @@ import {
   type PlatformStaffSecurityInput,
 } from '@clubpass/shared';
 import { agentRelease } from '../app-links/agent-file';
+import { AuditService } from '../audit/audit.service';
+import { AgentUpdateService } from '../programs/agent-update.service';
 import { LoginLockService } from '../auth/login-lock.service';
 import { hashPassword } from '../auth/password';
 import { zonedDayStart } from '../common/zoned-date';
@@ -58,6 +65,8 @@ export class PlatformInsightsService {
     private readonly realtime: RealtimeService,
     private readonly lock: LoginLockService,
     private readonly config: ConfigService<Env, true>,
+    private readonly agentUpdates: AgentUpdateService,
+    private readonly auditLog: AuditService,
   ) {}
 
   private latestAgent() {
@@ -511,15 +520,62 @@ export class PlatformInsightsService {
         items.push({ ...rest, online, outdated, issues });
       }
     }
+    const updates = await this.agentUpdates.statuses(items.map((p) => p.id));
     return {
       latestVersion: latest?.version ?? null,
       summary,
       versions: [...versions]
         .map(([version, count]) => ({ version, count }))
         .sort((a, b) => b.count - a.count),
-      pcs: items,
+      pcs: items.map((p) => ({ ...p, update: updates.get(p.id) ?? null })),
       limit: PCS_LIMIT,
     };
+  }
+
+  // --- Agentlarni yangilash ---
+
+  /**
+   * Bir tugma: barcha (yoki tanlangan) faol/sinovdagi klublarda eskirgan agentlarga yangilash.
+   * Onlayn PC'larga darhol, oflaynlarga — ulanganda (klub `start()` qoidasi bilan bir xil).
+   */
+  async agentUpdateAll(actorId: string, clubIds?: string[]) {
+    const now = this.clock.now();
+    const latest = await this.latestAgent();
+    if (!latest) {
+      throw new ServiceUnavailableException({
+        code: 'AGENT_UPDATE_UNAVAILABLE',
+        message: "Serverda agent arxivi (versiya fayli bilan) yo'q",
+      });
+    }
+    const clubs = await this.prisma.club.findMany({
+      where: clubIds ? { id: { in: clubIds } } : {},
+      select: {
+        id: true,
+        status: true,
+        trialEndsAt: true,
+        pcs: { where: { agentKeyHash: { not: null } }, select: { agentVersion: true } },
+      },
+    });
+    let sent = 0;
+    let queued = 0;
+    let touched = 0;
+    for (const c of clubs) {
+      if (!isClubUsable(clubAccessState(c, now))) continue;
+      if (!c.pcs.some((p) => isAgentOutdated(p.agentVersion, latest.version))) continue;
+      const r = await this.agentUpdates.start(c.id);
+      sent += r.sent;
+      queued += r.queued;
+      touched++;
+      await this.auditLog.record({
+        clubId: c.id,
+        actorId,
+        action: 'platform.agentUpdate',
+        targetType: 'club',
+        targetId: c.id,
+        data: { version: latest.version, sent: r.sent, queued: r.queued },
+      });
+    }
+    return { version: latest.version, clubs: touched, sent, queued };
   }
 
   // --- Audit ---

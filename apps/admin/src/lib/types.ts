@@ -229,6 +229,12 @@ export interface PlatformPc {
   online: boolean;
   outdated: boolean;
   issues: PcIssue[];
+  update: {
+    version: string;
+    state: 'WAITING' | 'DOWNLOADING' | 'INSTALLING' | 'FAILED';
+    error: string | null;
+    at: string;
+  } | null;
 }
 
 export interface PlatformPcs {

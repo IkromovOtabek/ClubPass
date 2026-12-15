@@ -807,6 +807,10 @@ export const ru: Dictionary = {
   'platform.auditPage.action': 'Название действия (например, staff.)',
   'platform.auditPage.platform': 'Действия платформы',
   'platform.auditPage.suspicious': 'Подозрительные',
+  'platform.agentUpd.all': 'Обновить все агенты',
+  'platform.agentUpd.confirmAll': 'Во всех активных и пробных клубах {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
+  'platform.agentUpd.confirmClub': 'В этом клубе {n} устаревших агентов обновятся до {v}. Онлайн-компьютеры — сразу (после выхода клиента), офлайн — при включении.',
+  'platform.agentUpd.done': '{v} отправлено: клубов {clubs}, ПК сейчас {sent}, при включении {queued}',
 
   'settings.packages': 'Пакеты',
   'settings.packagesHint':

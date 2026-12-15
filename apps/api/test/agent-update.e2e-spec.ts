@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { PcAgentUpdatePayload } from '@clubpass/shared';
 import { FakeAgent } from '../scripts/fake-agent.lib';
 import { AppModule } from '../src/app.module';
+import { hashPassword } from '../src/auth/password';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { hashAgentKey } from '../src/realtime/agent-key';
 import { setupApp } from '../src/setup-app';
@@ -91,7 +92,10 @@ describe('Agentni masofadan yangilash (e2e)', () => {
 
   it('ulash exe shabloni: mavjudligi va ochiq yuklab olish', async () => {
     const info = await http.get('/app/agent').expect(200);
-    expect(info.body.data ?? info.body).toMatchObject({ available: true, connectorAvailable: true });
+    expect(info.body.data ?? info.body).toMatchObject({
+      available: true,
+      connectorAvailable: true,
+    });
     const res = await http.get('/app/agent/connector').responseType('blob').expect(200);
     expect(res.headers['content-disposition']).toContain('ClubPass-ulash.exe');
     expect(Buffer.from(res.body as Buffer).toString()).toBe('MZ-fake-connector');
@@ -160,5 +164,53 @@ describe('Agentni masofadan yangilash (e2e)', () => {
     expect(res.body).toEqual({ sent: 0, queued: 0 });
     await wait(150);
     expect(a.got).toEqual([]);
+  });
+  it('super admin bir tugmada barcha faol klublardagi eskirgan agentlarni yangilaydi', async () => {
+    const l = 'super-' + randomUUID().slice(0, 8);
+    await prisma.user.create({
+      data: { login: l, passwordHash: await hashPassword('super-parol-1'), isSuperAdmin: true },
+    });
+    const tok = await http
+      .post('/auth/admin/login')
+      .send({ login: l, password: 'super-parol-1' })
+      .expect(200);
+    const sa = { Authorization: 'Bearer ' + (tok.body.accessToken as string) };
+
+    const a = await login('OWNER');
+    const b = await login('OWNER');
+    const blocked = await login('OWNER');
+    await prisma.club.update({ where: { id: blocked.club.id }, data: { status: 'SUSPENDED' } });
+    const zones = await Promise.all(
+      [a, b, blocked].map((x) => prisma.zone.create({ data: { clubId: x.club.id, name: 'Z' } })),
+    );
+    const onA = await addPc(a.club.id, zones[0]!.id, 1, '0.1.0');
+    await addPc(b.club.id, zones[1]!.id, 1, '0.1.5'); // oflayn
+    await addPc(blocked.club.id, zones[2]!.id, 1, '0.1.0');
+    const agentA = connect(onA.key);
+    await agentA.agent.connect();
+
+    // Oddiy egasi — 403
+    await http.post('/platform/agent-update').set(a.auth).send({}).expect(403);
+
+    const ids = [a.club.id, b.club.id, blocked.club.id];
+    const res = await http
+      .post('/platform/agent-update')
+      .set(sa)
+      .send({ clubIds: ids })
+      .expect(200);
+    expect(res.body).toEqual({ version: '0.2.0', clubs: 2, sent: 1, queued: 1 });
+    await wait(200);
+    expect(agentA.got).toEqual([{ version: '0.2.0', sha256 }]);
+    expect(
+      await prisma.auditLog.count({
+        where: { clubId: { in: ids }, action: 'platform.agentUpdate' },
+      }),
+    ).toBe(2);
+
+    // Kompyuterlar ro'yxatida holat maydoni bor
+    const pcs = await http.get('/platform/pcs').query({ clubId: a.club.id }).set(sa).expect(200);
+    expect(pcs.body).toMatchObject({ latestVersion: '0.2.0', summary: { outdated: 1 } });
+    expect(pcs.body.pcs[0]).toHaveProperty('update');
+    await http.post('/platform/agent-update').set(sa).send({ clubIds: [] }).expect(400);
   });
 });

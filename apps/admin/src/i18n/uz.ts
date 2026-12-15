@@ -808,6 +808,10 @@ export const uz = {
   'platform.auditPage.action': 'Amal nomi (masalan, staff.)',
   'platform.auditPage.platform': 'Platforma amallari',
   'platform.auditPage.suspicious': 'Shubhali',
+  'platform.agentUpd.all': 'Barcha agentlarni yangilash',
+  'platform.agentUpd.confirmAll': 'Barcha faol va sinovdagi klublarda {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
+  'platform.agentUpd.confirmClub': 'Shu klubdagi {n} ta eskirgan agent {v} versiyasiga yangilanadi. Onlayn kompyuterlar darhol (mijoz chiqqach), oflaynlari yoqilganda yangilanadi.',
+  'platform.agentUpd.done': '{v} yuborildi: {clubs} ta klub, {sent} ta PC hozir, {queued} tasi yoqilganda',
 
   'settings.packages': 'Paketlar',
   'settings.packagesHint':

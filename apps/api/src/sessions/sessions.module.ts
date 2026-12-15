@@ -61,6 +61,13 @@ import { SessionsService } from './sessions.service';
     ClubScopeService,
     { provide: TUYA_CLIENT, useFactory: () => new TuyaClient() },
   ],
-  exports: [RealtimeService, SessionsService, PcPowerService, LanService, ProgramsService],
+  exports: [
+    RealtimeService,
+    SessionsService,
+    PcPowerService,
+    LanService,
+    ProgramsService,
+    AgentUpdateService,
+  ],
 })
 export class SessionsModule {}

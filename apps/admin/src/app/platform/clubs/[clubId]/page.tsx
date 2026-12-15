@@ -44,6 +44,7 @@ import {
   StatCard,
 } from '@/components/ui';
 import { formatDate, formatDateTime } from '../../format';
+import { AgentUpdateButton } from '../../agent-update-button';
 
 const DAY = 86_400_000;
 const ACTIONS: { action: PlatformSecurityAction; icon: LucideIcon }[] = [
@@ -271,6 +272,14 @@ export default function PlatformClubPage() {
                 ))}
               </div>
             )}
+            <div className="mt-4">
+              <AgentUpdateButton
+                clubId={c.id}
+                size="sm"
+                outdated={c.pcs.outdated}
+                latest={c.pcs.latestVersion}
+              />
+            </div>
             {c.pcs.withIssues > 0 && (
               <p className="text-danger mt-3 text-xs font-semibold">
                 {t('platform.club.withIssues', { n: c.pcs.withIssues })}

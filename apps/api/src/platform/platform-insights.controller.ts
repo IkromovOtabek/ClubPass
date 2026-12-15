@@ -13,12 +13,14 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import {
+  platformAgentUpdateSchema,
   platformAuditQuerySchema,
   platformDashboardQuerySchema,
   platformFinanceQuerySchema,
   platformPaymentsQuerySchema,
   platformPcsQuerySchema,
   platformStaffSecuritySchema,
+  type PlatformAgentUpdateInput,
   type PlatformAuditQuery,
   type PlatformDashboardQuery,
   type PlatformFinanceQuery,
@@ -27,7 +29,8 @@ import {
   type PlatformStaffSecurityInput,
 } from '@clubpass/shared';
 import { AuditAction } from '../audit/audit.interceptor';
-import { SuperAdminAuth } from '../auth/decorators';
+import type { AdminPrincipal } from '../auth/auth.types';
+import { CurrentAdmin, SuperAdminAuth } from '../auth/decorators';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import { PlatformInsightsService } from './platform-insights.service';
 
@@ -92,6 +95,17 @@ export class PlatformInsightsController {
   @ApiZodQuery(platformPcsQuerySchema)
   pcs(@Query(new ZodValidationPipe(platformPcsQuerySchema)) q: PlatformPcsQuery) {
     return this.insights.pcs(q);
+  }
+
+  /** Bir tugma bilan barcha klublardagi eskirgan agentlarni yangilash */
+  @Post('agent-update')
+  @HttpCode(HttpStatus.OK)
+  @ApiZodBody(platformAgentUpdateSchema)
+  agentUpdate(
+    @CurrentAdmin() admin: AdminPrincipal,
+    @Body(new ZodValidationPipe(platformAgentUpdateSchema)) body: PlatformAgentUpdateInput,
+  ) {
+    return this.insights.agentUpdateAll(admin.userId, body.clubIds);
   }
 
   @Get('audit')

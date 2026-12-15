@@ -93,3 +93,9 @@ export const platformAuditQuerySchema = z.object({
     .optional(),
 });
 export type PlatformAuditQuery = z.infer<typeof platformAuditQuerySchema>;
+
+/** `POST platform/agent-update` — clubIds bo'lmasa barcha faol/sinovdagi klublar */
+export const platformAgentUpdateSchema = z.object({
+  clubIds: z.array(z.uuid()).min(1).max(500).optional(),
+});
+export type PlatformAgentUpdateInput = z.infer<typeof platformAgentUpdateSchema>;

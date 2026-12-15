@@ -11,6 +11,7 @@ import type { PlatformClub, PlatformPcs } from '@/lib/types';
 import { t } from '@/i18n';
 import { Badge, Card, Empty, ErrorBox, Input, Select, Spinner, StatCard } from '@/components/ui';
 import { formatDateTime } from '../format';
+import { AgentUpdateButton } from '../agent-update-button';
 
 const FILTERS = ['', 'offline', 'outdated', 'issues'] as const;
 
@@ -42,12 +43,24 @@ function PcsView() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold">{t('platform.nav.pcs')}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {t('platform.pcsPage.subtitle')} ·{' '}
-          {t('platform.pcsPage.latest', { v: d?.latestVersion ?? '—' })}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold">{t('platform.nav.pcs')}</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {t('platform.pcsPage.subtitle')} ·{' '}
+            {t('platform.pcsPage.latest', { v: d?.latestVersion ?? '—' })}
+          </p>
+        </div>
+        {d && !clubId && (
+          <AgentUpdateButton outdated={d.summary.outdated} latest={d.latestVersion} />
+        )}
+        {d && clubId && (
+          <AgentUpdateButton
+            clubId={clubId}
+            outdated={d.summary.outdated}
+            latest={d.latestVersion}
+          />
+        )}
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -204,6 +217,16 @@ function PcsView() {
                       >
                         {pc.agentVersion ?? '—'}
                       </span>
+                      {pc.update && pc.update.version !== pc.agentVersion && (
+                        <div className="mt-1">
+                          <Badge
+                            tone={pc.update.state === 'FAILED' ? 'red' : 'blue'}
+                            title={pc.update.error ?? undefined}
+                          >
+                            {pc.update.version}: {t(`agentUpd.state.${pc.update.state}`)}
+                          </Badge>
+                        </div>
+                      )}
                     </td>
                     <td className="text-muted-foreground px-3 py-2.5 text-xs">
                       {pc.localIp ?? '—'}
