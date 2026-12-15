@@ -45,6 +45,48 @@ public partial class LauncherWindow : Window
         var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         clock.Tick += (_, _) => UpdateClock();
         clock.Start();
+        // Ochiq dasturlar qatori: ko'rinib turganda yangilanadi (o'yin ochildi/yopildi/yig'ildi)
+        var running = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        running.Tick += (_, _) => RefreshRunning();
+        running.Start();
+        Activated += (_, _) => RefreshRunning();
+    }
+
+    private string _runningKey = "";
+
+    private void RefreshRunning()
+    {
+        if (!IsVisible) return;
+        var items = OpenWindows.List();
+        var key = string.Join("|", items.Select(i => i.Handle.ToInt64() + ":" + i.Title));
+        if (key == _runningKey) return;
+        _runningKey = key;
+        RunningBar.Children.Clear();
+        foreach (var item in items)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            if (item.Icon is not null)
+                row.Children.Add(new Image { Source = item.Icon, Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0) });
+            row.Children.Add(new TextBlock
+            {
+                Text = item.Title,
+                MaxWidth = 220,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            var button = new Button
+            {
+                Content = row,
+                Style = (Style)FindResource("ChipButton"),
+                Padding = new Thickness(10, 6, 12, 6),
+                Margin = new Thickness(0, 0, 8, 0),
+                ToolTip = item.Title,
+            };
+            var handle = item.Handle;
+            button.Click += (_, _) => OpenWindows.Restore(handle);
+            RunningBar.Children.Add(button);
+        }
+        RunningFrame.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateClock() =>
@@ -62,6 +104,7 @@ public partial class LauncherWindow : Window
         TitleText.Text = Texts.Get("launcher.title");
         EmptyText.Text = Texts.Get("launcher.empty");
         ExplorerButton.Content = Texts.Get("launcher.explorer");
+        RunningLabel.Text = Texts.Get("launcher.running");
         TechBar.Visibility = v.Mode == ShellMode.TechMode ? Visibility.Visible : Visibility.Collapsed;
     }
 

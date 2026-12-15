@@ -122,6 +122,7 @@ internal static class Texts
         ["launcher.gamesCount"] = "Barcha {0} o'yin",
         ["launcher.empty"] = "O'yinlar ro'yxati hali kiritilmagan",
         ["launcher.explorer"] = "Windows ish stoli (Explorer)",
+        ["launcher.running"] = "Ochiq dasturlar",
         ["launcher.notInstalled"] = "{0} bu kompyuterda o'rnatilmagan. Administratorga murojaat qiling.",
         ["launcher.failed"] = "{0} ochilmadi.",
 
@@ -291,6 +292,7 @@ internal static class Texts
         ["launcher.gamesCount"] = "Все игры: {0}",
         ["launcher.empty"] = "Список игр ещё не заполнен",
         ["launcher.explorer"] = "Рабочий стол Windows (Explorer)",
+        ["launcher.running"] = "Открытые программы",
         ["launcher.notInstalled"] = "{0} не установлена на этом компьютере. Обратитесь к администратору.",
         ["launcher.failed"] = "Не удалось открыть {0}.",
 
