@@ -314,8 +314,30 @@ export const catalogSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * Ekran bannerlari (karusel, tartib bo'yicha); eski agentlar e'tiborsiz qoldiradi.
+   * GAME — `gameId` katalogdagi o'yin («O'ynash» uni ochadi); sarlavha/rasm server to'ldiradi.
+   */
+  banners: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        kind: z.enum(['GAME', 'PROMO']),
+        gameId: z.uuid().nullable(),
+        title: z.string(),
+        body: z.string().nullable(),
+        buttonText: z.string().nullable(),
+        imageUrl: z.string().nullable(),
+        onLauncher: z.boolean(),
+        onLock: z.boolean(),
+      }),
+    )
+    .optional(),
+  /** Slayd almashish oralig'i, soniya */
+  bannerIntervalSec: z.number().int().positive().optional(),
 });
 export type CatalogPayload = z.infer<typeof catalogSchema>;
+export type CatalogBanner = NonNullable<CatalogPayload['banners']>[number];
 
 export const orderViewSchema = z.object({
   id: z.uuid(),

@@ -31,6 +31,7 @@ import { pcThemeOf, pcThemeOptionsOf, resolvePcTheme, type PcThemeSpec } from '@
 import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
+import { BannerCarousel } from '@/components/pc-banner';
 import { EnrollPreview } from './enroll-preview';
 import { WS_URL, useAgent, type AgentSession, type AgentView, type FaultSim } from './use-agent';
 import {
@@ -225,6 +226,10 @@ function LockScreen({
   const qrImg = useQrImage(view.qr?.url);
   const appImg = useQrImage(DOWNLOAD_URL);
   const img = download ? appImg : qrImg;
+  const lockBanners = useMemo(
+    () => (view.catalog?.banners ?? []).filter((b) => b.onLock),
+    [view.catalog],
+  );
 
   return (
     <div className="flex flex-1 flex-col px-14 py-8">
@@ -316,6 +321,14 @@ function LockScreen({
           </div>
         )}
       </div>
+      {lockBanners.length > 0 && !view.maintenance && !view.paused && (
+        <BannerCarousel
+          banners={lockBanners}
+          intervalSec={view.catalog?.bannerIntervalSec ?? 8}
+          noGameButton
+          className="mt-6 h-[200px] shrink-0 text-[15px]"
+        />
+      )}
       {(view.catalog?.news?.length ?? 0) > 0 && !view.maintenance && !view.paused && (
         <div className="mt-6">
           <div className="mb-2 text-sm tracking-[0.25em] text-fuchsia-300/80 uppercase">
@@ -508,6 +521,26 @@ function Desktop({
       : undefined;
 
   const heroGame = games[0];
+  // Admin sozlagan bannerlar (o'yinlar oynasi); GAME — «O'ynash» o'sha o'yinni ochadi
+  const launcherBanners = useMemo(
+    () =>
+      (view.catalog?.banners ?? []).filter(
+        (b) => b.onLauncher && (b.kind === 'PROMO' || games.some((g) => g.id === b.gameId)),
+      ),
+    [view.catalog, games],
+  );
+  const carousel =
+    launcherBanners.length > 0 ? (
+      <BannerCarousel
+        banners={launcherBanners}
+        intervalSec={view.catalog?.bannerIntervalSec ?? 8}
+        onAction={(b) => {
+          const g = games.find((x) => x.id === b.gameId);
+          if (g) setLaunched(g.name);
+        }}
+        className="mt-6 h-[230px] shrink-0 text-[16px]"
+      />
+    ) : null;
   let body: React.ReactNode;
   if (games.length === 0) {
     body = <div className="mt-10 text-white/50">{t('pcsim.noGames')}</div>;
@@ -578,6 +611,15 @@ function Desktop({
         ))}
       </>
     );
+  } else if (spec.layout === 'hero' && carousel) {
+    // Arena + admin bannerlari: tepada karusel, pastda filtr va qiya burchakli kartalar
+    body = (
+      <>
+        {carousel}
+        {chips}
+        {sections}
+      </>
+    );
   } else if (spec.layout === 'hero' && spec.banner && heroGame) {
     // Arena: tepada birinchi o'yin — keng banner, pastda filtr va qiya burchakli kartalar
     const top = heroGame;
@@ -625,6 +667,7 @@ function Desktop({
         >
           {t('pcsim.games')}
         </div>
+        {spec.layout !== 'hero' && carousel}
         {body}
         {launched && (
           <div className="mt-8 self-start rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2 text-cyan-200">

@@ -603,6 +603,24 @@ export interface ClubNews {
   createdAt: string;
 }
 
+export interface PcBanner {
+  id: string;
+  clubId: string;
+  kind: 'GAME' | 'PROMO';
+  gameId: string | null;
+  title: string | null;
+  body: string | null;
+  buttonText: string | null;
+  imageUrl: string | null;
+  onLauncher: boolean;
+  onLock: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  game: { id: string; name: string; iconUrl: string | null; isActive: boolean } | null;
+}
+
 export interface ChatMessageView {
   id: string;
   sender: 'CUSTOMER' | 'STAFF';

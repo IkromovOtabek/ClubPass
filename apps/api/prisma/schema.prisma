@@ -264,6 +264,8 @@ model Club {
   pcTheme               String?
   /// Tema moslamalari (pcThemeOptionsSchema): ranglar, karta o'lchami, shakl, nur, banner; null — tema o'z holicha
   pcThemeOptions        Json?
+  /// Ekran bannerlari karuselida slayd almashish oralig'i, soniya
+  bannerIntervalSec     Int        @default(8)
   /// Platforma holati; mavjud klublar ACTIVE, o'zi ro'yxatdan o'tgani TRIAL
   status                ClubStatus @default(ACTIVE)
   /// Sinov muddati tugashi (TRIAL'da); o'tgach klub bloklanadi
@@ -308,6 +310,7 @@ model Club {
   lanDevices       LanDevice[]
   promoCodes       PromoCode[]
   news             ClubNews[]
+  banners          PcBanner[]
   chatThreads      ChatThread[]
   auditLog         AuditLog[]
   cashMovements    CashMovement[]
@@ -568,7 +571,8 @@ model Game {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  club Club @relation(fields: [clubId], references: [id])
+  club    Club       @relation(fields: [clubId], references: [id])
+  banners PcBanner[]
 
   @@unique([clubId, name])
 }
@@ -948,6 +952,39 @@ model ClubNews {
   club Club @relation(fields: [clubId], references: [id])
 
   @@index([clubId, publishedAt])
+}
+
+enum BannerKind {
+  GAME
+  PROMO
+}
+
+/// Mijoz kompyuteri ekranidagi banner (karusel slaydi): o'yin tavsiyasi yoki yangilik/reklama
+model PcBanner {
+  id         String     @id @default(uuid()) @db.Uuid
+  clubId     String     @db.Uuid
+  kind       BannerKind
+  /// GAME: tavsiya qilinadigan o'yin («O'ynash» uni ochadi)
+  gameId     String?    @db.Uuid
+  /// PROMO'da majburiy; GAME'da null — o'yin nomi
+  title      String?
+  body       String?
+  buttonText String?
+  /// https yoki asset:<uuid>; null — GAME'da o'yin muqovasi
+  imageUrl   String?
+  onLauncher Boolean    @default(true)
+  onLock     Boolean    @default(true)
+  isActive   Boolean    @default(true)
+  sortOrder  Int        @default(0)
+  startsAt   DateTime?
+  endsAt     DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  club Club  @relation(fields: [clubId], references: [id])
+  game Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([clubId, sortOrder])
 }
 
 enum ChatSender {

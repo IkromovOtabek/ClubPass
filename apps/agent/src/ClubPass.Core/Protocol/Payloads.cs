@@ -110,12 +110,46 @@ public sealed record CatalogMenuCategory(string Id, string Name, IReadOnlyList<C
 /// <summary>Klub yangiligi (qulf ekranida karta); ImageUrl — faqat https</summary>
 public sealed record CatalogNews(string Id, string Title, string Body, string? ImageUrl);
 
-/// <summary>Launcher o'yinlari, bar menyusi va klub yangiliklari (`catalog.get` ack); News — 5 tagacha, null bo'lishi mumkin</summary>
+/// <summary>
+/// Ekran banneri (karusel slaydi): Kind "GAME" — GameId katalogdagi o'yin («O'ynash» uni ochadi),
+/// "PROMO" — yangilik/reklama. Title va ImageUrl'ni server to'ldiradi (o'yin nomi/muqovasi);
+/// ImageUrl — https yoki asset:&lt;id&gt;; ButtonText null — GAME'da «O'ynash», PROMO'da tugmasiz.
+/// </summary>
+public sealed record CatalogBanner(
+    string Id,
+    string Kind,
+    string? GameId,
+    string Title,
+    string? Body,
+    string? ButtonText,
+    string? ImageUrl,
+    bool OnLauncher,
+    bool OnLock)
+{
+    public bool IsGame => Kind == "GAME";
+}
+
+/// <summary>
+/// Launcher o'yinlari, bar menyusi, klub yangiliklari va ekran bannerlari (`catalog.get` ack);
+/// News — 5 tagacha, Banners — 10 tagacha, eski serverda null bo'lishi mumkin
+/// </summary>
 public sealed record CatalogPayload(
     IReadOnlyList<CatalogGame> Games,
     IReadOnlyList<CatalogMenuCategory> Menu,
-    IReadOnlyList<CatalogNews>? News = null)
+    IReadOnlyList<CatalogNews>? News = null,
+    IReadOnlyList<CatalogBanner>? Banners = null,
+    int? BannerIntervalSec = null)
 {
+    /// <summary>Slayd almashish oralig'i (3–60 s; berilmasa 8)</summary>
+    public TimeSpan BannerInterval => TimeSpan.FromSeconds(Math.Clamp(BannerIntervalSec ?? 8, 3, 60));
+
+    /// <summary>O'yinlar oynasi bannerlari: GAME — o'yin katalogda bo'lsa</summary>
+    public IReadOnlyList<CatalogBanner> LauncherBanners =>
+        (Banners ?? []).Where(b => b.OnLauncher && (!b.IsGame || Games.Any(g => g.Id == b.GameId))).ToList();
+
+    /// <summary>Qulf ekrani bannerlari</summary>
+    public IReadOnlyList<CatalogBanner> LockBanners => (Banners ?? []).Where(b => b.OnLock).ToList();
+
     public static readonly CatalogPayload Empty = new([], []);
 }
 

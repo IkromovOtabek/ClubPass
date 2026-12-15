@@ -1,0 +1,264 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using ClubPass.Core.Protocol;
+
+namespace ClubPass.Shell;
+
+/// <summary>
+/// Ekran bannerlari karuseli (admin «Bannerlar», `/pc-preview`dagi `BannerCarousel` bilan bir xil):
+/// slaydlar ustma-ust, joriysi silliq paydo bo'ladi; oraliq tugaganda keyingisi, sichqoncha ustida — to'xtaydi.
+/// Pastda nuqtalar, chetlarda strelkalar. Ekrandan olinganda taymer to'xtaydi.
+/// </summary>
+internal sealed class BannerCarousel : Grid
+{
+    private readonly List<Grid> _slides = [];
+    private readonly List<Border> _dots = [];
+    private readonly DispatcherTimer _timer;
+    private int _index;
+
+    /// <param name="onAction">Tugma bosilganda (GAME — o'yinni ochish); null — GAME tugmasi ko'rsatilmaydi (qulf ekrani)</param>
+    public BannerCarousel(
+        IReadOnlyList<CatalogBanner> banners,
+        TimeSpan interval,
+        string? serverUrl,
+        double height,
+        Action<CatalogBanner>? onAction)
+    {
+        Height = height;
+        ClipToBounds = true;
+        foreach (var b in banners)
+        {
+            var slide = Slide(b, serverUrl, height, onAction);
+            slide.Opacity = _slides.Count == 0 ? 1 : 0;
+            slide.IsHitTestVisible = _slides.Count == 0;
+            _slides.Add(slide);
+            Children.Add(slide);
+        }
+        if (_slides.Count > 1)
+        {
+            Children.Add(Arrow("‹", HorizontalAlignment.Left, -1));
+            Children.Add(Arrow("›", HorizontalAlignment.Right, 1));
+            var dots = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 12),
+            };
+            for (var i = 0; i < _slides.Count; i++)
+            {
+                var n = i;
+                var dot = new Border { Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(3, 0, 3, 0), Cursor = Cursors.Hand };
+                dot.MouseLeftButtonUp += (_, _) => Show(n);
+                _dots.Add(dot);
+                dots.Children.Add(dot);
+            }
+            Children.Add(dots);
+            UpdateDots();
+        }
+
+        _timer = new DispatcherTimer { Interval = interval };
+        _timer.Tick += (_, _) => Show(_index + 1);
+        MouseEnter += (_, _) => _timer.Stop();
+        MouseLeave += (_, _) => Restart();
+        Loaded += (_, _) => Restart();
+        Unloaded += (_, _) => _timer.Stop();
+    }
+
+    private void Restart()
+    {
+        _timer.Stop();
+        if (_slides.Count > 1 && IsLoaded && !IsMouseOver) _timer.Start();
+    }
+
+    private void Show(int index)
+    {
+        if (_slides.Count == 0) return;
+        var next = ((index % _slides.Count) + _slides.Count) % _slides.Count;
+        if (next == _index) return;
+        Fade(_slides[_index], 0);
+        _slides[_index].IsHitTestVisible = false;
+        _index = next;
+        Fade(_slides[_index], 1);
+        _slides[_index].IsHitTestVisible = true;
+        UpdateDots();
+        Restart();
+    }
+
+    private static void Fade(UIElement el, double to) =>
+        el.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(600))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut },
+        });
+
+    private void UpdateDots()
+    {
+        for (var i = 0; i < _dots.Count; i++)
+        {
+            var active = i == _index;
+            _dots[i].Width = active ? 24 : 6;
+            _dots[i].Background = new SolidColorBrush(active ? Colors.White : Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+        }
+    }
+
+    private Border Arrow(string glyph, HorizontalAlignment side, int delta)
+    {
+        var arrow = new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(20),
+            Background = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)),
+            HorizontalAlignment = side,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 12, 0),
+            Cursor = Cursors.Hand,
+            Opacity = 0,
+            Child = new TextBlock
+            {
+                Text = glyph,
+                FontSize = 26,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, -4, 0, 0),
+            },
+        };
+        arrow.MouseLeftButtonUp += (_, _) => Show(_index + delta);
+        // Strelkalar faqat sichqoncha karusel ustida bo'lganda ko'rinadi
+        MouseEnter += (_, _) => arrow.Opacity = 1;
+        MouseLeave += (_, _) => arrow.Opacity = 0;
+        return arrow;
+    }
+
+    /// <summary>Slayd: xira rasm fon, o'ngda rasm (o'yin — muqova), chapda belgi, sarlavha, matn, tugma</summary>
+    private static Grid Slide(CatalogBanner b, string? serverUrl, double height, Action<CatalogBanner>? onAction)
+    {
+        var primary = Themes.Current.Primary;
+        var secondary = Themes.Current.Secondary;
+        var content = new Grid
+        {
+            Background = new LinearGradientBrush(Themes.WithAlpha(primary, 0x55), Themes.WithAlpha(secondary, 0x55), 0),
+        };
+        if (Backgrounds.ImageUri(b.ImageUrl, serverUrl) is { } uri)
+        {
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = uri;
+                bmp.DecodePixelWidth = 1600;
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                content.Children.Add(new Image { Source = bmp, Stretch = Stretch.UniformToFill, Opacity = 0.55, Effect = new BlurEffect { Radius = 40 } });
+                if (b.IsGame)
+                {
+                    var cover = new Image
+                    {
+                        Source = bmp,
+                        Stretch = Stretch.UniformToFill,
+                        Width = (height - 36) * 0.66,
+                        Margin = new Thickness(0, 18, 48, 18),
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                    };
+                    RenderOptions.SetBitmapScalingMode(cover, BitmapScalingMode.HighQuality);
+                    Themes.Shape(cover, 14);
+                    content.Children.Add(cover);
+                }
+                else
+                {
+                    // Reklama rasmi — o'ng tomonda katta, chap cheti xiralashib fonga qo'shiladi
+                    content.Children.Add(new Image
+                    {
+                        Source = bmp,
+                        Stretch = Stretch.UniformToFill,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        OpacityMask = new LinearGradientBrush(
+                            [new GradientStop(Colors.Transparent, 0.3), new GradientStop(Colors.Black, 0.7)],
+                            0),
+                    });
+                }
+            }
+            catch (Exception)
+            {
+                // rasm yuklanmasa — faqat rang fon
+            }
+        }
+        content.Children.Add(new Border
+        {
+            Background = new LinearGradientBrush(
+                [
+                    new GradientStop(Color.FromArgb(0xD9, 0, 0, 0), 0),
+                    new GradientStop(Color.FromArgb(0x73, 0, 0, 0), 0.5),
+                    new GradientStop(Colors.Transparent, 1),
+                ],
+                0),
+        });
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 0, 0), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+        info.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(b.IsGame ? primary : secondary),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(12, 4, 12, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new TextBlock
+            {
+                Text = Texts.Get(b.IsGame ? "banner.game" : "banner.promo"),
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                Foreground = b.IsGame ? Brushes.Black : Brushes.White,
+            },
+        });
+        info.Children.Add(new TextBlock
+        {
+            Text = b.Title,
+            FontSize = height >= 220 ? 44 : 34,
+            FontWeight = FontWeights.Black,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 8, 0, 0),
+        });
+        if (b.Body is { Length: > 0 } body)
+        {
+            info.Children.Add(new TextBlock
+            {
+                Text = body,
+                FontSize = 17,
+                Foreground = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)),
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 48, // 2 qator
+                Margin = new Thickness(0, 4, 0, 0),
+            });
+        }
+        var label = b.ButtonText ?? (b.IsGame ? Texts.Get("launcher.play") : null);
+        // Qulf ekranida o'yin ochib bo'lmaydi — GAME tugmasi faqat o'yinlar oynasida
+        if (label is not null && (!b.IsGame || onAction is not null))
+        {
+            var button = new Button
+            {
+                Style = (Style)Application.Current.FindResource("ActionButton"),
+                Background = b.IsGame ? new SolidColorBrush(primary) : Brushes.White,
+                Foreground = Brushes.Black,
+                Padding = new Thickness(28, 10, 28, 10),
+                FontSize = 16,
+                FontWeight = FontWeights.Black,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 14, 0, 0),
+                Content = (b.IsGame ? "▶  " : "") + label.ToUpperInvariant(),
+            };
+            button.Click += (_, _) => onAction?.Invoke(b);
+            Themes.Shape(button, 12);
+            info.Children.Add(button);
+        }
+        content.Children.Add(info);
+        Themes.Shape(content, 24);
+        return content;
+    }
+}

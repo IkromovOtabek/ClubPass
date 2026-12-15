@@ -148,6 +148,8 @@
       </StackPanel>
 
       <StackPanel Grid.Row="3">
+        <!-- Ekran bannerlari (catalog.get → banners, onLock): karusel -->
+        <ContentControl x:Name="BannerHost" Margin="56,0,56,20" MaxWidth="1400" Visibility="Collapsed" />
         <!-- Klub yangiliklari (catalog.get → news): 3 tagacha karta -->
         <StackPanel x:Name="NewsPanel" Margin="56,0,56,20" Visibility="Collapsed" HorizontalAlignment="Center">
           <TextBlock x:Name="NewsTitle" FontSize="14" FontWeight="SemiBold" Foreground="#CCD946EF" Margin="4,0,0,10" />

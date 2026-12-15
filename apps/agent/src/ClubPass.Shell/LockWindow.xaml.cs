@@ -36,6 +36,8 @@ public partial class LockWindow : Window
 
     private bool _normalizing;
     private IReadOnlyList<CatalogNews> _news = [];
+    private CatalogPayload _catalog = CatalogPayload.Empty;
+    private string? _bannerServerUrl;
 
     public LockWindow()
     {
@@ -52,7 +54,12 @@ public partial class LockWindow : Window
                 e.Handled = true;
             }
         };
-        Texts.Changed += () => Render(_view, _serviceConnected);
+        Texts.Changed += () =>
+        {
+            BuildBanners();
+            Render(_view, _serviceConnected);
+        };
+        Themes.Changed += BuildBanners;
     }
 
     public event Action? TechModeRequested;
@@ -64,7 +71,9 @@ public partial class LockWindow : Window
     public void SetCatalog(CatalogPayload catalog)
     {
         _news = catalog.News?.Take(3).ToList() ?? [];
+        _catalog = catalog;
         BuildNews();
+        BuildBanners();
         Render(_view, _serviceConnected);
     }
 
@@ -139,8 +148,12 @@ public partial class LockWindow : Window
         NewsTitle.Text = Texts.Get("lock.news");
         var showNews = _news.Count > 0 && !maintenance && !enrolling;
         NewsPanel.Visibility = showNews ? Visibility.Visible : Visibility.Collapsed;
-        // Yangiliklar bo'lsa QR biroz kichrayadi — 1080p ekranga sig'sin
-        QrBox.Width = QrBox.Height = showNews ? 260 : 300;
+        // Asset rasmlar server manzili bilan ochiladi — manzil keyin kelsa karusel qayta quriladi
+        if (v.ServerUrl != _bannerServerUrl) BuildBanners();
+        var showBanners = BannerHost.Content is not null && !maintenance && !enrolling;
+        BannerHost.Visibility = showBanners ? Visibility.Visible : Visibility.Collapsed;
+        // Yangiliklar/bannerlar bo'lsa QR kichrayadi — 1080p ekranga sig'sin
+        QrBox.Width = QrBox.Height = showNews && showBanners ? 200 : showNews || showBanners ? 260 : 300;
         if (enrolling) RenderEnrollment(v.Enrollment ?? new EnrollView());
 
         // Ilovani yuklab olish QR'i server manzili bo'lsa ishlaydi (/app/download — telefon turiga qarab do'kon)
@@ -296,6 +309,18 @@ public partial class LockWindow : Window
         CodeMessage.Text = text;
         CodeMessage.Foreground = (Brush)FindResource(brush);
         CodeMessage.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- Bannerlar ----------
+
+    /// <summary>Qulf ekrani bannerlari karuseli (o'yin ochib bo'lmaydi — GAME tugmasiz)</summary>
+    private void BuildBanners()
+    {
+        _bannerServerUrl = _view.ServerUrl;
+        var banners = _catalog.LockBanners;
+        BannerHost.Content = banners.Count == 0
+            ? null
+            : new BannerCarousel(banners, _catalog.BannerInterval, _view.ServerUrl, 190, onAction: null);
     }
 
     // ---------- Yangiliklar ----------

@@ -25,6 +25,7 @@ public partial class LauncherWindow : Window
     private static readonly Color TileBorder = Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF);
 
     private IReadOnlyList<CatalogGame> _games = [];
+    private CatalogPayload _catalog = CatalogPayload.Empty;
     /// <summary>null — hammasi; "" — guruhsizlar</summary>
     private string? _filter;
     private ShellView _view = new();
@@ -110,6 +111,7 @@ public partial class LauncherWindow : Window
 
     public void SetCatalog(CatalogPayload catalog)
     {
+        _catalog = catalog;
         _games = catalog.Games;
         Rebuild();
     }
@@ -175,8 +177,20 @@ public partial class LauncherWindow : Window
             foreach (var game in _games.Take(3)) hero.Children.Add(FeaturedCard(game, pink[game]));
             Sections.Children.Add(hero);
         }
-        // Arena: birinchi o'yin — keng banner
-        if (spec.Layout == ThemeLayout.Hero && spec.Banner && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
+        // Admin bannerlari (karusel) — har qanday shablonda tepada; GAME «O'ynash» o'sha o'yinni ochadi.
+        // Banner sozlanmagan Arena'da — eskicha birinchi o'yin keng banneri
+        var banners = _catalog.LauncherBanners;
+        if (banners.Count > 0)
+        {
+            var carousel = new BannerCarousel(banners, _catalog.BannerInterval, _view.ServerUrl, 230, b =>
+            {
+                if (_games.FirstOrDefault(g => g.Id == b.GameId) is { } game) Launch(game);
+            })
+            { Margin = new Thickness(0, 6, 0, 18) };
+            if (spec.Layout == ThemeLayout.Rows) Sections.Children.Insert(0, carousel);
+            else Sections.Children.Add(carousel);
+        }
+        else if (spec.Layout == ThemeLayout.Hero && spec.Banner && _games.Count > 0) Sections.Children.Add(HeroBanner(_games[0]));
         TitleText.FontStyle = spec.Layout == ThemeLayout.Hero ? FontStyles.Italic : FontStyles.Normal;
         foreach (var (key, games) in groups)
         {

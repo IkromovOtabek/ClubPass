@@ -1,5 +1,6 @@
 export * from './access-codes';
 export * from './audit';
+export * from './banners';
 export * from './bookings';
 export * from './cameras';
 export * from './chat';

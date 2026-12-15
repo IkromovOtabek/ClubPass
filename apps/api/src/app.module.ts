@@ -12,6 +12,7 @@ import { EnrollmentModule } from './enrollment/enrollment.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { ChatModule } from './chat/chat.module';
 import { NewsModule } from './news/news.module';
+import { BannersModule } from './banners/banners.module';
 import { PlatformModule } from './platform/platform.module';
 import { validateEnv } from './config/env';
 import { clientIp } from './common/client-ip';
@@ -49,6 +50,7 @@ import { WalletModule } from './wallet/wallet.module';
     NotificationsModule,
     LoyaltyModule,
     NewsModule,
+    BannersModule,
     ChatModule,
     HealthModule,
     AuthModule,
