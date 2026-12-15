@@ -42,12 +42,13 @@ export default function GamesPage() {
   const qc = useQueryClient();
   const { club } = useClub();
   // Rasmlar serverda fonda qo'yiladi — ro'yxatni bir necha marta yangilaymiz
-  const autoIcons = useClubMutation<void, { missing: number }>(
+  // Rasmlar agenti: rasmsizlarga muqova, avtomatik qo'yilgan past sifatlilarini yaxshilash
+  const autoIcons = useClubMutation<void, { missing: number; checked: number }>(
     () => ({ path: '/games/icons/auto', body: {} }),
     {
       success: (r) =>
-        r.missing > 0
-          ? t('games.autoIconsStarted').replace('{n}', String(r.missing))
+        r.checked > 0
+          ? t('games.autoIconsStarted').replace('{n}', String(r.checked))
           : t('games.autoIconsNone'),
       onSuccess: () => {
         for (const ms of [2000, 6000, 15000, 40000, 90000]) {

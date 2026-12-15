@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type Redis from 'ioredis';
+import { Jimp } from 'jimp';
 import { ASSET_BACKGROUND_PREFIX } from '@clubpass/shared';
 import type { Env } from '../config/env';
 import { REDIS } from '../infra/infra.module';
@@ -10,13 +11,76 @@ import { CatalogService } from './catalog.service';
 import { sniffImage } from '../clubs/club-assets.controller';
 import { neonCover, normalizeCover } from './game-cover';
 
-export type CoverSource = 'steam' | 'ai' | 'neon' | 'cache';
+/** Avtomatik topilgan muqova manbasi (`Game.iconSource`) */
+export type CoverSource = 'STEAM' | 'STEAMGRIDDB' | 'AI' | 'NEON';
+/** Admin qo'ygan rasm — avtomatik almashtirilmaydi */
+export const MANUAL_ICON_SOURCES = ['UPLOAD', 'URL'] as const;
 
 /** Topilgan/yasalgan muqova nom bo'yicha keshlanadi (OpenAI pulli — bir o'yinga bir marta) */
 const COVER_CACHE_TTL_SEC = 30 * 24 * 3600;
 const DOWNLOAD_LIMIT_BYTES = 8 * 1024 * 1024;
 const STEAM_TIMEOUT_MS = 10_000;
 const AI_TIMEOUT_MS = 120_000;
+/** Karta tik (2:3); eni shundan kichik yoki gorizontal rasm "past sifatli" */
+const GOOD_COVER_MIN_W = 600;
+const PORTRAIT_MAX_RATIO = 0.8;
+const SGDB_API = 'https://www.steamgriddb.com/api/v2';
+/** SteamGridDB tik muqova o'lchamlari (afzallik tartibida) */
+const SGDB_DIMENSIONS = '600x900,660x930,342x482';
+
+export interface CoverDims {
+  w: number;
+  h: number;
+}
+
+/** Muqova kartaga mosmi: yetarli tiniq va tik */
+export function isGoodCover(d: CoverDims): boolean {
+  return d.w >= GOOD_COVER_MIN_W && d.h > 0 && d.w / d.h <= PORTRAIT_MAX_RATIO;
+}
+
+/**
+ * Yangi muqova eskisidan yaxshiroqmi. Neon hech qachon "yaxshiroq" emas; AI va neon o'rnini
+ * haqiqiy muqova (Steam/SteamGridDB) oladi; haqiqiy muqovalar orasida — tik va tiniqrog'i.
+ */
+export function isBetterCover(
+  old: { source: CoverSource; dims: CoverDims | null },
+  next: { source: CoverSource; dims: CoverDims },
+): boolean {
+  if (next.source === 'NEON') return false;
+  const real = (s: CoverSource) => s === 'STEAM' || s === 'STEAMGRIDDB';
+  if (!real(old.source))
+    return real(next.source) || (old.source === 'NEON' && next.source === 'AI');
+  if (!real(next.source)) return false;
+  if (!old.dims) return isGoodCover(next.dims);
+  const oldGood = isGoodCover(old.dims);
+  const nextGood = isGoodCover(next.dims);
+  if (oldGood !== nextGood) return nextGood;
+  return nextGood && next.dims.w > old.dims.w;
+}
+
+export interface SgdbGrid {
+  url: string;
+  width: number;
+  height: number;
+  score?: number;
+  nsfw?: boolean;
+  humor?: boolean;
+}
+
+/** SteamGridDB natijalaridan eng yaxshisi: tik, tiniq, ko'p ovoz olgan (nsfw/hazil emas) */
+export function pickGrid(grids: SgdbGrid[]): SgdbGrid | null {
+  const ok = grids.filter(
+    (g) => !g.nsfw && !g.humor && /^https:\/\//.test(g.url) && g.width > 0 && g.height > g.width,
+  );
+  ok.sort(
+    (a, b) =>
+      Number(isGoodCover({ w: b.width, h: b.height })) -
+        Number(isGoodCover({ w: a.width, h: a.height })) ||
+      (b.score ?? 0) - (a.score ?? 0) ||
+      b.width - a.width,
+  );
+  return ok[0] ?? null;
+}
 
 /** Solishtirish uchun: kichik harf, faqat harf/raqam */
 export function normTitle(s: string): string {
@@ -51,7 +115,12 @@ export function steamNameMatches(query: string, candidate: string): boolean {
   if (/^\d/.test(rest) && !/^(19|20)\d\d$/.test(rest)) return false;
   // Rim raqami ("ii", "iv") — so'z chegarasini asl nomdan tekshiramiz
   const longRaw = (a.length <= b.length ? candidate : query).toLowerCase();
-  const tail = longRaw.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').pop() ?? '';
+  const tail =
+    longRaw
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .split(' ')
+      .pop() ?? '';
   const shortTail = (a.length <= b.length ? query : candidate)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -62,10 +131,11 @@ export function steamNameMatches(query: string, candidate: string): boolean {
 }
 
 /**
- * Rasmi yo'q o'yinlarga muqova qo'yadi: 1) Steam do'koni (kalitsiz), 2) OpenAI rasm yasash
- * (`OPENAI_API_KEY` bo'lsa), 3) neon muqova (har doim ishlaydi). Natija `ClubAsset`
- * (GAME_ICON) sifatida saqlanadi — admin keyin o'zi almashtirishi mumkin.
- * Ish fonda; bir klub uchun bir vaqtda bitta yugurish.
+ * O'yin rasmlari agenti. Rasmi yo'q o'yinga muqova qo'yadi va avtomatik qo'yilgan past sifatli
+ * rasmni (neon, AI, kichik yoki gorizontal) yaxshisiga almashtiradi. Manbalar sifat tartibida:
+ * Steam 600×900 (yuqori sifatli, `_2x`) → SteamGridDB (`STEAMGRIDDB_API_KEY`) → Steam 600×900 / gorizontal sarlavha →
+ * OpenAI (`OPENAI_API_KEY`) → neon. Admin yuklagan yoki havola bergan rasm (UPLOAD/URL) hech qachon
+ * almashtirilmaydi. Natija `ClubAsset` (GAME_ICON); ish fonda, klub uchun bir vaqtda bitta yugurish.
  */
 @Injectable()
 export class GameIconService {
@@ -86,85 +156,201 @@ export class GameIconService {
     );
   }
 
+  /** Rasmsizlarga muqova + avtomatik rasmlarni yaxshilash (fonda) */
+  improveInBackground(clubId: string): void {
+    this.improve(clubId).catch((err: unknown) =>
+      this.logger.warn("O'yin rasmlarini yaxshilash: " + (err as Error).message),
+    );
+  }
+
   /** Klubdagi rasmsiz o'yinlarga muqova qo'yadi; nechta qo'yilganini qaytaradi */
   fillMissing(clubId: string): Promise<number> {
-    const current = this.running.get(clubId);
+    return this.once('fill:' + clubId, () => this.run(clubId, false));
+  }
+
+  /** Rasmsizlar va almashtirish mumkin bo'lgan avtomatik rasmlar; nechtasi o'zgarganini qaytaradi */
+  improve(clubId: string): Promise<number> {
+    return this.once('improve:' + clubId, () => this.run(clubId, true));
+  }
+
+  /** Avtomatik tekshiriladigan o'yinlar soni (admin qo'ygan rasmlardan tashqari) */
+  countCheckable(clubId: string): Promise<number> {
+    return this.prisma.game.count({
+      where: {
+        clubId,
+        OR: [{ iconSource: null }, { iconSource: { notIn: [...MANUAL_ICON_SOURCES] } }],
+      },
+    });
+  }
+
+  private once(key: string, fn: () => Promise<number>): Promise<number> {
+    const current = this.running.get(key);
     if (current) return current;
-    const run = this.run(clubId).finally(() => this.running.delete(clubId));
-    this.running.set(clubId, run);
+    const run = fn().finally(() => this.running.delete(key));
+    this.running.set(key, run);
     return run;
   }
 
-  private async run(clubId: string): Promise<number> {
+  private async run(clubId: string, improve: boolean): Promise<number> {
     const games = await this.prisma.game.findMany({
-      where: { clubId, iconUrl: null },
-      select: { id: true, name: true },
+      where: improve
+        ? {
+            clubId,
+            OR: [{ iconSource: null }, { iconSource: { notIn: [...MANUAL_ICON_SOURCES] } }],
+          }
+        : { clubId, iconUrl: null },
+      select: { id: true, name: true, iconUrl: true, iconSource: true },
       orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }],
       take: 500,
     });
     let done = 0;
     for (const g of games) {
-      const cover = await this.coverFor(g.name);
-      if (await this.attach(clubId, g.id, cover.data)) done++;
+      const changed = g.iconUrl
+        ? await this.upgrade(clubId, g.id, g.name, g.iconUrl, g.iconSource)
+        : await this.attach(clubId, g.id, null, await this.coverFor(g.name));
+      if (changed) done++;
       // Har bir nechta o'yinda agentlar yangilanadi — hammasi tugashini kutmasin
-      if (done > 0 && done % 10 === 0) this.catalog.changed(clubId);
+      if (changed && done % 10 === 0) this.catalog.changed(clubId);
     }
     if (done % 10 !== 0) this.catalog.changed(clubId);
-    if (done > 0) this.logger.log(`O'yin rasmlari: ${done} ta qo'yildi (klub ${clubId})`);
+    if (done > 0)
+      this.logger.log(`O'yin rasmlari: ${done} ta qo'yildi/yaxshilandi (klub ${clubId})`);
     return done;
   }
 
-  /** Nom bo'yicha muqova (kesh → Steam → AI → neon) */
-  async coverFor(name: string): Promise<{ data: Buffer; source: CoverSource }> {
-    const online = this.config.get('GAME_ICON_ONLINE', { infer: true }) === 'true';
-    const key = 'gamecover:' + createHash('sha256').update(normTitle(name)).digest('hex');
-    if (online) {
-      const cached = await this.redis.getBuffer(key).catch(() => null);
-      if (cached && cached.length > 0) {
-        return { data: cached, source: 'cache' };
-      }
+  /** Mavjud rasmni yaxshirog'iga almashtiradi (faqat avtomatik qo'yilgan bo'lsa) */
+  private async upgrade(
+    clubId: string,
+    gameId: string,
+    name: string,
+    iconUrl: string,
+    iconSource: string | null,
+  ): Promise<boolean> {
+    const assetId = iconUrl.startsWith(ASSET_BACKGROUND_PREFIX)
+      ? iconUrl.slice(ASSET_BACKGROUND_PREFIX.length)
+      : null;
+    // Tashqi havola — admin qo'ygan
+    if (!assetId) {
+      if (iconSource === null) await this.markSource(gameId, iconUrl, 'URL');
+      return false;
     }
-    if (online) {
-      const steam = await this.fromSteam(name).catch((err: unknown) => {
-        this.logger.warn(`Steam rasmi (${name}): ${(err as Error).message}`);
-        return null;
-      });
-      if (steam) {
-        await this.redis.set(key, steam, 'EX', COVER_CACHE_TTL_SEC).catch(() => undefined);
-        return { data: steam, source: 'steam' };
-      }
-      const ai = await this.fromOpenAi(name).catch((err: unknown) => {
-        this.logger.warn(`AI rasm (${name}): ${(err as Error).message}`);
-        return null;
-      });
-      if (ai) {
-        await this.redis.set(key, ai, 'EX', COVER_CACHE_TTL_SEC).catch(() => undefined);
-        return { data: ai, source: 'ai' };
-      }
+    const asset = await this.prisma.clubAsset.findFirst({
+      where: { id: assetId, clubId },
+      select: { data: true },
+    });
+    if (!asset) return false;
+    const data = Buffer.from(asset.data);
+    let source = iconSource as CoverSource | 'UPLOAD' | 'URL' | null;
+    if (source === null) {
+      source = await this.classifyLegacy(name, data);
+      await this.markSource(gameId, iconUrl, source);
     }
-    return { data: await neonCover(name), source: 'neon' };
+    if (source === 'UPLOAD' || source === 'URL') return false;
+    const old = { source, dims: await coverDims(data) };
+    if (old.source !== 'NEON' && old.source !== 'AI' && old.dims && isGoodCover(old.dims)) {
+      return false;
+    }
+    const next = await this.coverFor(name);
+    const dims = await coverDims(next.data);
+    if (!dims || !isBetterCover(old, { source: next.source, dims })) return false;
+    return this.attach(clubId, gameId, iconUrl, next);
   }
 
-  /** Rasmni o'yinga biriktiradi — faqat hali rasmi yo'q bo'lsa (admin ulgurib qo'ygan bo'lsa tegmaydi) */
-  private async attach(clubId: string, gameId: string, data: Buffer): Promise<boolean> {
+  /**
+   * Manbasi yozilmagan eski rasm: neon muqova nomdan bir xil yasaladi, Steam/AI natijasi nom
+   * bo'yicha keshda turadi — mos kelsa avtomatik; aks holda admin yuklagan deb hisoblanadi.
+   */
+  private async classifyLegacy(name: string, data: Buffer): Promise<CoverSource | 'UPLOAD'> {
+    if (data.equals(await neonCover(name))) return 'NEON';
+    const cached = await this.redis.getBuffer(legacyCacheKey(name)).catch(() => null);
+    if (cached && cached.equals(data)) return 'STEAM';
+    return 'UPLOAD';
+  }
+
+  private async markSource(gameId: string, iconUrl: string, source: string): Promise<void> {
+    await this.prisma.game.updateMany({
+      where: { id: gameId, iconUrl, iconSource: null },
+      data: { iconSource: source },
+    });
+  }
+
+  /** Nom bo'yicha eng yaxshi muqova (kesh → Steam (yuqori sifat) → SteamGridDB → Steam → AI → neon) */
+  async coverFor(name: string): Promise<{ data: Buffer; source: CoverSource }> {
+    const online = this.config.get('GAME_ICON_ONLINE', { infer: true }) === 'true';
+    if (!online) return { data: await neonCover(name), source: 'NEON' };
+    const key = coverCacheKey(name);
+    const [cached, cachedSource] = await Promise.all([
+      this.redis.getBuffer(key).catch(() => null),
+      this.redis.get(key + ':src').catch(() => null),
+    ]);
+    if (cached && cached.length > 0 && isCoverSource(cachedSource)) {
+      return { data: cached, source: cachedSource };
+    }
+    const found = await this.findOnline(name);
+    if (found) {
+      await this.redis
+        .multi()
+        .set(key, found.data, 'EX', COVER_CACHE_TTL_SEC)
+        .set(key + ':src', found.source, 'EX', COVER_CACHE_TTL_SEC)
+        .exec()
+        .catch(() => undefined);
+      return found;
+    }
+    return { data: await neonCover(name), source: 'NEON' };
+  }
+
+  private async findOnline(name: string): Promise<{ data: Buffer; source: CoverSource } | null> {
+    const warn = (what: string) => (err: unknown) => {
+      this.logger.warn(`${what} (${name}): ${(err as Error).message}`);
+      return null;
+    };
+    const appId = await this.steamAppId(name).catch(warn('Steam qidiruvi'));
+    const steamHi = appId
+      ? await this.download(steamAsset(appId, 'library_600x900_2x.jpg')).catch(warn('Steam rasmi'))
+      : null;
+    if (steamHi) return { data: steamHi, source: 'STEAM' };
+    const grid = await this.fromSteamGridDb(name, appId).catch(warn('SteamGridDB'));
+    if (grid) return { data: grid, source: 'STEAMGRIDDB' };
+    const steam = appId ? await this.fromSteamFallback(appId).catch(warn('Steam rasmi')) : null;
+    if (steam) return { data: steam, source: 'STEAM' };
+    const ai = await this.fromOpenAi(name).catch(warn('AI rasm'));
+    if (ai) return { data: ai, source: 'AI' };
+    return null;
+  }
+
+  /**
+   * Rasmni o'yinga biriktiradi. `expected` — joriy iconUrl (null — rasmsiz): oraliqda admin
+   * boshqa rasm qo'ygan bo'lsa tegmaydi; almashtirilgan eski avtomatik rasm o'chiriladi.
+   */
+  private async attach(
+    clubId: string,
+    gameId: string,
+    expected: string | null,
+    cover: { data: Buffer; source: CoverSource },
+  ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const asset = await tx.clubAsset.create({
         data: {
           clubId,
           kind: 'GAME_ICON',
-          mime: sniffImage(data) ?? 'image/jpeg',
-          size: data.length,
-          data: new Uint8Array(data),
+          mime: sniffImage(cover.data) ?? 'image/jpeg',
+          size: cover.data.length,
+          data: new Uint8Array(cover.data),
         },
         select: { id: true },
       });
       const res = await tx.game.updateMany({
-        where: { id: gameId, clubId, iconUrl: null },
-        data: { iconUrl: ASSET_BACKGROUND_PREFIX + asset.id },
+        where: { id: gameId, clubId, iconUrl: expected },
+        data: { iconUrl: ASSET_BACKGROUND_PREFIX + asset.id, iconSource: cover.source },
       });
       if (res.count === 0) {
         await tx.clubAsset.delete({ where: { id: asset.id } });
         return false;
+      }
+      if (expected?.startsWith(ASSET_BACKGROUND_PREFIX)) {
+        await tx.clubAsset.deleteMany({
+          where: { clubId, id: expected.slice(ASSET_BACKGROUND_PREFIX.length) },
+        });
       }
       return true;
     });
@@ -172,7 +358,8 @@ export class GameIconService {
 
   // ---------------- Steam ----------------
 
-  private async fromSteam(name: string): Promise<Buffer | null> {
+  /** Steam do'konidan o'yin ID'si (aniq mos kelgan nom ustun) */
+  private async steamAppId(name: string): Promise<string | null> {
     const term = cleanGameTitle(name) || name;
     const url =
       'https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=' +
@@ -185,18 +372,18 @@ export class GameIconService {
     const hit =
       items.find((i) => normTitle(i.name) === normTitle(term)) ??
       items.find((i) => steamNameMatches(term, i.name));
-    if (!hit) return null;
-    const id = String(hit.id);
-    const candidates = [
-      `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900_2x.jpg`,
-      `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`,
+    return hit ? String(hit.id) : null;
+  }
+
+  /** 600×900 tik muqova yoki (yangi o'yinlarda nomi xeshli) gorizontal sarlavha rasmi */
+  private async fromSteamFallback(id: string): Promise<Buffer | null> {
+    for (const c of [
+      steamAsset(id, 'library_600x900.jpg'),
       `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`,
-    ];
-    for (const c of candidates) {
+    ]) {
       const img = await this.download(c);
       if (img) return img;
     }
-    // Yangi o'yinlarda tik rasm nomi xeshli — appdetails'dagi gorizontal header
     const det = await fetch(
       `https://store.steampowered.com/api/appdetails?filters=basic&appids=${id}`,
       { signal: AbortSignal.timeout(STEAM_TIMEOUT_MS) },
@@ -205,6 +392,38 @@ export class GameIconService {
     const json = (await det.json()) as Record<string, { data?: { header_image?: string } }>;
     const header = json[id]?.data?.header_image;
     return header ? this.download(header) : null;
+  }
+
+  // ---------------- SteamGridDB ----------------
+
+  /** SteamGridDB tik muqovasi: Steam ID bo'lsa u bo'yicha, aks holda nom bo'yicha qidiruv */
+  private async fromSteamGridDb(name: string, steamId: string | null): Promise<Buffer | null> {
+    const key = this.config.get('STEAMGRIDDB_API_KEY', { infer: true });
+    if (!key) return null;
+    const get = async <T>(path: string): Promise<T | null> => {
+      const res = await fetch(SGDB_API + path, {
+        headers: { Authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(STEAM_TIMEOUT_MS),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return ((await res.json()) as { data?: T }).data ?? null;
+    };
+    const query = `?dimensions=${SGDB_DIMENSIONS}&types=static&nsfw=false&humor=false`;
+    let grids = steamId ? await get<SgdbGrid[]>(`/grids/steam/${steamId}${query}`) : null;
+    if (!grids?.length) {
+      const term = cleanGameTitle(name) || name;
+      const found = await get<{ id: number; name: string }[]>(
+        '/search/autocomplete/' + encodeURIComponent(term),
+      );
+      const game =
+        found?.find((g) => normTitle(g.name) === normTitle(term)) ??
+        found?.find((g) => steamNameMatches(term, g.name));
+      if (!game) return null;
+      grids = await get<SgdbGrid[]>(`/grids/game/${game.id}${query}`);
+    }
+    const best = pickGrid(grids ?? []);
+    return best ? this.download(best.url) : null;
   }
 
   private async download(url: string): Promise<Buffer | null> {
@@ -248,5 +467,32 @@ export class GameIconService {
     const b64 = body.data?.[0]?.b64_json;
     if (!b64) return null;
     return (await normalizeCover(Buffer.from(b64, 'base64')))?.data ?? null;
+  }
+}
+
+function steamAsset(id: string, file: string): string {
+  return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${file}`;
+}
+
+function coverCacheKey(name: string): string {
+  return 'gamecover:v2:' + createHash('sha256').update(normTitle(name)).digest('hex');
+}
+
+/** Oldingi versiya keshi (faqat eski rasmlarni tanish uchun) */
+function legacyCacheKey(name: string): string {
+  return 'gamecover:' + createHash('sha256').update(normTitle(name)).digest('hex');
+}
+
+function isCoverSource(v: string | null): v is CoverSource {
+  return v === 'STEAM' || v === 'STEAMGRIDDB' || v === 'AI' || v === 'NEON';
+}
+
+/** Rasm o'lchami (o'qilmasa null) */
+async function coverDims(data: Buffer): Promise<CoverDims | null> {
+  try {
+    const img = await Jimp.read(data);
+    return { w: img.bitmap.width, h: img.bitmap.height };
+  } catch {
+    return null;
   }
 }

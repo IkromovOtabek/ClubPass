@@ -62,7 +62,9 @@ describe("O'yin rasmlari — istalgan format va avtomatik muqova (e2e)", () => {
     expect([meta.bitmap.width, meta.bitmap.height]).toEqual([600, 900]);
 
     // GIF yuklash — JPEG bo'lib saqlanadi, avtomatik muqova o'chadi
-    const gif = await new Jimp({ width: 40, height: 60, color: 0xff0000ff }).getBuffer(JimpMime.gif);
+    const gif = await new Jimp({ width: 40, height: 60, color: 0xff0000ff }).getBuffer(
+      JimpMime.gif,
+    );
     const up = await http
       .post(`${base}/${game.body.id}/icon`)
       .set(auth)
@@ -82,15 +84,90 @@ describe("O'yin rasmlari — istalgan format va avtomatik muqova (e2e)", () => {
 
     // Olib tashlangan rasm "Avtomatik topish" bilan qayta qo'yiladi
     await http.patch(`${base}/${game.body.id}`).set(auth).send({ iconUrl: null }).expect(200);
-    const r = await http.post(base + '/icons/auto').set(auth).expect(201);
-    expect(r.body).toEqual({ missing: 1 });
+    const r = await http
+      .post(base + '/icons/auto')
+      .set(auth)
+      .expect(201);
+    expect(r.body).toEqual({ missing: 1, checked: 1 });
     expect(await waitIcon(prisma, game.body.id as string)).toMatch(/^asset:/);
 
     // Kassir — 403
     const cashier = await login('CASHIER');
+    await http.post(`/clubs/${cashier.club.id}/games/icons/auto`).set(cashier.auth).expect(403);
+  });
+
+  it("rasmlar agenti: admin yuklagan rasmga tegmaydi, eski yozuvlarni manbasi bo'yicha tasniflaydi", async () => {
+    const { club, auth } = await login('OWNER');
+    const base = '/clubs/' + club.id + '/games';
+    const mk = async (name: string) =>
+      (
+        await http
+          .post(base)
+          .set(auth)
+          .send({ name, exePath: 'C:\\G\\' + name + '.exe' })
+          .expect(201)
+      ).body as { id: string };
+    const auto = await mk('Dota 2');
+    const manual = await mk('Valorant');
+    const autoIcon = await waitIcon(prisma, auto.id);
+    expect((await prisma.game.findUniqueOrThrow({ where: { id: auto.id } })).iconSource).toBe(
+      'NEON',
+    );
+
+    // Admin yuklagan rasm — UPLOAD; PATCH bilan o'sha qiymat qayta yuborilsa manba o'zgarmaydi
+    await waitIcon(prisma, manual.id);
+    const png = await new Jimp({ width: 200, height: 300, color: 0x00ff00ff }).getBuffer(
+      JimpMime.png,
+    );
+    const up = await http
+      .post(`${base}/${manual.id}/icon`)
+      .set(auth)
+      .attach('file', png, { filename: 'v.png', contentType: 'image/png' })
+      .expect(201);
+    expect(up.body.iconSource).toBe('UPLOAD');
     await http
-      .post(`/clubs/${cashier.club.id}/games/icons/auto`)
-      .set(cashier.auth)
-      .expect(403);
+      .patch(`${base}/${auto.id}`)
+      .set(auth)
+      .send({ iconUrl: autoIcon, sortOrder: 3 })
+      .expect(200);
+    expect((await prisma.game.findUniqueOrThrow({ where: { id: auto.id } })).iconSource).toBe(
+      'NEON',
+    );
+
+    // Eski yozuvlar (manbasiz): neon muqova taniladi, boshqa rasm — admin yuklagan deb saqlanadi
+    await prisma.game.updateMany({ where: { clubId: club.id }, data: { iconSource: null } });
+    const r = await http
+      .post(base + '/icons/auto')
+      .set(auth)
+      .expect(201);
+    expect(r.body).toEqual({ missing: 0, checked: 2 });
+    for (let i = 0; i < 50; i++) {
+      const left = await prisma.game.count({ where: { clubId: club.id, iconSource: null } });
+      if (left === 0) break;
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    const after = await prisma.game.findMany({
+      where: { clubId: club.id },
+      select: { id: true, iconUrl: true, iconSource: true },
+    });
+    const byId = new Map(after.map((g) => [g.id, g]));
+    expect(byId.get(auto.id)).toEqual({ id: auto.id, iconUrl: autoIcon, iconSource: 'NEON' });
+    expect(byId.get(manual.id)).toEqual({
+      id: manual.id,
+      iconUrl: up.body.iconUrl,
+      iconSource: 'UPLOAD',
+    });
+    // Keyingi tekshiruvda admin rasmi hisobga olinmaydi
+    expect(
+      (
+        await http
+          .post(base + '/icons/auto')
+          .set(auth)
+          .expect(201)
+      ).body,
+    ).toEqual({
+      missing: 0,
+      checked: 1,
+    });
   });
 });

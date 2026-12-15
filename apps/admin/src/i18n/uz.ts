@@ -287,9 +287,10 @@ export const uz = {
   'games.argsHint': 'Masalan CS 1.6: -game cstrike -freq 100 +fps_max 200',
   'games.argsFixed': 'Kompyuterga shunday yuboriladi (konsol buyruqlari oldiga + qo‘yildi): {args}',
   'games.visible': 'Mijoz ekranida',
-  'games.autoIcons': 'Rasmlarni topish',
-  'games.autoIconsStarted': '{n} ta o‘yinga rasm qidirilmoqda (Steam → AI → neon muqova)',
-  'games.autoIconsNone': 'Barcha o‘yinlarda rasm bor',
+  'games.autoIcons': 'Rasmlarni topish va yaxshilash',
+  'games.autoIconsStarted':
+    '{n} ta o‘yin rasmi tekshirilmoqda: yo‘g‘iga muqova qo‘yiladi, past sifatlisi almashtiriladi (siz yuklaganlarga tegilmaydi)',
+  'games.autoIconsNone': 'Barcha rasmlarni o‘zingiz qo‘ygansiz — tekshiradigan narsa yo‘q',
   'games.icon': 'Rasm (ikonka)',
   'games.iconHint':
     'JPG, PNG, WEBP, GIF, BMP yoki TIFF, 15 MB gacha. Eng yaxshisi — tik rasm (2:3, masalan 1200×1800). Rasm bo‘lmasa — Steam’dan, AI bilan yoki neon muqova avtomatik qo‘yiladi.',

@@ -63,6 +63,11 @@ async function uniqueName<T>(op: Promise<T>): Promise<T> {
   }
 }
 
+/** Admin qo'ygan rasm manbasi: tashqi havola yoki yuklangan fayl */
+function iconSourceOf(iconUrl: string): 'URL' | 'UPLOAD' {
+  return iconUrl.startsWith(ASSET_BACKGROUND_PREFIX) ? 'UPLOAD' : 'URL';
+}
+
 /**
  * O'yinlar katalogi (launcher). O'chirish o'rniga `isActive: false` — eski yozuvlar saqlanadi.
  * Har o'zgarishda klub agentlariga `catalog.updated`.
@@ -92,20 +97,31 @@ export class GamesController {
     @Param('clubId', ParseUUIDPipe) clubId: string,
     @Body(new ZodValidationPipe(createGameSchema)) body: CreateGameInput,
   ) {
-    const game = await uniqueName(this.prisma.game.create({ data: { ...body, clubId } }));
+    const game = await uniqueName(
+      this.prisma.game.create({
+        data: { ...body, clubId, iconSource: body.iconUrl ? iconSourceOf(body.iconUrl) : null },
+      }),
+    );
     this.catalog.changed(clubId);
-    // Rasmsiz o'yin qolmasin: Steam → AI → neon muqova (fonda)
+    // Rasmsiz o'yin qolmasin: Steam → SteamGridDB → AI → neon muqova (fonda)
     if (!game.iconUrl) this.icons.fillMissingInBackground(clubId);
     return game;
   }
 
-  /** Rasmi yo'q barcha o'yinlarga muqova topish/yasash (fonda; natija ro'yxatda ko'rinadi). */
+  /**
+   * Rasmlar agenti (fonda; natija ro'yxatda ko'rinadi): rasmsizlarga muqova, avtomatik qo'yilgan
+   * past sifatli rasmlarni (neon, AI, kichik, gorizontal) yaxshisiga almashtirish. Admin yuklagan
+   * yoki havola bergan rasmga tegilmaydi. `checked` — tekshiriladigan o'yinlar soni.
+   */
   @Post('icons/auto')
   @AdminAuth(...MANAGERS)
   async autoIcons(@Param('clubId', ParseUUIDPipe) clubId: string) {
-    const missing = await this.prisma.game.count({ where: { clubId, iconUrl: null } });
-    if (missing > 0) this.icons.fillMissingInBackground(clubId);
-    return { missing };
+    const [missing, checked] = await Promise.all([
+      this.prisma.game.count({ where: { clubId, iconUrl: null } }),
+      this.icons.countCheckable(clubId),
+    ]);
+    if (checked > 0) this.icons.improveInBackground(clubId);
+    return { missing, checked };
   }
 
   @Patch(':gameId')
@@ -116,8 +132,18 @@ export class GamesController {
     @Param('gameId', ParseUUIDPipe) gameId: string,
     @Body(new ZodValidationPipe(updateGameSchema)) body: UpdateGameInput,
   ) {
-    await this.catalog.game(clubId, gameId);
-    const game = await uniqueName(this.prisma.game.update({ where: { id: gameId }, data: body }));
+    const current = await this.catalog.game(clubId, gameId);
+    // Rasmni admin o'zgartirsa — u endi qo'lda qo'yilgan (agent tegmaydi); o'zgarmagan bo'lsa manba qoladi
+    const iconChanged = body.iconUrl !== undefined && body.iconUrl !== current.iconUrl;
+    const game = await uniqueName(
+      this.prisma.game.update({
+        where: { id: gameId },
+        data: {
+          ...body,
+          ...(iconChanged && { iconSource: body.iconUrl ? iconSourceOf(body.iconUrl) : null }),
+        },
+      }),
+    );
     this.catalog.changed(clubId);
     return game;
   }
@@ -171,7 +197,7 @@ export class GamesController {
       }
       return tx.game.update({
         where: { id: gameId },
-        data: { iconUrl: ASSET_BACKGROUND_PREFIX + asset.id },
+        data: { iconUrl: ASSET_BACKGROUND_PREFIX + asset.id, iconSource: 'UPLOAD' },
       });
     });
     this.catalog.changed(clubId);

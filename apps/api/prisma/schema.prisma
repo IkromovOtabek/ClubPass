@@ -285,34 +285,34 @@ model Club {
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
-  owner          User                @relation(fields: [ownerId], references: [id])
-  zones          Zone[]
-  pcs            Pc[]
-  staff          Staff[]
-  sessions       Session[]
-  ledgerEntries  LedgerEntry[]
-  payments       Payment[]
-  games          Game[]
-  menuCategories MenuCategory[]
-  menuItems      MenuItem[]
-  assets         ClubAsset[]
-  orders         Order[]
-  shifts         CashShift[]
-  bookings       Booking[]
-  enrollTokens   PcEnrollToken[]
-  enrollments    PcEnrollment[]
-  lanDevices     LanDevice[]
-  promoCodes     PromoCode[]
-  news           ClubNews[]
-  chatThreads    ChatThread[]
-  auditLog       AuditLog[]
-  cashMovements  CashMovement[]
-  blockedApps    BlockedApp[]
-  appUsage       AppUsageDaily[]
-  cameras        Camera[]
+  owner            User                @relation(fields: [ownerId], references: [id])
+  zones            Zone[]
+  pcs              Pc[]
+  staff            Staff[]
+  sessions         Session[]
+  ledgerEntries    LedgerEntry[]
+  payments         Payment[]
+  games            Game[]
+  menuCategories   MenuCategory[]
+  menuItems        MenuItem[]
+  assets           ClubAsset[]
+  orders           Order[]
+  shifts           CashShift[]
+  bookings         Booking[]
+  enrollTokens     PcEnrollToken[]
+  enrollments      PcEnrollment[]
+  lanDevices       LanDevice[]
+  promoCodes       PromoCode[]
+  news             ClubNews[]
+  chatThreads      ChatThread[]
+  auditLog         AuditLog[]
+  cashMovements    CashMovement[]
+  blockedApps      BlockedApp[]
+  appUsage         AppUsageDaily[]
+  cameras          Camera[]
   powerIntegration PowerIntegration?
-  customers      ClubCustomer[]
-  walletDeposits ClubWalletDeposit[]
+  customers        ClubCustomer[]
+  walletDeposits   ClubWalletDeposit[]
 }
 
 model ClubCustomer {
@@ -447,65 +447,65 @@ model Pc {
 }
 
 model Session {
-  id              String         @id @default(uuid()) @db.Uuid
-  pcId            String         @db.Uuid
+  id                     String         @id @default(uuid()) @db.Uuid
+  pcId                   String         @db.Uuid
   /// Mijoz (QR orqali). Naqd sessiyada null.
-  userId          String?        @db.Uuid
-  payMode         SessionPayMode @default(WALLET)
+  userId                 String?        @db.Uuid
+  payMode                SessionPayMode @default(WALLET)
   /// Naqd sessiyani ochgan xodim
-  openedById      String?        @db.Uuid
+  openedById             String?        @db.Uuid
   /// Naqd: oldindan kelishilgan daqiqalar (tugagach qulf). null — "Chiqish"gacha.
-  prepaidMinutes  Int?
+  prepaidMinutes         Int?
   /// Naqd: admin summa bilan ochgan bo'lsa — mijoz bergan summa, tiyin (ekranda ko'rsatiladi)
-  prepaidAmount   BigInt?
+  prepaidAmount          BigInt?
   /// Qabul qilingan summaga sotilgan, hali ishlatilmagan daqiqalar. Null — eski sessiya.
   cashPrepaidMinutesLeft Int?
   /// Naqd sessiya qaysi kassa smenasiga tegishli
-  shiftId         String?        @db.Uuid
+  shiftId                String?        @db.Uuid
   /// Bepul sessiyada tarif bo'lmasligi mumkin (zonada tarif yo'q)
-  tariffId        String?        @db.Uuid
+  tariffId               String?        @db.Uuid
   /// Bepul (cheksiz) sessiya: har daqiqa 0 so'm, xodim yopguncha
-  isFree          Boolean        @default(false)
+  isFree                 Boolean        @default(false)
   /// Paket bilan ochilgan bo'lsa: paket va uning nomi/narxi nusxasi
-  packageId       String?        @db.Uuid
-  packageName     String?
-  packagePrice    BigInt?
+  packageId              String?        @db.Uuid
+  packageName            String?
+  packagePrice           BigInt?
   /// Hisobot va settlement uchun (Pc.clubId nusxasi)
-  clubId          String         @db.Uuid
-  startedAt       DateTime       @default(now())
-  endedAt         DateTime?
-  totalCharged    BigInt         @default(0)
+  clubId                 String         @db.Uuid
+  startedAt              DateTime       @default(now())
+  endedAt                DateTime?
+  totalCharged           BigInt         @default(0)
   /// Start paytidagi daqiqa narxi (tiyin) — tarif o'zgarsa ham sessiya narxi o'zgarmaydi
-  pricePerMinute  BigInt
+  pricePerMinute         BigInt
   /// Yechilgan daqiqalar soni (har daqiqa BOSHIDA yechiladi)
-  chargedMinutes  Int            @default(0)
+  chargedMinutes         Int            @default(0)
   /// Shu vaqtgacha to'langan (naqdda — hisoblangan): startedAt + chargedMinutes daqiqa. Agent offline'da shungacha ishlaydi.
-  paidUntil       DateTime
+  paidUntil              DateTime
   /// "Balans 5 daqiqaga yetadi" ogohlantirishi yuborilgan vaqt
-  warnedAt        DateTime?
-  status          SessionStatus  @default(ACTIVE)
-  endReason       String?
+  warnedAt               DateTime?
+  status                 SessionStatus  @default(ACTIVE)
+  endReason              String?
   /// Pauza: billing to'xtagan, PC qulf; davom ettirilganda paidUntil shuncha suriladi
-  pausedAt        DateTime?
+  pausedAt               DateTime?
   /// Jami pauza vaqti, ms (agentga "samarali boshlanish" = startedAt + pausedMs)
-  pausedMs        Int            @default(0)
+  pausedMs               Int            @default(0)
   /// Xodim bergan bepul daqiqalar (jami) va hali ishlatilmagani — billing bularni 0 so'mdan yechadi
-  freeMinutes     Int            @default(0)
-  freeMinutesLeft Int            @default(0)
+  freeMinutes            Int            @default(0)
+  freeMinutesLeft        Int            @default(0)
   /// Qo'shimcha to'lovlar (jarima) jami, tiyin — totalCharged ichida
-  penaltyTotal    BigInt         @default(0)
+  penaltyTotal           BigInt         @default(0)
   /// Doimiy mijoz chegirmasi (start paytida o'ynalgan soatlardan), % — daqiqa narxiga qo'llanadi
-  discountPct     Int            @default(0)
+  discountPct            Int            @default(0)
 
-  pc       Pc         @relation(fields: [pcId], references: [id])
-  user     User?      @relation(fields: [userId], references: [id])
-  openedBy User?      @relation("SessionOpenedBy", fields: [openedById], references: [id])
-  shift    CashShift? @relation(fields: [shiftId], references: [id])
-  tariff   Tariff?    @relation(fields: [tariffId], references: [id], onDelete: Restrict)
-  package  Package?   @relation(fields: [packageId], references: [id])
-  club     Club       @relation(fields: [clubId], references: [id])
-  orders   Order[]
-  booking  Booking?
+  pc          Pc                  @relation(fields: [pcId], references: [id])
+  user        User?               @relation(fields: [userId], references: [id])
+  openedBy    User?               @relation("SessionOpenedBy", fields: [openedById], references: [id])
+  shift       CashShift?          @relation(fields: [shiftId], references: [id])
+  tariff      Tariff?             @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  package     Package?            @relation(fields: [packageId], references: [id])
+  club        Club                @relation(fields: [clubId], references: [id])
+  orders      Order[]
+  booking     Booking?
   cashActions SessionCashAction[]
 
   @@index([clubId, startedAt])
@@ -547,19 +547,22 @@ model Staff {
 
 /// Launcher'da ko'rinadigan o'yin/dastur (klub katalogi)
 model Game {
-  id        String   @id @default(uuid()) @db.Uuid
-  clubId    String   @db.Uuid
-  name      String
+  id         String   @id @default(uuid()) @db.Uuid
+  clubId     String   @db.Uuid
+  name       String
   /// Klub kompyuterlaridagi to'liq yo'l, masalan C:\Games\CS2\cs2.exe
-  exePath   String
-  args      String?
-  iconUrl   String?
+  exePath    String
+  args       String?
+  iconUrl    String?
+  /// Rasm qayerdan: UPLOAD | URL (admin qo'ygan — avtomatik almashtirilmaydi) yoki
+  /// STEAM | STEAMGRIDDB | AI | NEON (avtomatik); null — eski yozuv, birinchi tekshiruvda aniqlanadi
+  iconSource String?
   /// Launcher'dagi guruh (masalan "Shooter", "MOBA"); null — "Boshqa"
-  groupName String?
-  sortOrder Int      @default(0)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  groupName  String?
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   club Club @relation(fields: [clubId], references: [id])
 

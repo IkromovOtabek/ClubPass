@@ -39,6 +39,8 @@ const envSchema = z.object({
   /** Agent ulanganda o'yinlarni avtomatik skanerlab katalogga (nofaol) qo'shish */
   GAME_AUTO_IMPORT: z.enum(['true', 'false']).default('true'),
   OPENAI_API_KEY: z.string().min(1).optional(),
+  /** SteamGridDB (https://www.steamgriddb.com/profile/preferences/api) — tik o'yin muqovalari; bo'lmasa faqat Steam */
+  STEAMGRIDDB_API_KEY: z.string().min(1).optional(),
   OPENAI_IMAGE_MODEL: z.string().min(1).default('gpt-image-1'),
   APP_IOS_URL: z.url().optional(),
   APP_ANDROID_URL: z.url().optional(),
