@@ -20,6 +20,8 @@ public partial class LauncherWindow : Window
 {
     private static readonly Color Cyan = Color.FromRgb(0x22, 0xD3, 0xEE);
     private static readonly Color Pink = Color.FromRgb(0xD9, 0x46, 0xEF);
+    /// <summary>O'yin kartasi chekkasi (hover'da kartaning rangiga o'tadi)</summary>
+    private static readonly Color TileBorder = Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF);
 
     private IReadOnlyList<CatalogGame> _games = [];
     /// <summary>null — hammasi; "" — guruhsizlar</summary>
@@ -170,7 +172,7 @@ public partial class LauncherWindow : Window
     /// <summary>
     /// Karta rasmi: tik rasm kartani to'liq qoplaydi; nisbati juda farq qilsa (gorizontal banner,
     /// kvadrat logo) — rasm butunligicha ko'rinadi, atrofi o'sha rasmning xira nusxasi bilan to'ladi.
-    /// Rasm yuklangach gamepad belgisi yashiriladi.
+    /// Rasm bo'lsa gamepad belgisi chizilmaydi.
     /// </summary>
     private static void AddCover(Grid content, UIElement placeholder, BitmapImage bmp)
     {
@@ -181,11 +183,13 @@ public partial class LauncherWindow : Window
         RenderOptions.SetBitmapScalingMode(fit, BitmapScalingMode.HighQuality);
         content.Children.Insert(0, fit);
         content.Children.Insert(0, fill);
+        // Rasm bor — gamepad belgisi ko'rinmaydi; faqat yuklab bo'lmasa qaytadi
+        placeholder.Visibility = Visibility.Collapsed;
+        bmp.DownloadFailed += (_, _) => placeholder.Visibility = Visibility.Visible;
 
         void Apply()
         {
             if (bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0) return;
-            placeholder.Visibility = Visibility.Collapsed;
             var ratio = (double)bmp.PixelWidth / bmp.PixelHeight;
             // Karta 210×262 (0.8); 2:3 muqova (0.67) ham qoplanadi
             if (ratio is >= 0.55 and <= 1.0) return;
@@ -261,18 +265,23 @@ public partial class LauncherWindow : Window
         open.VerticalAlignment = VerticalAlignment.Center;
         content.Children.Add(overlay);
 
-        var glow = new DropShadowEffect { Color = color, BlurRadius = 22, ShadowDepth = 0, Opacity = 0.3 };
+        // Chekka: barcha kartada bir xil, ingichka va tiniq (nursiz — DropShadow chiziqni xiralashtiradi)
+        var border = new SolidColorBrush(TileBorder);
+        // Rasm burchaklari ramkadan chiqmasin: ichki qism ham yumaloq kesiladi
+        var clip = new RectangleGeometry { RadiusX = 13, RadiusY = 13 };
+        content.Clip = clip;
+        content.SizeChanged += (_, e) => clip.Rect = new Rect(e.NewSize);
         var tile = new Border
         {
             Width = 210,
             Height = 262,
             Margin = new Thickness(0, 0, 22, 22),
-            CornerRadius = new CornerRadius(18),
-            BorderThickness = new Thickness(1.5),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x73, color.R, color.G, color.B)),
+            CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1),
+            BorderBrush = border,
             Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)),
-            Effect = glow,
-            ClipToBounds = true,
+            SnapsToDevicePixels = true,
+            UseLayoutRounding = true,
             Child = content,
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = game.Name,
@@ -280,12 +289,12 @@ public partial class LauncherWindow : Window
         tile.MouseEnter += (_, _) =>
         {
             overlay.Visibility = Visibility.Visible;
-            glow.Opacity = 0.75;
+            border.Color = color;
         };
         tile.MouseLeave += (_, _) =>
         {
             overlay.Visibility = Visibility.Collapsed;
-            glow.Opacity = 0.3;
+            border.Color = TileBorder;
         };
         return tile;
     }

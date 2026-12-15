@@ -547,10 +547,9 @@ function GameTile({
   return (
     <div
       className={cn(
-        'group relative aspect-[4/5] overflow-hidden rounded-2xl border bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
-        pink
-          ? 'border-fuchsia-400/45 shadow-[0_0_22px_rgba(217,70,239,0.22)] hover:shadow-[0_0_36px_rgba(217,70,239,0.5)]'
-          : 'border-cyan-400/45 shadow-[0_0_22px_rgba(34,211,238,0.22)] hover:shadow-[0_0_36px_rgba(34,211,238,0.5)]',
+        // Chekka barcha kartada bir xil, ingichka va nursiz (agentdagi TileBorder bilan bir xil)
+        'group relative aspect-[4/5] overflow-hidden rounded-[14px] border border-white/28 bg-white/[0.03] transition-all duration-200 hover:-translate-y-1',
+        pink ? 'hover:border-fuchsia-400' : 'hover:border-cyan-400',
       )}
     >
       {icon ? (
