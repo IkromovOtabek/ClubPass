@@ -202,6 +202,10 @@ export class AgentGateway
             pc.agentKeyHash,
           );
           socket.emit(ServerToAgentEvent.SessionStart, resync);
+          // Uzilish paytida yozilgan (masalan, xodim yozgan) buyurtmalar ham «Buyurtmalarim»ga qaytadi
+          for (const o of await this.orders.forSession(current.id)) {
+            socket.emit(ServerToAgentEvent.OrderUpdated, o);
+          }
         }
       } else if (status === PcStatus.IDLE) {
         await this.sessions.reissueQr(pc.id);

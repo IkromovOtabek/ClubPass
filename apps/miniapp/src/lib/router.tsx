@@ -14,6 +14,7 @@ export type Route =
   | { name: 'start'; token: string }
   | { name: 'wallet'; allowClubId?: string }
   | { name: 'history' }
+  | { name: 'orders' }
   | { name: 'bookings' }
   | { name: 'book' }
   | { name: 'chats' }

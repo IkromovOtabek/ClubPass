@@ -91,7 +91,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
     const qr = waitFor(agent, 'qr');
     await agent.connect();
     await qr;
-    return { club, pc, auth, agent, base: '/clubs/' + club.id };
+    return { club, pc, auth, agent, agentKey, base: '/clubs/' + club.id };
   }
 
   async function nextMinute() {
@@ -132,7 +132,7 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
     const unlocked = waitFor(agent, 'unlocked');
     await http.post('/sessions/start').set(tma).send({ token: agent.qr!.token }).expect(201);
     await unlocked;
-    return { walletId: wallet.id };
+    return { walletId: wallet.id, tma };
   }
 
   describe('naqd sessiya va smena', () => {
@@ -482,6 +482,124 @@ describe("Naqd sessiya, kassa smenasi, o'yinlar katalogi va bar buyurtmalari (e2
         cashSessions: String(PER_MIN),
         difference: '0',
       });
+    });
+
+    it("admin PC'dagi hamyon mijoziga yozadi: hamyondan yechiladi, agentga va «Buyurtmalarim»ga boradi", async () => {
+      const { club, pc, auth, agent, base } = await setup('CASHIER');
+      // Kassir menyuni o'zgartira olmaydi — mahsulot bazada tayyorlanadi
+      const cat = await prisma.menuCategory.create({ data: { clubId: club.id, name: 'Ichimlik' } });
+      const { id: cola } = await prisma.menuItem.create({
+        data: { clubId: club.id, categoryId: cat.id, name: 'Cola 0.5', price: 1_200_000n },
+      });
+
+      // Sessiya yo'q — 409
+      await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .set(auth)
+        .send({ items: [{ menuItemId: cola, qty: 1 }] })
+        .expect(409);
+
+      const { walletId, tma } = await walletSession(agent, 5_000_000n);
+      const before = (await prisma.wallet.findUniqueOrThrow({ where: { id: walletId } })).balance;
+      const pushed = waitFor<OrderView>(agent, 'order.updated');
+      const res = await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .set(auth)
+        .send({ items: [{ menuItemId: cola, qty: 2 }], note: 'stolga' })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        payMethod: 'WALLET',
+        paid: true,
+        byStaff: true,
+        total: '2400000',
+        note: 'stolga',
+        pcNumber: 3,
+      });
+      expect((await pushed).id).toBe(res.body.id);
+      const after = (await prisma.wallet.findUniqueOrThrow({ where: { id: walletId } })).balance;
+      expect(before - after).toBe(2_400_000n);
+
+      // Ommaviy yopish ro'yxati: sessiya bo'yicha filtr
+      const bySession = await http
+        .get(base + '/orders?sessionId=' + res.body.sessionId)
+        .set(auth)
+        .expect(200);
+      expect(bySession.body.map((o: OrderView) => o.id)).toEqual([res.body.id]);
+      const other = await http
+        .get(base + '/orders?sessionId=' + randomUUID())
+        .set(auth)
+        .expect(200);
+      expect(other.body).toHaveLength(0);
+
+      // Mini App «Buyurtmalarim»
+      const mine = await http.get('/me/orders').set(tma).expect(200);
+      expect(mine.body).toHaveLength(1);
+      expect(mine.body[0]).toMatchObject({ id: res.body.id, byStaff: true, clubName: club.name });
+      await http.get('/me/orders').expect(401);
+
+      const audit = await prisma.auditLog.findFirst({
+        where: { clubId: club.id, action: 'orders.createByStaff' },
+      });
+      expect(audit).not.toBeNull();
+    });
+
+    it("admin buyurtmasi naqd sessiyada naqd; boshqa klub PC'si, noto'g'ri tana va tokensiz rad etiladi", async () => {
+      const { pc, auth, agent, agentKey, base } = await setup();
+      const { chips } = await menu(base, auth);
+      await http.post(base + '/shifts').set(auth).send({}).expect(201);
+      const unlocked = waitFor(agent, 'unlocked');
+      await http
+        .post(base + '/pcs/' + pc.id + '/cash-session')
+        .set(auth)
+        .send({})
+        .expect(201);
+      await unlocked;
+
+      const res = await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .set(auth)
+        .send({ items: [{ menuItemId: chips, qty: 1 }] })
+        .expect(201);
+      expect(res.body).toMatchObject({ payMethod: 'CASH', paid: false, byStaff: true });
+
+      // Agent o'zi yozgani — byStaff false
+      const own = await agent.order({ payMethod: 'CASH', items: [{ menuItemId: chips, qty: 1 }] });
+      expect(own.order).toMatchObject({ byStaff: false });
+
+      // Agent qayta ulanganda sessiya buyurtmalari (uzilishda yozilganlari ham) qayta keladi
+      agent.disconnect();
+      const again = new FakeAgent({ serverUrl, agentKey, timers: false });
+      agents.push(again);
+      const resent: OrderView[] = [];
+      again.on('order.updated', (o: OrderView) => resent.push(o));
+      const resync = waitFor(again, 'unlocked');
+      await again.connect();
+      await resync;
+      await vi.waitFor(() => expect(resent).toHaveLength(2));
+      expect(resent.map((o) => o.id)).toEqual([res.body.id, own.order!.id]);
+
+      await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .set(auth)
+        .send({ items: [] })
+        .expect(400);
+      await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .send({ items: [{ menuItemId: chips, qty: 1 }] })
+        .expect(401);
+
+      // Boshqa klub xodimi bu PC'ga yoza olmaydi
+      const stranger = await setup();
+      await http
+        .post(stranger.base + '/pcs/' + pc.id + '/orders')
+        .set(stranger.auth)
+        .send({ items: [{ menuItemId: chips, qty: 1 }] })
+        .expect(404);
+      await http
+        .post(base + '/pcs/' + pc.id + '/orders')
+        .set(stranger.auth)
+        .send({ items: [{ menuItemId: chips, qty: 1 }] })
+        .expect(403);
     });
   });
 });

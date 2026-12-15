@@ -501,9 +501,17 @@ export const OrderPayMethodValues = ['WALLET', 'CASH'] as const;
 
 export const ordersQuerySchema = z.object({
   status: z.enum(OrderStatusValues).optional(),
+  /** Faqat shu sessiya buyurtmalari (ommaviy yopishdagi ro'yxat) */
+  sessionId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export type OrdersQuery = z.infer<typeof ordersQuerySchema>;
+
+/** Mini App «Buyurtmalarim» */
+export const myOrdersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export type MyOrdersQuery = z.infer<typeof myOrdersQuerySchema>;
 
 export const OrderActionValues = ['accept', 'deliver', 'pay', 'cancel'] as const;
 export const orderActionSchema = z

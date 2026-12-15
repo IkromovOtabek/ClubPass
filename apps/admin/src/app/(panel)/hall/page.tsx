@@ -25,6 +25,7 @@ import {
   Power,
   PowerOff,
   RefreshCw,
+  ShoppingBag,
   Trash2,
   TriangleAlert,
   Wrench,
@@ -53,6 +54,8 @@ import { RemoteScreenDialog } from '@/components/remote-screen';
 import { useToast } from '@/components/toast';
 import { OwnerOverview } from './owner-overview';
 import { HallMap } from './hall-map';
+import { BulkCloseDialog } from './bulk-close-dialog';
+import { PcOrderDialog } from './pc-order-dialog';
 import { pcIssues } from '@clubpass/shared';
 import { GuideBanner } from '@/lib/guide';
 import { t } from '@/i18n';
@@ -165,6 +168,7 @@ export default function HallPage() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkClose, setBulkClose] = useState(false);
   const pcs = usePcs();
   const zones = useZones();
   const sessions = useActiveSessions();
@@ -445,10 +449,24 @@ export default function HallPage() {
               {label}
             </Button>
           ))}
+          <Button size="sm" variant="danger" disabled={bulkBusy} onClick={() => setBulkClose(true)}>
+            <CircleStop className="h-4 w-4" />
+            {t('bulk.close')}
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             {t('bulk.clear')}
           </Button>
         </div>
+      )}
+
+      {bulkClose && (
+        <BulkCloseDialog
+          pcs={list.filter((p) => selected.has(p.id))}
+          sessions={byPc}
+          now={now}
+          onClose={() => setBulkClose(false)}
+          onDone={() => setSelected(new Set())}
+        />
       )}
 
       {cashFor && (
@@ -550,6 +568,7 @@ function PcCard({
   const [appsOpen, setAppsOpen] = useState(false);
   const [shotOpen, setShotOpen] = useState(false);
   const [screenOpen, setScreenOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
   const n = pc.number;
   const reserved = reservedNow(booking, now);
 
@@ -672,6 +691,14 @@ function PcCard({
       icon: paused ? Play : Pause,
       color: paused ? 'green' : 'amber',
       run: () => pauseResume.mutate(paused ? 'resume' : 'pause'),
+      show: pc.status === 'IN_USE' && !!session,
+    },
+    {
+      // Mijozga bardan buyurtma: to'lov sessiya turidan (hamyon yoki naqd)
+      label: t('hall.writeOrder'),
+      icon: ShoppingBag,
+      color: 'violet',
+      run: () => setOrderOpen(true),
       show: pc.status === 'IN_USE' && !!session,
     },
     {
@@ -990,29 +1017,29 @@ function PcCard({
           {menu && (
             <FloatingMenu anchor={menuBtn} onClose={() => setMenu(false)}>
               {visible.slice(1).map((a) => (
-                  <button
-                    key={a.label}
-                    type="button"
+                <button
+                  key={a.label}
+                  type="button"
+                  className={cn(
+                    'hover:bg-muted flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-sm',
+                    a.danger && 'text-danger',
+                  )}
+                  onClick={() => {
+                    setMenu(false);
+                    a.run();
+                  }}
+                >
+                  <span
                     className={cn(
-                      'hover:bg-muted flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-sm',
-                      a.danger && 'text-danger',
+                      'grid h-7 w-7 shrink-0 place-items-center rounded-md text-white shadow-sm',
+                      actionChip[a.color],
                     )}
-                    onClick={() => {
-                      setMenu(false);
-                      a.run();
-                    }}
                   >
-                    <span
-                      className={cn(
-                        'grid h-7 w-7 shrink-0 place-items-center rounded-md text-white shadow-sm',
-                        actionChip[a.color],
-                      )}
-                    >
-                      <a.icon className="h-4 w-4" />
-                    </span>
-                    {a.label}
-                  </button>
-                ))}
+                    <a.icon className="h-4 w-4" />
+                  </span>
+                  {a.label}
+                </button>
+              ))}
             </FloatingMenu>
           )}
         </div>
@@ -1029,6 +1056,9 @@ function PcCard({
         />
       )}
       {screenOpen && <RemoteScreenDialog pcId={pc.id} n={n} onClose={() => setScreenOpen(false)} />}
+      {orderOpen && session && (
+        <PcOrderDialog pc={pc} session={session} onClose={() => setOrderOpen(false)} />
+      )}
       {appsOpen && <PcAppsDialog pcId={pc.id} n={n} onClose={() => setAppsOpen(false)} />}
       {sessionDialog && session && (
         <SessionActionDialog

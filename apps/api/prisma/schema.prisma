@@ -160,6 +160,7 @@ model User {
   closedShifts       CashShift[]         @relation("ShiftClosedBy")
   bookings           Booking[]
   createdBookings    Booking[]           @relation("BookingCreatedBy")
+  createdOrders      Order[]             @relation("OrderCreatedBy")
   promoRedemptions   PromoRedemption[]
   chatThreads        ChatThread[]
   auditEntries       AuditLog[]
@@ -638,19 +639,23 @@ model Order {
   /// Naqd to'lov qabul qilingan smena
   shiftId      String?        @db.Uuid
   cancelReason String?
+  /// Xodim yozgan buyurtma (admin panel); null — mijoz o'zi kompyuterdan
+  createdById  String?        @db.Uuid
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  club    Club        @relation(fields: [clubId], references: [id])
-  pc      Pc          @relation(fields: [pcId], references: [id])
-  session Session?    @relation(fields: [sessionId], references: [id])
-  user    User?       @relation(fields: [userId], references: [id])
-  shift   CashShift?  @relation(fields: [shiftId], references: [id])
-  items   OrderItem[]
+  club      Club        @relation(fields: [clubId], references: [id])
+  pc        Pc          @relation(fields: [pcId], references: [id])
+  session   Session?    @relation(fields: [sessionId], references: [id])
+  user      User?       @relation(fields: [userId], references: [id])
+  createdBy User?       @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  shift     CashShift?  @relation(fields: [shiftId], references: [id])
+  items     OrderItem[]
 
   @@index([clubId, status, createdAt])
   @@index([sessionId])
   @@index([shiftId])
+  @@index([userId, createdAt])
 }
 
 model OrderItem {

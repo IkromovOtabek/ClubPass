@@ -1,14 +1,15 @@
 import { Global, Module } from '@nestjs/common';
 import { WalletModule } from '../wallet/wallet.module';
-import { OrdersController } from './orders.controller';
+import { ClubScopeService } from '../clubs/club-scope.service';
+import { MyOrdersController, OrdersController, PcOrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 
-/** Bar buyurtmalari (agent gateway ham ishlatadi). */
+/** Bar buyurtmalari: agent, admin (PC'dagi mijozga) va Mini App «Buyurtmalarim». */
 @Global()
 @Module({
   imports: [WalletModule],
-  controllers: [OrdersController],
-  providers: [OrdersService],
+  controllers: [OrdersController, PcOrdersController, MyOrdersController],
+  providers: [OrdersService, ClubScopeService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

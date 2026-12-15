@@ -169,7 +169,9 @@ public sealed record OrderView(
     string? Note,
     string? CancelReason,
     IReadOnlyList<OrderLine> Items,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    // Xodim (admin panel) yozgan; eski server yubormasa — false
+    bool ByStaff = false);
 
 public sealed record OrderItemInput(string MenuItemId, int Qty);
 

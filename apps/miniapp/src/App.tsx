@@ -6,6 +6,7 @@ import { getWebApp } from './lib/telegram';
 import { ChatPage, ChatsPage } from './pages/ChatPage';
 import { BookPage, BookingsPage } from './pages/BookingsPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { OrdersPage } from './pages/OrdersPage';
 import { HomePage } from './pages/HomePage';
 import { StartPage } from './pages/StartPage';
 import { WalletPage } from './pages/WalletPage';
@@ -43,6 +44,8 @@ function ScreenRoute() {
       return <WalletPage allowClubId={route.allowClubId} />;
     case 'history':
       return <HistoryPage />;
+    case 'orders':
+      return <OrdersPage />;
     case 'bookings':
       return <BookingsPage />;
     case 'book':

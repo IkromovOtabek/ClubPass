@@ -83,6 +83,9 @@ export function HomePage() {
         <button className="menu-item" onClick={() => navigate({ name: 'wallet' })}>
           {t('nav.wallet')} <span>›</span>
         </button>
+        <button className="menu-item" onClick={() => navigate({ name: 'orders' })}>
+          {t('nav.orders')} <span>›</span>
+        </button>
         <button className="menu-item" onClick={() => navigate({ name: 'history' })}>
           {t('nav.history')} <span>›</span>
         </button>

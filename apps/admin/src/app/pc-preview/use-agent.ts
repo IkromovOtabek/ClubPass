@@ -229,28 +229,32 @@ export function useAgent(agentKey: string, faults: FaultSim = NO_FAULTS) {
     });
     socket.on(ServerToAgentEvent.SessionStart, (raw: unknown) => {
       const p = sessionStartSchema.parse(raw);
-      patch({
-        clockOffset: Date.parse(p.serverTime) - Date.now(),
-        endedReason: undefined,
-        warningMinutes: undefined,
-        freeUnlock: false,
-        paused: false,
-        orders: [],
-        chat: [],
-        chatUnread: 0,
-        // Ekrandagi QR bekor qilingan — sessiya tugagach server yangisini yuboradi
-        qr: undefined,
-        session: {
-          id: p.sessionId,
-          payMode: p.payMode,
-          startedAt: Date.parse(p.startedAt),
-          paidUntil: Date.parse(p.paidUntil),
-          balance: p.balance,
-          totalCharged: p.totalCharged,
-          prepaidMinutes: p.prepaidMinutes,
-          pricePerMinute: p.pricePerMinute,
-          prepaidAmount: p.prepaidAmount ?? null,
-        },
+      patch((v) => {
+        // Shu sessiyaning resync'i (qayta ulanish, pauza, vaqt qo'shish) — buyurtma va chat saqlanadi
+        const same = v.session?.id === p.sessionId;
+        return {
+          clockOffset: Date.parse(p.serverTime) - Date.now(),
+          endedReason: undefined,
+          warningMinutes: undefined,
+          freeUnlock: false,
+          paused: false,
+          orders: same ? v.orders : [],
+          chat: same ? v.chat : [],
+          chatUnread: same ? v.chatUnread : 0,
+          // Ekrandagi QR bekor qilingan — sessiya tugagach server yangisini yuboradi
+          qr: undefined,
+          session: {
+            id: p.sessionId,
+            payMode: p.payMode,
+            startedAt: Date.parse(p.startedAt),
+            paidUntil: Date.parse(p.paidUntil),
+            balance: p.balance,
+            totalCharged: p.totalCharged,
+            prepaidMinutes: p.prepaidMinutes,
+            pricePerMinute: p.pricePerMinute,
+            prepaidAmount: p.prepaidAmount ?? null,
+          },
+        };
       });
     });
     socket.on(ServerToAgentEvent.SessionTick, (raw: unknown) => {

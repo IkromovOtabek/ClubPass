@@ -11,12 +11,16 @@ import {
   SessionPayMode,
   SessionStatus,
   type Prisma,
+  type Session,
 } from '@prisma/client';
 import {
   ServerToAgentEvent,
   type OrderActionInput,
+  type MyOrderView,
   type OrderCreatePayload,
+  type OrdersQuery,
   type OrderView,
+  type StaffOrderCreateInput,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
 import { ShiftsService } from '../cash/shifts.service';
@@ -35,7 +39,8 @@ const orderInclude = {
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
 /**
- * Bar buyurtmalari. Mijoz kompyuterdan (agent orqali) buyurtma beradi:
+ * Bar buyurtmalari. Mijoz kompyuterdan (agent orqali) yoki xodim admin paneldan
+ * (PC'dagi faol sessiya uchun, `createdById`) yozadi:
  * - WALLET — darhol hamyondan `ORDER_CHARGE`, bekor qilinsa `REFUND`;
  * - CASH — admin olib borganda naqd oladi va "to'landi" deb belgilaydi (joriy smenaga).
  */
@@ -61,11 +66,39 @@ export class OrdersService {
     if (input.payMethod === OrderPayMethod.WALLET && session.payMode !== SessionPayMode.WALLET) {
       throw new BadRequestException("Naqd sessiyada hamyondan to'lab bo'lmaydi");
     }
+    return this.createForSession(session, input.payMethod, input.items, input.note ?? null, null);
+  }
 
+  /**
+   * Xodim (admin panel) PC'dagi faol sessiya mijoziga buyurtma yozadi.
+   * To'lov sessiya turidan: hamyon sessiyasi — hamyondan, naqd/bepul — naqd (keyin "to'landi").
+   */
+  async createByStaff(
+    clubId: string,
+    pcId: string,
+    staffUserId: string,
+    input: StaffOrderCreateInput,
+  ): Promise<OrderView> {
+    const session = await this.prisma.session.findFirst({
+      where: { pcId, clubId, status: SessionStatus.ACTIVE },
+    });
+    if (!session) throw new ConflictException("Bu kompyuterda faol sessiya yo'q");
+    const payMethod =
+      session.payMode === SessionPayMode.WALLET ? OrderPayMethod.WALLET : OrderPayMethod.CASH;
+    return this.createForSession(session, payMethod, input.items, input.note ?? null, staffUserId);
+  }
+
+  private async createForSession(
+    session: Session,
+    payMethod: OrderPayMethod,
+    items: { menuItemId: string; qty: number }[],
+    note: string | null,
+    createdById: string | null,
+  ): Promise<OrderView> {
+    const pcId = session.pcId;
     // Bir mahsulot bir necha qatorda kelsa — qo'shiladi
     const qtyById = new Map<string, number>();
-    for (const i of input.items)
-      qtyById.set(i.menuItemId, (qtyById.get(i.menuItemId) ?? 0) + i.qty);
+    for (const i of items) qtyById.set(i.menuItemId, (qtyById.get(i.menuItemId) ?? 0) + i.qty);
     const menuItems = await this.prisma.menuItem.findMany({
       where: {
         id: { in: [...qtyById.keys()] },
@@ -96,10 +129,11 @@ export class OrdersService {
           pcId,
           sessionId: session.id,
           userId: session.userId,
-          payMethod: input.payMethod,
+          payMethod,
           total,
-          note: input.note ?? null,
-          paidAt: input.payMethod === OrderPayMethod.WALLET ? now : null,
+          note,
+          createdById,
+          paidAt: payMethod === OrderPayMethod.WALLET ? now : null,
           items: { create: lines },
         },
         include: orderInclude,
@@ -111,7 +145,7 @@ export class OrdersService {
         id,
         lines.map((l) => ({ menuItemId: l.menuItemId, qty: l.qty })),
       );
-      if (input.payMethod === OrderPayMethod.WALLET) {
+      if (payMethod === OrderPayMethod.WALLET) {
         const wallet = await tx.wallet.findUniqueOrThrow({ where: { userId: session.userId! } });
         // Avval bonus, keyin asosiy hisob
         await this.wallets.charge(
@@ -133,14 +167,37 @@ export class OrdersService {
     return this.publish(order);
   }
 
-  async list(clubId: string, status: OrderStatus | undefined, limit: number) {
+  async list(clubId: string, query: OrdersQuery) {
+    const { status, sessionId, limit } = query;
     const orders = await this.prisma.order.findMany({
-      where: { clubId, ...(status && { status }) },
+      where: { clubId, ...(status && { status }), ...(sessionId && { sessionId }) },
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: orderInclude,
     });
     return orders.map(toView);
+  }
+
+  /** Sessiya buyurtmalari (eskisi birinchi) — agent qayta ulanganda ro'yxatini tiklash uchun */
+  async forSession(sessionId: string): Promise<OrderView[]> {
+    const orders = await this.prisma.order.findMany({
+      where: { sessionId },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+      include: orderInclude,
+    });
+    return orders.map(toView);
+  }
+
+  /** Mini App «Buyurtmalarim»: mijozning barcha klublardagi buyurtmalari (yangisi birinchi). */
+  async listForUser(userId: string, limit: number): Promise<MyOrderView[]> {
+    const orders = await this.prisma.order.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      include: { ...orderInclude, club: { select: { name: true } } },
+    });
+    return orders.map((o) => ({ ...toView(o), clubName: o.club.name }));
   }
 
   async act(clubId: string, orderId: string, input: OrderActionInput): Promise<OrderView> {
@@ -261,6 +318,7 @@ function toView(o: OrderWithItems): OrderView {
     note: o.note,
     cancelReason: o.cancelReason,
     items: o.items.map((i) => ({ name: i.name, price: i.price.toString(), qty: i.qty })),
+    byStaff: o.createdById !== null,
     createdAt: o.createdAt.toISOString(),
   };
 }

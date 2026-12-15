@@ -6,6 +6,7 @@ export const qk = {
   me: ['me'] as const,
   session: ['me', 'session'] as const,
   history: ['me', 'sessions'] as const,
+  orders: ['me', 'orders'] as const,
   ledger: ['me', 'ledger'] as const,
   paymentOptions: ['me', 'payments', 'options'] as const,
   bookings: ['me', 'bookings'] as const,

@@ -352,6 +352,8 @@ export const orderViewSchema = z.object({
   note: z.string().nullable(),
   cancelReason: z.string().nullable(),
   items: z.array(z.object({ name: z.string(), price: money, qty: z.number().int() })),
+  /** Xodim (admin panel) yozgan; false — mijoz o'zi kompyuterdan */
+  byStaff: z.boolean(),
   createdAt: isoDate,
 });
 export type OrderView = z.infer<typeof orderViewSchema>;
@@ -443,6 +445,17 @@ export const orderCreateSchema = z.object({
   note: z.string().trim().max(200).nullish(),
 });
 export type OrderCreatePayload = z.infer<typeof orderCreateSchema>;
+
+/**
+ * Admin: PC'dagi faol sessiya mijoziga buyurtma (`POST clubs/:clubId/pcs/:pcId/orders`).
+ * To'lov sessiya turidan: hamyon sessiyasi — hamyondan, naqd/bepul — naqd (keyin "to'landi").
+ */
+export const staffOrderCreateSchema = orderCreateSchema.pick({ items: true, note: true });
+export type StaffOrderCreateInput = z.infer<typeof staffOrderCreateSchema>;
+
+/** Mini App «Buyurtmalarim»: klub nomi bilan */
+export const myOrderSchema = orderViewSchema.extend({ clubName: z.string() });
+export type MyOrderView = z.infer<typeof myOrderSchema>;
 
 // --- Server → Admin ---
 export const pcStatusSchema = z.object({

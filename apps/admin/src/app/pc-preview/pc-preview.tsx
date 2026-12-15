@@ -1199,6 +1199,12 @@ function TabButton({
   );
 }
 
+/** Buyurtma vaqti (kompyuter soati bo'yicha) */
+function hhmm(iso: string): string {
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
 function MyOrders({ view }: { view: AgentView }) {
   if (view.orders.length === 0) {
     return <div className="py-8 text-center text-white/45">{t('pcsim.noOrders')}</div>;
@@ -1224,6 +1230,13 @@ function MyOrders({ view }: { view: AgentView }) {
           </div>
           <div className="mt-1 truncate text-xs text-white/55">
             {o.items.map((it) => `${it.name} ×${it.qty}`).join(', ')}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-white/40">
+            <span className="tabular-nums">{hhmm(o.createdAt)}</span>
+            {o.byStaff && <span className="text-violet-300/80">{t('pcsim.byStaff')}</span>}
+            {o.payMethod === 'CASH' && !o.paid && o.status !== 'CANCELLED' && (
+              <span className="text-amber-300/80">{t('pcsim.cashDue')}</span>
+            )}
           </div>
         </div>
       ))}

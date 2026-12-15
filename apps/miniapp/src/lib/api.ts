@@ -61,6 +61,21 @@ export interface Me {
   birthDate: string | null;
 }
 
+/** «Buyurtmalarim»: bar buyurtmasi (mijoz o'zi yoki xodim yozgan) */
+export interface MyOrderDto {
+  id: string;
+  clubName: string;
+  pcNumber: number;
+  status: 'NEW' | 'ACCEPTED' | 'DELIVERED' | 'CANCELLED';
+  payMethod: 'WALLET' | 'CASH';
+  total: string;
+  paid: boolean;
+  note: string | null;
+  byStaff: boolean;
+  items: { name: string; price: string; qty: number }[];
+  createdAt: string;
+}
+
 export interface SessionDto {
   id: string;
   status: 'ACTIVE' | 'ENDED' | 'FORCE_ENDED';
@@ -189,6 +204,7 @@ export const endpoints = {
   me: () => api<Me>('/me'),
   activeSession: () => api<{ session: SessionDto | null }>('/me/session'),
   history: (limit = 30) => api<SessionDto[]>('/me/sessions?limit=' + limit),
+  myOrders: (limit = 30) => api<MyOrderDto[]>('/me/orders?limit=' + limit),
   ledger: (cursor?: string) =>
     api<{ items: LedgerEntryDto[]; nextCursor: string | null }>(
       '/me/wallet/ledger?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),

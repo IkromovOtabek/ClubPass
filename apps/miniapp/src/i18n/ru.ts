@@ -13,7 +13,14 @@ export const ru: Dictionary = {
     currency: 'сум',
   },
   lang: { label: 'Язык', uz: 'O‘zbekcha', ru: 'Русский' },
-  nav: { home: 'Главная', wallet: 'Кошелёк', history: 'История', bookings: 'Брони', chat: 'Чат' },
+  nav: {
+    home: 'Главная',
+    wallet: 'Кошелёк',
+    history: 'История',
+    orders: 'Мои заказы',
+    bookings: 'Брони',
+    chat: 'Чат',
+  },
   home: {
     hello: 'Привет, {name}!',
     balance: 'Баланс',
@@ -176,6 +183,20 @@ export const ru: Dictionary = {
     you: 'Вы',
     call: 'Вызван администратор',
     hint: 'Ответ придёт сюда и в Telegram-бот.',
+  },
+  orders: {
+    title: 'Мои заказы',
+    empty: 'Заказов пока нет',
+    byStaff: 'Оформил администратор',
+    wallet: 'Оплачено с кошелька',
+    cashPaid: 'Оплачено наличными',
+    cashDue: 'Оплата наличными',
+    status: {
+      NEW: 'Новый',
+      ACCEPTED: 'Готовится',
+      DELIVERED: 'Доставлен',
+      CANCELLED: 'Отменён',
+    },
   },
   history: {
     title: 'История сеансов',

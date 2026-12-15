@@ -206,7 +206,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (o.clubId !== clubId) return;
       void qc.invalidateQueries({ queryKey: clubKey(clubId, 'orders') });
       if (o.payMethod === 'CASH') void qc.invalidateQueries({ queryKey: clubKey(clubId, 'shift') });
-      if (o.status === 'NEW' && !seenOrders.current.has(o.id)) {
+      // Xodimning o'zi yozgan buyurtmasi uchun "yangi buyurtma" xabari kerak emas
+      if (o.status === 'NEW' && !o.byStaff && !seenOrders.current.has(o.id)) {
         seenOrders.current.add(o.id);
         toast(t('orders.newAlert', { n: o.pcNumber }), 'info');
         pushFeed(clubId, 'order', t('orders.newAlert', { n: o.pcNumber }));

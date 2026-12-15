@@ -15,6 +15,7 @@ export const uz = {
     home: 'Bosh sahifa',
     wallet: 'Hamyon',
     history: 'Tarix',
+    orders: 'Buyurtmalarim',
     bookings: 'Bronlar',
     chat: 'Chat',
   },
@@ -181,6 +182,20 @@ export const uz = {
     you: 'Siz',
     call: 'Administrator chaqirildi',
     hint: 'Javob shu yerda va Telegram bot orqali keladi.',
+  },
+  orders: {
+    title: 'Buyurtmalarim',
+    empty: 'Hali buyurtmalar yo‘q',
+    byStaff: 'Administrator yozdi',
+    wallet: 'Hamyondan to‘langan',
+    cashPaid: 'Naqd to‘langan',
+    cashDue: 'Naqd to‘lanadi',
+    status: {
+      NEW: 'Yangi',
+      ACCEPTED: 'Tayyorlanmoqda',
+      DELIVERED: 'Yetkazildi',
+      CANCELLED: 'Bekor qilindi',
+    },
   },
   history: {
     title: 'Sessiyalar tarixi',

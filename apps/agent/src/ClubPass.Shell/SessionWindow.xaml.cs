@@ -972,10 +972,23 @@ public partial class SessionWindow : Window
                 Foreground = (Brush)FindResource(cancelled ? "Muted" : "Text"),
                 Margin = new Thickness(0, 3, 0, 0),
             });
+            // Vaqt · "administrator yozdi" · naqd to'lanadi
+            var meta = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
+            meta.Children.Add(new TextBlock
+            {
+                Text = o.CreatedAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture),
+                FontSize = 11,
+                Foreground = (Brush)FindResource("Muted"),
+            });
+            if (o.ByStaff)
+            {
+                meta.Children.Add(new TextBlock { Text = " · " + Texts.Get("order.byStaff"), FontSize = 11, Foreground = (Brush)FindResource("Accent") });
+            }
             if (o.PayMethod == PayMode.Cash && !o.Paid && !cancelled)
             {
-                body.Children.Add(new TextBlock { Text = Texts.Get("order.cashDue"), FontSize = 11, Foreground = (Brush)FindResource("Warn") });
+                meta.Children.Add(new TextBlock { Text = " · " + Texts.Get("order.cashDue"), FontSize = 11, Foreground = (Brush)FindResource("Warn") });
             }
+            body.Children.Add(meta);
             OrdersList.Children.Add(new Border
             {
                 Child = body,
