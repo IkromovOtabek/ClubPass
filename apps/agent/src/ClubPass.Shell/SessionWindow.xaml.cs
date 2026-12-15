@@ -62,6 +62,7 @@ public partial class SessionWindow : Window
     {
         InitializeComponent();
         SizeChanged += (_, _) => PlaceInCorner();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PlaceInCorner);
         // Texnik rejimda Pusk panelidagi tugma bosildi — panel eski joyida qaytadi
         StateChanged += (_, _) =>
         {

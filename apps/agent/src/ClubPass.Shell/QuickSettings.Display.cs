@@ -10,6 +10,7 @@ namespace ClubPass.Shell;
 internal static partial class QuickSettings
 {
     private const int EnumCurrentSettings = -1;
+    private const int EnumRegistrySettings = -2;
     private const uint DmBitsPerPel = 0x40000;
     private const uint DmPelsWidth = 0x80000;
     private const uint DmPelsHeight = 0x100000;
@@ -21,6 +22,54 @@ internal static partial class QuickSettings
     private const int MinWidth = 1024;
 
     private static DisplayMode? _origDisplay;
+    /// <summary>Mijoz panelda tanlagan rejim (sessiya oxirigacha); null — Windows'dagi saqlangan rejim</summary>
+    private static volatile DisplayMode? _chosenDisplay;
+
+    /// <summary>Mijoz ekrani uchun kutilgan rejim: panelda tanlangan, bo'lmasa Windows ro'yxatidagi</summary>
+    private static DisplayMode? DesktopDisplay()
+    {
+        if (_chosenDisplay is { } c) return c;
+        var dm = NewDevMode();
+        if (!EnumDisplaySettings(null, EnumRegistrySettings, ref dm) || dm.PelsWidth == 0 || dm.PelsHeight == 0) return null;
+        var mode = new DisplayMode((int)dm.PelsWidth, (int)dm.PelsHeight, (int)dm.DisplayFrequency, (int)dm.BitsPerPel);
+        if (mode.Hz <= 1)
+        {
+            // "uskuna standarti" — shu o'lchamning eng yuqori chastotasi
+            var hz = DisplayModes().Where(m => m.Width == mode.Width && m.Height == mode.Height).Select(m => m.Hz).DefaultIfEmpty(60).Max();
+            mode = mode with { Hz = hz };
+        }
+        return mode.Bpp <= 0 ? mode with { Bpp = 32 } : mode;
+    }
+
+    /// <summary>Ekran o'yin qoldirgan rejimdami (o'lcham yoki rang chuqurligi ish stolinikidan farq qiladi)</summary>
+    public static bool NeedsDesktopDisplay()
+    {
+        try
+        {
+            return DesktopDisplay() is { } d && CurrentDisplay() is { } c
+                && (c.Width != d.Width || c.Height != d.Height || c.Bpp != d.Bpp);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Win+D: o'yin yig'ilgach ekran 800×600 kabi rejimda qolgan bo'lsa ish stoli rejimiga qaytarish
+    /// (o'yinga qaytilganda u rejimni o'zi qayta o'rnatadi). Fon oqimidan chaqiriladi.
+    /// </summary>
+    public static void RestoreDesktopDisplay()
+    {
+        try
+        {
+            if (NeedsDesktopDisplay() && DesktopDisplay() is { } d) ChangeDisplay(d);
+        }
+        catch (Exception)
+        {
+            // drayver rad etdi — oyna baribir hozirgi o'lchamni qoplaydi
+        }
+    }
 
     /// <summary>Hozirgi rejim (asosiy monitor) yoki null</summary>
     public static DisplayMode? CurrentDisplay()
@@ -94,7 +143,9 @@ internal static partial class QuickSettings
     private static bool ApplyDisplay(DisplayMode mode)
     {
         _origDisplay ??= CurrentDisplay();
-        return ChangeDisplay(mode);
+        if (!ChangeDisplay(mode)) return false;
+        _chosenDisplay = mode;
+        return true;
     }
 
     private static bool ChangeDisplay(DisplayMode mode)
@@ -122,6 +173,7 @@ internal static partial class QuickSettings
     {
         if (_origDisplay is { } o && CurrentDisplay() != o) ChangeDisplay(o);
         _origDisplay = null;
+        _chosenDisplay = null;
     }
 
     private static DevMode NewDevMode() => new() { Size = (ushort)Marshal.SizeOf<DevMode>() };

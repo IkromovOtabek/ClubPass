@@ -56,7 +56,7 @@ internal static class OpenWindows
     {
         if (!IsWindow(h)) return;
         AllowSetForegroundWindow(-1); // ASFW_ANY
-        if (IsIconic(h)) ShowWindow(h, SwRestore);
+        if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
         SetForegroundWindow(h);
     }
 
@@ -154,7 +154,7 @@ internal static class OpenWindows
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+    private static extern bool ShowWindowAsync(IntPtr hWnd, int cmd);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

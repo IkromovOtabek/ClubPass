@@ -51,6 +51,8 @@ public partial class LauncherWindow : Window
         running.Tick += (_, _) => RefreshRunning();
         running.Start();
         Activated += (_, _) => RefreshRunning();
+        // O'yin ekran o'lchamini o'zgartirsa/qaytarsa — mijoz ekrani yangi o'lchamni to'liq qoplasin
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(Cover);
     }
 
     private string _runningKey = "";
@@ -722,7 +724,7 @@ public partial class LauncherWindow : Window
                     if (path is not null && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase))
                         continue;
                     AllowSetForegroundWindow(-1);
-                    if (IsIconic(h)) ShowWindow(h, SwRestore);
+                    if (IsIconic(h)) ShowWindowAsync(h, SwRestore);
                     SetForegroundWindow(h);
                     return true;
                 }
@@ -739,20 +741,47 @@ public partial class LauncherWindow : Window
         return false;
     }
 
+    private bool _showingDesktop;
+
     /// <summary>
     /// Win+D: old plandagi begona oynani (o'yin) yig'adi va mijoz ekranini ko'rsatadi.
-    /// O'yin yopilmaydi — kartasini bosganda unga qaytiladi.
+    /// O'yin yopilmaydi — kartasini bosganda unga qaytiladi. Hammasi fon oqimida va
+    /// ShowWindowAsync bilan: o'yin xabar tsikli band/qotgan bo'lsa ham UI oqimi kutib qolmaydi.
+    /// Eski o'yinlar ekranni (masalan 800×600) o'zgartirib, yig'ilganda qaytarmaydi — mijoz
+    /// ekrani kesilib chiqmasligi uchun rejim ish stoli o'lchamiga qaytariladi, oyna qayta qoplanadi.
     /// </summary>
     public void ShowDesktop()
     {
-        if (!IsVisible) return;
+        if (!IsVisible || _showingDesktop) return;
+        _showingDesktop = true;
         var fg = GetForegroundWindow();
-        if (fg != IntPtr.Zero)
+        var self = (uint)Environment.ProcessId;
+        Task.Run(() =>
         {
-            _ = GetWindowThreadProcessId(fg, out var pid);
-            if (pid != (uint)Environment.ProcessId) ShowWindow(fg, SwMinimize);
-        }
-        Activate();
+            try
+            {
+                if (fg != IntPtr.Zero && GetWindowThreadProcessId(fg, out var pid) != 0 && pid != self)
+                {
+                    ShowWindowAsync(fg, SwMinimize);
+                    // To'laekran o'yin rejimni o'zi qaytarishi uchun qisqa kutish (~1 s)
+                    for (var i = 0; i < 10 && QuickSettings.NeedsDesktopDisplay(); i++) Thread.Sleep(100);
+                }
+                QuickSettings.RestoreDesktopDisplay();
+            }
+            catch (Exception)
+            {
+                // oyna yo'qolgan / drayver javob bermadi — baribir mijoz ekraniga qaytamiz
+            }
+            finally
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    _showingDesktop = false;
+                    Cover();
+                    Activate();
+                });
+            }
+        });
     }
 
     private const int SwRestore = 9, SwMinimize = 6;
@@ -765,7 +794,7 @@ public partial class LauncherWindow : Window
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static partial bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    private static partial bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
