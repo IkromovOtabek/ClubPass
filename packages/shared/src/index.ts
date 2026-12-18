@@ -6,6 +6,7 @@ export * from './cameras';
 export * from './chat';
 export * from './enrollment';
 export * from './format';
+export * from './game-cover';
 export * from './game-path';
 export * from './health';
 export * from './launch-args';

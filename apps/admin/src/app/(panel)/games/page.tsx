@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUp,
@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, errorText } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { useToast } from '@/components/toast';
 import { useClubMutation, useGames, usePcs } from '@/lib/queries';
@@ -24,6 +24,7 @@ import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
 import {
   GAME_ICON_TINY_PX,
+  MAX_GAME_ICON_UPLOAD_BYTES,
   fixLaunchArgs,
   isGamePath,
   suggestGameGroup,
@@ -460,28 +461,24 @@ function GameDialog({
   const [browseOpen, setBrowseOpen] = useState(false);
   const [args, setArgs] = useState(game?.args ?? '');
   const [iconUrl, setIconUrl] = useState(game?.iconUrl ?? '');
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const [iconError, setIconError] = useState<string | null>(null);
+  const iconFilePreview = useMemo(
+    () => (iconFile ? URL.createObjectURL(iconFile) : null),
+    [iconFile],
+  );
+  useEffect(
+    () => () => {
+      if (iconFilePreview) URL.revokeObjectURL(iconFilePreview);
+    },
+    [iconFilePreview],
+  );
   const [sortOrder, setSortOrder] = useState(String(game?.sortOrder ?? 0));
   const exeOk = isGamePath(exePath);
   const fixedArgs = fixLaunchArgs(exePath, args);
   const valid = name.trim().length > 0 && exeOk;
 
-  const save = useClubMutation<void>(
-    () => ({
-      path: game ? `/games/${game.id}` : '/games',
-      method: game ? 'PATCH' : 'POST',
-      body: {
-        name: name.trim(),
-        exePath: exePath.trim(),
-        args: args.trim() || null,
-        iconUrl: iconUrl.trim() || null,
-        groupName: groupName.trim() || null,
-        sortOrder: Number(sortOrder) || 0,
-      },
-    }),
-    { invalidate: ['games'], success: t('common.saved'), onSuccess: onClose },
-  );
-
-  // Fayl yuklash faqat mavjud o'yin uchun (yangi o'yinda avval saqlab, keyin rasm yuklanadi)
+  // Mavjud o'yinda rasm tanlanishi bilan yuklanadi; yangisida — saqlashda (id paydo bo'lgach)
   const uploadIcon = useClubMutation<File, Game>(
     (file) => {
       const form = new FormData();
@@ -494,7 +491,77 @@ function GameDialog({
       onSuccess: (g) => setIconUrl(g.iconUrl ?? ''),
     },
   );
-  const iconPreview = assetSrc(iconUrl);
+  const uploadNewIcon = useClubMutation<{ id: string; file: File }, Game>(
+    ({ id, file }) => {
+      const form = new FormData();
+      form.append('file', file);
+      return { path: `/games/${id}/icon`, body: form };
+    },
+    {
+      invalidate: ['games'],
+      success: t('games.iconUploaded'),
+      onSuccess: () => onClose(),
+      onError: () => onClose(),
+    },
+  );
+  const iconUploading = uploadIcon.isPending || uploadNewIcon.isPending;
+  const save = useClubMutation<void, Game>(
+    () => ({
+      path: game ? `/games/${game.id}` : '/games',
+      method: game ? 'PATCH' : 'POST',
+      body: {
+        name: name.trim(),
+        exePath: exePath.trim(),
+        args: args.trim() || null,
+        iconUrl: iconUrl.trim() || null,
+        groupName: groupName.trim() || null,
+        sortOrder: Number(sortOrder) || 0,
+      },
+    }),
+    {
+      invalidate: ['games'],
+      success: !game && iconFile ? undefined : t('common.saved'),
+      onSuccess: (saved) => {
+        if (!game && iconFile) uploadNewIcon.mutate({ id: saved.id, file: iconFile });
+        else onClose();
+      },
+    },
+  );
+
+  const iconPreview = iconFilePreview ?? assetSrc(iconUrl);
+  const chooseIcon = (f: File | null) => {
+    if (!f) return;
+    uploadIcon.reset();
+    setIconError(null);
+    const typeOk = f.type
+      ? [
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp',
+          'image/gif',
+          'image/bmp',
+          'image/tiff',
+        ].includes(f.type)
+      : /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name);
+    if (!typeOk) {
+      setIconError(t('games.iconBadType'));
+      return;
+    }
+    if (f.size > MAX_GAME_ICON_UPLOAD_BYTES) {
+      setIconError(t('games.iconTooBig'));
+      return;
+    }
+    if (game) uploadIcon.mutate(f);
+    else setIconFile(f);
+  };
+  const clearIcon = () => {
+    uploadIcon.reset();
+    setIconError(null);
+    setIconFile(null);
+    setIconUrl('');
+  };
+  const iconUploadError = iconError ?? (uploadIcon.error ? errorText(uploadIcon.error) : null);
   // Dastur ikonkasi o'lchamidagi rasm kartada xira chiqadi — ogohlantiramiz
   const [iconSize, setIconSize] = useState<{ src: string; w: number; h: number } | null>(null);
   const tinyIcon =
@@ -513,7 +580,11 @@ function GameDialog({
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button
+            disabled={!valid}
+            loading={save.isPending || uploadNewIcon.isPending}
+            onClick={() => save.mutate()}
+          >
             {t('common.save')}
           </Button>
         </>
@@ -574,8 +645,8 @@ function GameDialog({
             onChange={(e) => setArgs(e.target.value)}
           />
         </Field>
-        <Field label={t('games.icon')} hint={game ? t('games.iconHint') : undefined}>
-          <div className="flex items-center gap-3">
+        <Field label={t('games.icon')} hint={t('games.iconHint')}>
+          <div className="flex items-start gap-3">
             {iconPreview ? (
               <img
                 src={iconPreview}
@@ -594,7 +665,7 @@ function GameDialog({
                 🎮
               </div>
             )}
-            {game ? (
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   id="game-icon-file"
@@ -602,9 +673,9 @@ function GameDialog({
                   accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff"
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) uploadIcon.mutate(f);
+                    const f = e.target.files?.[0] ?? null;
                     e.target.value = '';
+                    chooseIcon(f);
                   }}
                 />
                 <Button
@@ -612,19 +683,39 @@ function GameDialog({
                   variant="outline"
                   size="sm"
                   loading={uploadIcon.isPending}
+                  disabled={iconUploading || save.isPending}
                   onClick={() => document.getElementById('game-icon-file')?.click()}
                 >
                   {t('games.iconUpload')}
                 </Button>
-                {iconUrl && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setIconUrl('')}>
+                {iconPreview && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={iconUploading || save.isPending}
+                    onClick={clearIcon}
+                  >
                     {t('games.iconClear')}
                   </Button>
                 )}
               </div>
-            ) : (
-              <p className="text-muted-foreground text-xs">{t('games.iconUploadHint')}</p>
-            )}
+              {!game && !iconFile && (
+                <p className="text-muted-foreground text-xs">{t('games.iconUploadHint')}</p>
+              )}
+              {iconUploading && (
+                <p className="text-muted-foreground flex items-center gap-2 text-xs">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  {t('games.iconUploading')}
+                </p>
+              )}
+              {!iconUploading && iconUploadError && (
+                <p className="text-danger text-xs">{iconUploadError}</p>
+              )}
+              {!iconUploading && !iconUploadError && uploadIcon.isSuccess && (
+                <p className="text-success text-xs">{t('games.iconUploaded')}</p>
+              )}
+            </div>
           </div>
           {tinyIcon && (
             <p className="text-warning-foreground bg-warning/15 rounded-lg px-3 py-2 text-xs">

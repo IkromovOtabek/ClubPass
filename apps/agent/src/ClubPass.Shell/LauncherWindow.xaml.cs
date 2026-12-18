@@ -519,11 +519,12 @@ public partial class LauncherWindow : Window
     }
 
     /// <summary>
-    /// Karta rasmi: tik rasm kartani to'liq qoplaydi; nisbati juda farq qilsa (gorizontal banner,
-    /// kvadrat logo) — rasm butunligicha ko'rinadi, atrofi o'sha rasmning xira nusxasi bilan to'ladi.
+    /// Karta rasmi: nisbati kartaga mos rasm kartani to'liq qoplaydi; mos kelmasa (2:3 muqova,
+    /// gorizontal banner, kvadrat logo) — rasm butunligicha ko'rinadi, atrofi xira nusxa bilan
+    /// to'ladi (`gameCoverNeedsContain` — shared bilan bir xil).
     /// Rasm bo'lsa gamepad belgisi chizilmaydi.
     /// </summary>
-    private static void AddCover(Grid content, UIElement placeholder, BitmapImage bmp)
+    private static void AddCover(Grid content, UIElement placeholder, BitmapImage bmp, double cardRatio)
     {
         var fill = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
         var fit = new Image { Source = bmp, Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
@@ -540,8 +541,7 @@ public partial class LauncherWindow : Window
         {
             if (bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0) return;
             var ratio = (double)bmp.PixelWidth / bmp.PixelHeight;
-            // Karta 0.67–0.8 (shablonga qarab); 2:3 muqova ham qoplanadi
-            if (ratio is >= 0.55 and <= 1.0) return;
+            if (cardRatio <= 0 || Math.Abs(ratio / cardRatio - 1) <= 0.08) return;
             fill.Effect = new BlurEffect { Radius = 24 };
             fill.Opacity = 0.6;
             fit.Visibility = Visibility.Visible;
@@ -572,7 +572,7 @@ public partial class LauncherWindow : Window
         {
             try
             {
-                AddCover(content, placeholder, new BitmapImage(iconUri));
+                AddCover(content, placeholder, new BitmapImage(iconUri), spec.TileRatio);
             }
             catch (Exception)
             {

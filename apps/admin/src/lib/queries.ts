@@ -148,6 +148,7 @@ export function useClubMutation<TVars, TResult = unknown>(
     invalidate?: string[];
     success?: string | ((r: TResult, v: TVars) => string | null);
     onSuccess?: (r: TResult, v: TVars) => void;
+    onError?: (err: unknown, v: TVars) => void;
   } = {},
 ) {
   const { club, base } = useClub();
@@ -166,6 +167,9 @@ export function useClubMutation<TVars, TResult = unknown>(
       if (msg) toast(msg);
       opts.onSuccess?.(r, v);
     },
-    onError: (err) => toast(errorText(err), 'error'),
+    onError: (err, v) => {
+      toast(errorText(err), 'error');
+      opts.onError?.(err, v);
+    },
   });
 }

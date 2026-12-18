@@ -300,7 +300,11 @@ export const uz = {
     'JPG, PNG, WEBP, GIF, BMP yoki TIFF, 15 MB gacha. Eng yaxshisi — tik rasm (2:3, masalan 1200×1800). Rasm bo‘lmasa — Steam’dan, AI bilan yoki neon muqova avtomatik qo‘yiladi.',
   'games.iconUpload': 'Rasm yuklash',
   'games.iconUploaded': 'Rasm yuklandi',
-  'games.iconUploadHint': 'Fayl yuklash uchun avval o‘yinni saqlang, so‘ng tahrirlashda yuklang.',
+  'games.iconUploading': 'Rasm yuklanmoqda...',
+  'games.iconUploadHint':
+    'Rasm tanlang — yangi o‘yinda u saqlash bilan birga yuklanadi, mavjudida darhol almashtiriladi.',
+  'games.iconTooBig': 'Rasm 15 MB dan katta bo‘lmasin',
+  'games.iconBadType': 'Faqat JPG, PNG, WEBP, GIF, BMP yoki TIFF rasm yuklang',
   'games.iconTiny':
     'Rasm juda kichik ({w}×{h}) — bu dastur ikonkasi, kompyuter ekranida xira chiqadi. Kamida {min} px muqova yuklang; aks holda rasmlar agenti uni topilgan muqovaga almashtiradi.',
   'games.iconClear': 'Olib tashlash',

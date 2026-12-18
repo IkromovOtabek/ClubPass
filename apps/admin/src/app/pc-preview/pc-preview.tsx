@@ -27,7 +27,13 @@ import {
 import { formatElapsed, formatSum } from '@/lib/money';
 import { pcBackgroundStyle } from '@/lib/pc-backgrounds';
 import { ARENA_CLIP, pcThemeVars } from '@/lib/pc-themes';
-import { pcThemeOf, pcThemeOptionsOf, resolvePcTheme, type PcThemeSpec } from '@clubpass/shared';
+import {
+  gameCoverNeedsContain,
+  pcThemeOf,
+  pcThemeOptionsOf,
+  resolvePcTheme,
+  type PcThemeSpec,
+} from '@clubpass/shared';
 import { assetSrc } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 import { t, tMaybe } from '@/i18n';
@@ -681,10 +687,11 @@ function Desktop({
 }
 
 /**
- * Karta rasmi (Windows agentidagi `AddCover` bilan bir xil): tik rasm kartani qoplaydi;
- * nisbati juda farq qilsa (banner, kvadrat logo) — butunligicha, atrofi xira nusxa bilan.
+ * Karta rasmi (Windows agentidagi `AddCover` bilan bir xil): nisbati kartaga mos rasm
+ * kartani to'liq qoplaydi; mos kelmasa (2:3 muqova, banner, kvadrat logo) — butunligicha,
+ * atrofi xira nusxa bilan to'ladi.
  */
-function GameCover({ src }: { src: string }) {
+function GameCover({ src, ratio: cardRatio }: { src: string; ratio: number }) {
   const [fit, setFit] = useState(false);
   const zoom = 'transition-transform duration-200 group-hover:scale-105';
   return (
@@ -694,8 +701,7 @@ function GameCover({ src }: { src: string }) {
         alt=""
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          const ratio = h > 0 ? w / h : 0;
-          setFit(ratio > 0 && (ratio < 0.55 || ratio > 1));
+          setFit(gameCoverNeedsContain(cardRatio, h > 0 ? w / h : 0));
         }}
         className={cn(
           'absolute inset-0 h-full w-full object-cover',
@@ -750,7 +756,7 @@ function GameTile({
       )}
     >
       {icon ? (
-        <GameCover src={icon} />
+        <GameCover src={icon} ratio={ratio} />
       ) : (
         <Gamepad2
           className={cn(
