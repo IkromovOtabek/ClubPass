@@ -145,7 +145,7 @@ export class GamesController {
     @Param('clubId', ParseUUIDPipe) clubId: string,
     @Body(new ZodValidationPipe(gamesSyncSchema)) body: GamesSyncInput,
   ) {
-    const { added, removed } = await this.prisma.$transaction(async (tx) => {
+    const { added, updated, removed } = await this.prisma.$transaction(async (tx) => {
       const gone = await tx.game.findMany({
         where: { clubId, id: { in: body.removeIds } },
         select: { id: true, iconUrl: true },
@@ -163,8 +163,19 @@ export class GamesController {
       }
       const existing = await tx.game.findMany({
         where: { clubId },
-        select: { name: true, exePath: true, sortOrder: true },
+        select: { id: true, name: true, exePath: true, sortOrder: true },
       });
+      const byId = new Map(existing.map((g) => [g.id, g]));
+      const norm = (v: string) => v.trim().toLowerCase();
+      let updated = 0;
+      for (const u of body.updates ?? []) {
+        const cur = byId.get(u.id);
+        if (!cur || norm(cur.exePath) === norm(u.exePath)) continue;
+        if (existing.some((g) => g.id !== u.id && norm(g.exePath) === norm(u.exePath))) continue;
+        await tx.game.updateMany({ where: { id: u.id, clubId }, data: { exePath: u.exePath } });
+        cur.exePath = u.exePath;
+        updated++;
+      }
       const fresh = newGamesFrom(body.add, existing);
       let order = existing.reduce((m, g) => Math.max(m, g.sortOrder), 0);
       const res = fresh.length
@@ -180,15 +191,15 @@ export class GamesController {
             skipDuplicates: true,
           })
         : { count: 0 };
-      return { added: res.count, removed: gone.length };
+      return { added: res.count, updated, removed: gone.length };
     });
-    if (added || removed) this.catalog.changed(clubId);
+    if (added || updated || removed) this.catalog.changed(clubId);
     if (added) {
       // Rasmlar darhol ko'rinsin: muqovalarni kutamiz, uzoq cho'zilsa qolgani fonda tugaydi
       const fill = this.icons.fillMissing(clubId).catch(() => 0);
       await Promise.race([fill, new Promise((r) => setTimeout(r, SYNC_COVER_WAIT_MS).unref())]);
     }
-    return { added, removed };
+    return { added, updated, removed };
   }
 
   @Patch(':gameId')

@@ -19,7 +19,7 @@ internal static class GameScanner
         "unins", "uninstall", "setup", "vcredist", "vc_redist", "dxsetup", "dxwebsetup",
         "directx", "dotnet", "crashhandler", "crashreport", "crashpad", "redist",
         "cefprocess", "subprocess", "notification_helper", "touchup", "handler",
-        "updater", "update", "report", "diagnostic", "benchmark",
+        "updater", "update", "report", "diagnostic", "benchmark", "steambackup",
         "worldedit", "crack", "keygen", "activation", "activator", "patch", "cleanup",
         "config", "settings", "editor", "server", "dedicated", "install",
     };

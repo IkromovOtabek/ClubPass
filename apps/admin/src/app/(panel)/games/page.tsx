@@ -1,15 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Gamepad2, Search, ImagePlus, RefreshCw } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowUp,
+  File,
+  Folder,
+  FolderOpen,
+  Gamepad2,
+  HardDrive,
+  ImagePlus,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { api } from '@/lib/api';
 import { clubKey, useClub } from '@/lib/club';
 import { useToast } from '@/components/toast';
 import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
-import { GAME_ICON_TINY_PX, fixLaunchArgs, isGamePath, suggestGameGroup } from '@clubpass/shared';
+import {
+  GAME_ICON_TINY_PX,
+  fixLaunchArgs,
+  isGamePath,
+  suggestGameGroup,
+  type PcFileEntry,
+  type PcFileListResultPayload,
+} from '@clubpass/shared';
 
 /** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
 type ScannedGame = { name: string; exePath: string; source?: string | null; args?: string | null };
@@ -183,11 +203,20 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
   const key = (s: string) => s.trim().toLowerCase();
   const existingNames = new Set(existing.map((g) => key(g.name)));
   const existingPaths = new Set(existing.map((g) => key(g.exePath)));
+  const existingByName = new Map(existing.map((g) => [key(g.name), g]));
 
-  // Skaner natijasi: katalogda yo'q yangilari va kompyuterda topilmagan katalog o'yinlari
+  // Skaner natijasi: katalogda yo'q yangilari, yo'li o'zgarganlari va topilmaganlari
   const fresh = (found ?? [])
     .map((g, i) => ({ g, i }))
     .filter(({ g }) => !existingNames.has(key(g.name)) && !existingPaths.has(key(g.exePath)));
+  const updates = (found ?? [])
+    .map((g, i) => ({ g, i }))
+    .flatMap(({ g, i }) => {
+      const same = existingByName.get(key(g.name));
+      if (!same || !EXE_OK(g.exePath) || key(same.exePath) === key(g.exePath)) return [];
+      if (existingPaths.has(key(g.exePath))) return [];
+      return [{ game: same, exePath: g.exePath.trim(), i }];
+    });
   const foundNames = new Set((found ?? []).map((g) => key(g.name)));
   const foundPaths = new Set((found ?? []).map((g) => key(g.exePath)));
   // Bo'sh javobda hech narsa o'chirilmaydi (skaner ishlamagan bo'lishi mumkin)
@@ -212,9 +241,12 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
   );
 
   const toAdd = fresh.filter(({ g, i }) => picked[i] && EXE_OK(g.exePath)).map(({ g }) => g);
+  const toUpdate = updates
+    .filter(({ i }) => picked[i])
+    .map(({ game, exePath }) => ({ id: game.id, exePath }));
   const toRemove = missing.filter((g) => drop[g.id] !== false);
 
-  const sync = useClubMutation<void, { added: number; removed: number }>(
+  const sync = useClubMutation<void, { added: number; updated: number; removed: number }>(
     () => ({
       path: '/games/sync',
       body: {
@@ -224,6 +256,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
           args: g.args?.trim() || null,
           groupName: suggestGameGroup(g.exePath),
         })),
+        updates: toUpdate,
         removeIds: toRemove.map((g) => g.id),
       },
     }),
@@ -233,6 +266,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
         toast(
           t('games.syncDone')
             .replace('{added}', String(r.added))
+            .replace('{updated}', String(r.updated))
             .replace('{removed}', String(r.removed)),
         );
         onClose();
@@ -240,7 +274,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
     },
   );
 
-  const changes = toAdd.length + toRemove.length;
+  const changes = toAdd.length + toUpdate.length + toRemove.length;
 
   return (
     <Dialog
@@ -257,6 +291,7 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
               <RefreshCw className="h-4 w-4" />
               {t('games.syncApply')
                 .replace('{added}', String(toAdd.length))
+                .replace('{updated}', String(toUpdate.length))
                 .replace('{removed}', String(toRemove.length))}
             </Button>
           )}
@@ -299,9 +334,11 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
         )}
 
         {found && found.length === 0 && <Empty>{t('games.scanEmpty')}</Empty>}
-        {found && found.length > 0 && fresh.length === 0 && missing.length === 0 && (
-          <Empty>{t('games.syncNothing')}</Empty>
-        )}
+        {found &&
+          found.length > 0 &&
+          fresh.length === 0 &&
+          updates.length === 0 &&
+          missing.length === 0 && <Empty>{t('games.syncNothing')}</Empty>}
         {fresh.length > 0 && (
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">
@@ -337,6 +374,38 @@ function ScanDialog({ existing, onClose }: { existing: Game[]; onClose: () => vo
                   </label>
                 );
               })}
+            </div>
+          </div>
+        )}
+        {updates.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">
+              {t('games.syncUpdated').replace('{n}', String(updates.length))}
+            </p>
+            <div className="border-border divide-border max-h-64 divide-y overflow-y-auto rounded-lg border">
+              {updates.map(({ game, exePath, i }) => (
+                <label
+                  key={game.id}
+                  className="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={!!picked[i]}
+                    onChange={(e) => setPicked((s) => ({ ...s, [i]: e.target.checked }))}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 font-medium">
+                      {game.name}
+                      <Badge tone="amber">{t('games.syncPathChange')}</Badge>
+                    </span>
+                    <span className="text-muted-foreground block truncate font-mono text-xs line-through">
+                      {game.exePath}
+                    </span>
+                    <span className="block truncate font-mono text-xs">{exePath}</span>
+                  </span>
+                </label>
+              ))}
             </div>
           </div>
         )}
@@ -388,6 +457,7 @@ function GameDialog({
   const [groupName, setGroupName] = useState(game?.groupName ?? '');
   const [name, setName] = useState(game?.name ?? '');
   const [exePath, setExePath] = useState(game?.exePath ?? '');
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [args, setArgs] = useState(game?.args ?? '');
   const [iconUrl, setIconUrl] = useState(game?.iconUrl ?? '');
   const [sortOrder, setSortOrder] = useState(String(game?.sortOrder ?? 0));
@@ -458,12 +528,23 @@ function GameDialog({
           hint={t('games.exeHint')}
           error={exePath && !exeOk ? t('games.exeHint') : null}
         >
-          <Input
-            className="font-mono"
-            value={exePath}
-            maxLength={260}
-            onChange={(e) => setExePath(e.target.value)}
-          />
+          <div className="flex gap-2">
+            <Input
+              className="font-mono"
+              value={exePath}
+              maxLength={260}
+              onChange={(e) => setExePath(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => setBrowseOpen(true)}
+            >
+              <FolderOpen className="h-4 w-4" />
+              {t('games.pickFromPc')}
+            </Button>
+          </div>
         </Field>
         <Field label={t('games.group')} hint={t('games.groupHint')}>
           <Input
@@ -558,6 +639,164 @@ function GameDialog({
             onChange={(e) => setSortOrder(e.target.value.replace(/\D/g, ''))}
           />
         </Field>
+      </div>
+      {browseOpen && (
+        <GameFilePicker
+          onClose={() => setBrowseOpen(false)}
+          onPick={(path, fileName) => {
+            setExePath(path);
+            if (!name.trim()) {
+              setName(fileName.replace(/\.[^.]+$/, '').slice(0, 80));
+            }
+            setBrowseOpen(false);
+          }}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+type PcFileList = Omit<PcFileListResultPayload, 'requestId'>;
+
+function formatFileSize(size: number): string {
+  if (size >= 1024 * 1024) return (size / (1024 * 1024)).toFixed(1) + ' MB';
+  if (size >= 1024) return Math.round(size / 1024) + ' KB';
+  return size + ' B';
+}
+
+function GameFilePicker({
+  onPick,
+  onClose,
+}: {
+  onPick: (path: string, fileName: string) => void;
+  onClose: () => void;
+}) {
+  const { club, base } = useClub();
+  const pcs = usePcs();
+  const online = (pcs.data ?? []).filter((p) => p.status !== 'OFFLINE' && p.hasAgent);
+  const [pcId, setPcId] = useState('');
+  const selectedPc = pcId || online[0]?.id || '';
+  const [path, setPath] = useState<string | null>(null);
+  const list = useQuery({
+    queryKey: clubKey(club.id, 'game-files', selectedPc, path),
+    queryFn: () =>
+      api<PcFileList>(`${base}/pcs/${selectedPc}/files`, {
+        method: 'POST',
+        body: { path },
+      }),
+    enabled: !!selectedPc,
+    retry: false,
+  });
+  const data = list.data;
+  const roots = data?.roots ?? [];
+  const entries: PcFileEntry[] = data?.entries ?? [];
+  const current = data?.path ?? null;
+  const parent = data?.parent ?? null;
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('games.browseTitle')}
+      className="max-w-xl"
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          {t('common.close')}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {online.length === 0 ? (
+          <Empty>{t('games.scanNoPc')}</Empty>
+        ) : (
+          <>
+            {online.length > 1 && (
+              <Field label={t('games.scanPc')}>
+                <select
+                  className="border-border bg-card h-9 w-full rounded-lg border px-2 text-sm"
+                  value={selectedPc}
+                  onChange={(e) => {
+                    setPcId(e.target.value);
+                    setPath(null);
+                  }}
+                >
+                  {online.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      PC #{p.number}
+                      {p.hostname ? ` — ${p.hostname}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <p className="text-muted-foreground text-xs">{t('games.browseHint')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {roots.map((r) => (
+                <Button
+                  key={r.path}
+                  type="button"
+                  size="sm"
+                  variant={current === r.path ? 'blue' : 'outline'}
+                  onClick={() => setPath(r.path)}
+                >
+                  <HardDrive className="h-3.5 w-3.5" />
+                  {r.name}
+                </Button>
+              ))}
+              {parent && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setPath(parent)}>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                  {t('games.browseUp')}
+                </Button>
+              )}
+            </div>
+            <div className="bg-muted overflow-x-auto rounded-lg px-2.5 py-1.5 font-mono text-xs whitespace-nowrap">
+              {current ?? t('games.browseDriveHint')}
+            </div>
+            <div className="border-border min-h-44 max-h-72 divide-y overflow-y-auto rounded-lg border">
+              {list.isPending && selectedPc && <Spinner />}
+              {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
+              {!list.isPending && data?.error && (
+                <p className="text-danger p-3 text-sm">{t('games.browseError')}</p>
+              )}
+              {!list.isPending && !list.isError && data && !data.error && entries.length === 0 && (
+                <p className="text-muted-foreground p-3 text-sm">{t('games.browseEmpty')}</p>
+              )}
+              {!list.isPending &&
+                !data?.error &&
+                entries.map((entry) =>
+                  entry.kind === 'dir' ? (
+                    <button
+                      key={entry.path}
+                      type="button"
+                      className="hover:bg-muted flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
+                      onClick={() => setPath(entry.path)}
+                    >
+                      <Folder className="text-warning-foreground h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                    </button>
+                  ) : (
+                    <button
+                      key={entry.path}
+                      type="button"
+                      className="hover:bg-muted flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
+                      onClick={() => onPick(entry.path, entry.name)}
+                    >
+                      <File className="text-primary h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                        {entry.name}
+                      </span>
+                      {entry.size != null && (
+                        <span className="text-muted-foreground shrink-0 text-xs">
+                          {formatFileSize(entry.size)}
+                        </span>
+                      )}
+                    </button>
+                  ),
+                )}
+            </div>
+          </>
+        )}
       </div>
     </Dialog>
   );

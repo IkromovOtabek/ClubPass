@@ -38,6 +38,7 @@ export const ServerToAgentEvent = {
   PcScreenshot: 'pc.screenshot',
   /** O'rnatilgan o'yinlarni skanerlash so'rovi (PcScanGamesPayload) — javob `agent.gamesScanResult` */
   PcScanGames: 'pc.scanGames',
+  PcBrowseFiles: 'pc.browseFiles',
   /** Kameraga ulanib ko'rish (CameraProbeRequestPayload) — javob `agent.cameraProbeResult` */
   CameraProbe: 'camera.probe',
   /** Tarmoqdagi ONVIF kameralarni qidirish (CameraDiscoverRequestPayload) — javob `agent.cameraDiscoverResult` */
@@ -82,6 +83,7 @@ export const AgentToServerEvent = {
   Screenshot: 'agent.screenshot',
   /** O'rnatilgan o'yinlar ro'yxati (GamesScanResultPayload) — `pc.scanGames` javobi */
   GamesScanResult: 'agent.gamesScanResult',
+  FileList: 'agent.fileList',
   /** Kamera tekshiruvi natijasi (CameraProbeResultPayload) */
   CameraProbeResult: 'agent.cameraProbeResult',
   /** Topilgan kameralar (CameraDiscoverResultPayload) */
@@ -626,6 +628,35 @@ export const gamesScanResultSchema = z.object({
   error: z.string().max(200).nullish(),
 });
 export type GamesScanResultPayload = z.infer<typeof gamesScanResultSchema>;
+
+export const pcBrowseFilesSchema = z.object({
+  requestId: z.uuid(),
+  path: z.string().trim().max(500).nullish(),
+});
+export type PcBrowseFilesPayload = z.infer<typeof pcBrowseFilesSchema>;
+
+export const pcBrowseInputSchema = z.object({
+  path: z.string().trim().max(500).nullish(),
+});
+export type PcBrowseInput = z.infer<typeof pcBrowseInputSchema>;
+
+export const pcFileEntrySchema = z.object({
+  name: z.string().min(1).max(255),
+  path: z.string().min(1).max(500),
+  kind: z.enum(['dir', 'file']),
+  size: z.number().int().nonnegative().nullish(),
+});
+export type PcFileEntry = z.infer<typeof pcFileEntrySchema>;
+
+export const pcFileListResultSchema = z.object({
+  requestId: z.uuid(),
+  path: z.string().max(500).nullish(),
+  parent: z.string().max(500).nullish(),
+  roots: z.array(pcFileEntrySchema).max(32),
+  entries: z.array(pcFileEntrySchema).max(500),
+  error: z.string().max(300).nullish(),
+});
+export type PcFileListResultPayload = z.infer<typeof pcFileListResultSchema>;
 
 /** Agentni yangilash: arxiv `GET app/agent/download`dan, sha256 mos kelmasa o'rnatilmaydi */
 export const pcAgentUpdateSchema = z.object({

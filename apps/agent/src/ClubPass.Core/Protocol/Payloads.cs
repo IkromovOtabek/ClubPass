@@ -246,6 +246,21 @@ public static class AgentUpdateState
 /// <summary>O'rnatilgan o'yinlar ro'yxati (`pc.scanGames` javobi)</summary>
 public sealed record GamesScanResultPayload(string RequestId, IReadOnlyList<ScannedGame> Games, string? Error = null);
 
+/// <summary>`pc.browseFiles`: kompyuter diskidagi o'yin fayllarini ko'rish so'rovi</summary>
+public sealed record PcBrowseFilesPayload(string RequestId, string? Path = null);
+
+/// <summary>Fayl yoki papka yozuvi</summary>
+public sealed record PcFileEntry(string Name, string Path, string Kind, long? Size = null);
+
+/// <summary>O'yin fayllarini tanlash ro'yxati (`pc.browseFiles` javobi)</summary>
+public sealed record PcFileListPayload(
+    string RequestId,
+    string? Path,
+    string? Parent,
+    IReadOnlyList<PcFileEntry> Roots,
+    IReadOnlyList<PcFileEntry> Entries,
+    string? Error = null);
+
 /// <summary>Image — JPEG base64 (prefikssiz); olinmasa Error</summary>
 public sealed record AgentScreenshotPayload(
     string RequestId,

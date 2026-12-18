@@ -36,6 +36,8 @@ public static class ServerToAgent
     /// <summary>O'rnatilgan o'yinlarni skanerlash <see cref="PcScanGamesPayload"/> — javob `agent.gamesScanResult`</summary>
     public const string PcScanGames = "pc.scanGames";
 
+    public const string PcBrowseFiles = "pc.browseFiles";
+
     /// <summary>Kameraga ulanib ko'rish <see cref="CameraProbeRequestPayload"/> — javob `agent.cameraProbeResult`</summary>
     public const string CameraProbe = "camera.probe";
 
@@ -93,6 +95,8 @@ public static class AgentToServer
 
     /// <summary>O'rnatilgan o'yinlar ro'yxati <see cref="GamesScanResultPayload"/> — `pc.scanGames` javobi</summary>
     public const string GamesScanResult = "agent.gamesScanResult";
+
+    public const string FileList = "agent.fileList";
 
     /// <summary>Kamera tekshiruvi natijasi <see cref="CameraProbeResultPayload"/></summary>
     public const string CameraProbeResult = "agent.cameraProbeResult";

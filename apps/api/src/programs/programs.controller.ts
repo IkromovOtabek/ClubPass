@@ -14,9 +14,11 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import {
   createBlockedAppSchema,
+  pcBrowseInputSchema,
   pcKillProcessSchema,
   reportQuerySchema,
   type CreateBlockedAppInput,
+  type PcBrowseInput,
   type PcKillProcessPayload,
   type ReportQuery,
 } from '@clubpass/shared';
@@ -26,6 +28,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProgramsService } from './programs.service';
 import { ScreenshotService } from './screenshot.service';
 import { GameScanService } from './game-scan.service';
+import { AuditSkip } from '../audit/audit.interceptor';
 
 /** Dasturlar: taqiqlanganlar, kompyuterda ishlayotganlar (jonli), yopish va statistika. */
 @ApiTags('programs')
@@ -119,6 +122,20 @@ export class ProgramsController {
   ) {
     await this.pc(clubId, pcId);
     return { games: await this.gameScan.scan(pcId) };
+  }
+
+  @Post('pcs/:pcId/files')
+  @HttpCode(HttpStatus.OK)
+  @AdminAuth(...MANAGERS)
+  @AuditSkip()
+  @ApiZodBody(pcBrowseInputSchema)
+  async files(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('pcId', ParseUUIDPipe) pcId: string,
+    @Body(new ZodValidationPipe(pcBrowseInputSchema)) body: PcBrowseInput,
+  ) {
+    await this.pc(clubId, pcId);
+    return this.gameScan.browse(pcId, body.path?.trim() || null);
   }
 
   /** Eng ko'p o'ynalgan dasturlar (sessiya vaqtida, daqiqa). */

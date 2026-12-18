@@ -1,4 +1,5 @@
 using ClubPass.Core.Cameras;
+using ClubPass.Core.Games;
 using ClubPass.Core.Protocol;
 using ClubPass.Core.State;
 using Microsoft.Extensions.Logging;
@@ -375,6 +376,7 @@ public sealed class AgentConnection
         Handle<PcKillProcessPayload>(client, ServerToAgent.PcKillProcess, _core.OnPcKillProcess);
         Handle<PcScreenshotPayload>(client, ServerToAgent.PcScreenshot, _core.OnPcScreenshot);
         Handle<PcScanGamesPayload>(client, ServerToAgent.PcScanGames, p => StartGameScan(client, p.RequestId));
+        Handle<PcBrowseFilesPayload>(client, ServerToAgent.PcBrowseFiles, p => StartFileBrowse(client, p.RequestId, p.Path));
         Handle<CameraProbeRequestPayload>(client, ServerToAgent.CameraProbe, p => StartCameraProbe(client, p));
         Handle<CameraDiscoverRequestPayload>(client, ServerToAgent.CameraDiscover, p => StartCameraDiscover(client, p.RequestId));
         Handle<CameraStreamPayload>(client, ServerToAgent.CameraStream, _cameras.Start);
@@ -507,6 +509,32 @@ public sealed class AgentConnection
             finally
             {
                 Interlocked.Exchange(ref _gameScanning, 0);
+            }
+        });
+    }
+
+    private void StartFileBrowse(SocketIOClient.SocketIO client, string requestId, string? path)
+    {
+        _ = Task.Run(async () =>
+        {
+            PcFileListPayload result;
+            try
+            {
+                result = GameFileBrowser.Browse(requestId, path);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Fayllar ro'yxati olinmadi: {Message}", e.Message);
+                result = new PcFileListPayload(requestId, path, null, [], [], e.Message);
+            }
+            try
+            {
+                if (client.Connected)
+                    await client.EmitAsync(AgentToServer.FileList, result).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogDebug("agent.fileList yuborilmadi: {Message}", e.Message);
             }
         });
     }

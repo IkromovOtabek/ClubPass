@@ -409,9 +409,16 @@ export const gamesSyncSchema = z
     add: z
       .array(gameFields.pick({ name: true, exePath: true, args: true, groupName: true }))
       .max(500),
+    updates: z
+      .array(z.object({ id: z.uuid(), exePath: gameFields.shape.exePath }))
+      .max(500)
+      .optional(),
     removeIds: z.array(z.uuid()).max(500),
   })
-  .refine((v) => v.add.length + v.removeIds.length > 0, "Kamida bitta o'zgarish kerak");
+  .refine(
+    (v) => v.add.length + (v.updates?.length ?? 0) + v.removeIds.length > 0,
+    "Kamida bitta o'zgarish kerak",
+  );
 export type GamesSyncInput = z.infer<typeof gamesSyncSchema>;
 
 // --- Menyu ---

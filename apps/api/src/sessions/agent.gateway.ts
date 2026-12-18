@@ -31,6 +31,7 @@ import {
   agentScreenshotSchema,
   agentScreenStatusSchema,
   gamesScanResultSchema,
+  pcFileListResultSchema,
   parsePcSecurity,
   cameraDiscoverResultSchema,
   cameraProbeResultSchema,
@@ -354,6 +355,13 @@ export class AgentGateway
     const parsed = gamesScanResultSchema.safeParse(body);
     if (!parsed.success || !socket.data.pcId) return { ok: false };
     return { ok: this.gameScan.resolve(socket.data.pcId, parsed.data) };
+  }
+
+  @SubscribeMessage(AgentToServerEvent.FileList)
+  fileList(@ConnectedSocket() socket: AgentSocket, @MessageBody() body: unknown) {
+    const parsed = pcFileListResultSchema.safeParse(body);
+    if (!parsed.success || !socket.data.pcId) return { ok: false };
+    return { ok: this.gameScan.resolveBrowse(socket.data.pcId, parsed.data) };
   }
 
   /** Kamera tekshiruvi natijasi (`camera.probe` javobi). */

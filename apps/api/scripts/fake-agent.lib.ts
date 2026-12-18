@@ -15,6 +15,7 @@ import {
   lanScanRequestSchema,
   pcKillProcessSchema,
   pcScreenshotSchema,
+  pcBrowseFilesSchema,
   pcScreenStreamSchema,
   pcInputSchema,
   pcAgentUpdateSchema,
@@ -36,6 +37,7 @@ import {
   type AgentHealthPayload,
   type AgentScreenshotPayload,
   type GamesScanResultPayload,
+  type PcFileListResultPayload,
   type DeviceInfo,
   type LanScanResultPayload,
   type CatalogPayload,
@@ -165,6 +167,12 @@ export class FakeAgent extends EventEmitter {
         const p = pcScreenshotSchema.parse(raw);
         this.record('pc.screenshot', p.requestId);
         this.emit('pc.screenshot', p);
+      });
+
+      socket.on(ServerToAgentEvent.PcBrowseFiles, (raw: unknown) => {
+        const p = pcBrowseFilesSchema.parse(raw);
+        this.record('pc.browseFiles', p.path ?? '');
+        this.emit('pc.browseFiles', p);
       });
 
       socket.on(ServerToAgentEvent.CameraProbe, (raw: unknown) => {
@@ -367,6 +375,11 @@ export class FakeAgent extends EventEmitter {
   /** O'rnatilgan o'yinlar ro'yxati (agent.gamesScanResult) */
   async gamesScanResult(payload: GamesScanResultPayload): Promise<{ ok: boolean }> {
     return this.ack(AgentToServerEvent.GamesScanResult, payload);
+  }
+
+  /** Fayllar ro'yxati (agent.fileList) */
+  async fileList(payload: PcFileListResultPayload): Promise<{ ok: boolean }> {
+    return this.ack(AgentToServerEvent.FileList, payload);
   }
 
   /** Kamera tekshiruvi / qidiruvi / oqim holati javoblari */
