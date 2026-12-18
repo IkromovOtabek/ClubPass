@@ -157,7 +157,17 @@ public static class ProcessGuard
 
             if (IsClubPass(name, path, ctx)) return GuardVerdict.Allow;
             if (ctx.Blocked.Contains(name)) return GuardVerdict.KillBlocked;
-            if (policy.BlockSystemTools && SystemTools.Contains(name)) return GuardVerdict.KillSystemTool;
+            if (policy.BlockSystemTools && SystemTools.Contains(name))
+            {
+                // ClubPass qobig'i o'yinni .bat/.cmd orqali ishga tushirsa — cmd.exe uning bolasi
+                // (o'yinning o'zi emas); qolgan tizim vositalari avvalgidek yopiladi.
+                if (name == "cmd" && IsShellChild(p, ctx, path, byPid, Judge))
+                {
+                    anchors.Add(p.Pid);
+                    return GuardVerdict.Allow;
+                }
+                return GuardVerdict.KillSystemTool;
+            }
             if (policy.RestrictShell && ShellEscapes.Contains(name) && !(name == "explorer" && ctx.ExplorerIsLogonShell))
                 return GuardVerdict.KillShellEscape;
             if (!policy.AppAllowlist) return GuardVerdict.Allow;
@@ -192,6 +202,19 @@ public static class ProcessGuard
 
             return GuardVerdict.KillNotAllowed;
         }
+    }
+
+    /// <summary>Jarayon haqiqiy ClubPass qobig'i (Shell) ochgan cmd.mi — tizim yo'lida va ota-ona ruxsatli</summary>
+    private static bool IsShellChild(
+        ProcessFacts p,
+        GuardContext ctx,
+        string? path,
+        Dictionary<int, ProcessFacts> byPid,
+        Func<ProcessFacts, GuardVerdict> judge)
+    {
+        if (path is not null && ctx.WindowsDir is { } win && !IsUnder(path, win)) return false;
+        if (p.ParentPid == p.Pid || !byPid.TryGetValue(p.ParentPid, out var parent)) return false;
+        return AppPolicy.Normalize(parent.Name) == "clubpass.shell" && judge(parent) == GuardVerdict.Allow;
     }
 
     /// <summary>

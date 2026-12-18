@@ -133,6 +133,29 @@ public class ProcessGuardTests
     }
 
     [Fact]
+    public void qobiq_ochgan_cmd_va_un_ishga_tushirgan_oyin_ruxsat_olinadi()
+    {
+        var ctx = Ctx(Strict);
+        var shell = P("ClubPass.Shell.exe", @"C:\Program Files\ClubPass\ClubPass.Shell.exe", pid: 10);
+        var cmd = P("cmd.exe", @"C:\Windows\System32\cmd.exe", pid: 20, parent: 10);
+        var game = P("hl.exe", @"C:\Tools\hl.exe", pid: 30, parent: 20);
+        var notepad = P("notepad.exe", @"C:\Windows\System32\notepad.exe", pid: 40);
+        var foreignCmd = P("cmd.exe", @"C:\Windows\System32\cmd.exe", pid: 50, parent: 40);
+        var fakeCmd = P("cmd.exe", @"C:\Users\mijoz\Downloads\cmd.exe", pid: 60, parent: 10);
+
+        var result = ProcessGuard.Evaluate([shell, cmd, game, notepad, foreignCmd, fakeCmd], ctx, new HashSet<int>(), out var trusted);
+        var verdicts = result.ToDictionary(r => r.Process.Pid, r => r.Verdict);
+        Assert.Equal(GuardVerdict.Allow, verdicts[10]);
+        Assert.Equal(GuardVerdict.Allow, verdicts[20]);
+        Assert.Equal(GuardVerdict.Allow, verdicts[30]);
+        Assert.Equal(GuardVerdict.KillSystemTool, verdicts[50]);
+        Assert.Equal(GuardVerdict.KillSystemTool, verdicts[60]);
+        Assert.Contains(20, trusted);
+        Assert.Contains(30, trusted);
+        Assert.DoesNotContain(50, trusted);
+    }
+
+    [Fact]
     public void oyin_papkalari_keng_va_nisbiy_yollardan_olinmaydi()
     {
         var dirs = ProcessGuard.GameDirectories(

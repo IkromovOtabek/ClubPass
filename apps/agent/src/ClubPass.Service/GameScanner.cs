@@ -9,11 +9,11 @@ namespace ClubPass.Service;
 /// Kompyuterga o'rnatilgan o'yinlarni topadi: Steam (libraryfolders.vdf + appmanifest),
 /// Epic Games (manifests), Riot (standart yo'llar). Har manba alohida try/catch bilan —
 /// biri yiqilsa qolganlari ishlayveradi. Faqat Windows'da haqiqiy natija beradi.
-/// Natija adminga `agent.gamesScanResult` bilan boradi, exe yo'li tuzatilishi mumkin.
+/// Natija adminga `agent.gamesScanResult` bilan boradi, ishga tushirish yo'li tuzatilishi mumkin.
 /// </summary>
 internal static class GameScanner
 {
-    /// <summary>O'yin exe'si bo'lmagan yordamchi fayllar (nom ichida uchrasa — tashlanadi)</summary>
+    /// <summary>O'yin ishga tushirish fayli bo'lmagan yordamchi fayllar (nom ichida uchrasa — tashlanadi)</summary>
     private static readonly string[] ExeNoise =
     {
         "unins", "uninstall", "setup", "vcredist", "vc_redist", "dxsetup", "dxwebsetup",
@@ -24,11 +24,25 @@ internal static class GameScanner
         "config", "settings", "editor", "server", "dedicated", "install",
     };
 
+    /// <summary>Faqat .bat/.cmd uchun qo'shimcha yordamchi skriptlar</summary>
+    private static readonly string[] BatchNoise =
+    {
+        "fix", "repair", "clean", "delete", "remove", "regist", "language", "reset", "backup", "restore",
+    };
+
     private static bool IsNoise(string exePath)
     {
         var name = Path.GetFileNameWithoutExtension(exePath).ToLowerInvariant();
-        return Array.Exists(ExeNoise, n => name.Contains(n, StringComparison.Ordinal));
+        if (Array.Exists(ExeNoise, n => name.Contains(n, StringComparison.Ordinal))) return true;
+        return IsBatch(exePath) && Array.Exists(BatchNoise, n => name.Contains(n, StringComparison.Ordinal));
     }
+
+    private static bool IsBatch(string path) =>
+        path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLaunchFile(string path) =>
+        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || IsBatch(path);
 
     /// <summary>Windows/tizim papkasidagi exe — o'yin emas (yorliq skanerida tashlanadi)</summary>
     private static bool IsSystemPath(string exePath)
@@ -217,22 +231,28 @@ internal static class GameScanner
         return libs.Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Katalogdagi eng katta (yordamchi bo'lmagan) .exe — odatda o'yin exe'si</summary>
+    /// <summary>Katalogdagi eng katta (yordamchi bo'lmagan) ishga tushirish fayli — odatda o'yin exe'si</summary>
     private static string? BestExe(string dir) => BestExeForGame(dir, null, maxDepth: 3);
 
     /// <summary>
-    /// O'yin exe'sini tanlaydi: avval nomi papka nomiga mos kelgani (eng ishonchli), bo'lmasa
-    /// yordamchi bo'lmaganlaridan eng kattasi; hech biri yordamchi bo'lmasa — umuman eng kattasi.
+    /// O'yin ishga tushirish faylini (.exe/.bat/.cmd) tanlaydi: avval nomi papka nomiga mos kelgani
+    /// (eng ishonchli), bo'lmasa o'yin papkasidagi ildiz .bat/.cmd (eski repack'lar launcheri),
+    /// so'ng yordamchi bo'lmaganlaridan eng kattasi; hech biri yordamchi bo'lmasa — umuman eng kattasi.
     /// </summary>
-    private static string? BestExeForGame(string dir, string? gameName, int maxDepth = 2, bool requireNameMatch = false)
+    private static string? BestExeForGame(
+        string dir,
+        string? gameName,
+        int maxDepth = 2,
+        bool requireNameMatch = false,
+        bool preferRootBatch = false)
     {
         var all = new List<(string Path, long Size)>();
-        foreach (var exe in EnumerateExes(dir, maxDepth))
+        foreach (var file in EnumerateLaunchFiles(dir, maxDepth))
         {
             long size;
-            try { size = new FileInfo(exe).Length; }
+            try { size = new FileInfo(file).Length; }
             catch { continue; }
-            all.Add((exe, size));
+            all.Add((file, size));
         }
         if (all.Count == 0) return null;
 
@@ -254,8 +274,22 @@ internal static class GameScanner
         }
         if (requireNameMatch) return null;
 
+        if (preferRootBatch)
+        {
+            var rootDir = NormalizeDir(dir);
+            var batch = pool
+                .Where(e => IsBatch(e.Path)
+                    && string.Equals(NormalizeDir(Path.GetDirectoryName(e.Path)), rootDir, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.Size)
+                .FirstOrDefault();
+            if (batch.Path is not null) return batch.Path;
+        }
+
         return pool.OrderByDescending(e => e.Size).First().Path;
     }
+
+    private static string NormalizeDir(string? dir) =>
+        (dir ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
     /// <summary>Taqqoslash uchun — faqat harf/raqam, kichik harf</summary>
     private static string NormalizeName(string s)
@@ -264,7 +298,7 @@ internal static class GameScanner
         return new string(chars);
     }
 
-    private static IEnumerable<string> EnumerateExes(string root, int maxDepth)
+    private static IEnumerable<string> EnumerateLaunchFiles(string root, int maxDepth)
     {
         var stack = new Stack<(string Dir, int Depth)>();
         stack.Push((root, 0));
@@ -272,7 +306,14 @@ internal static class GameScanner
         {
             var (dir, depth) = stack.Pop();
             string[] files;
-            try { files = Directory.GetFiles(dir, "*.exe"); }
+            try
+            {
+                var parts = new List<string>();
+                parts.AddRange(Directory.GetFiles(dir, "*.exe"));
+                parts.AddRange(Directory.GetFiles(dir, "*.bat"));
+                parts.AddRange(Directory.GetFiles(dir, "*.cmd"));
+                files = parts.ToArray();
+            }
             catch { continue; }
             foreach (var f in files) yield return f;
             if (depth >= maxDepth) continue;
@@ -362,7 +403,8 @@ internal static class GameScanner
     /// <summary>
     /// Barcha qattiq disklar (C:, D:, E: ...): 1) keng tarqalgan o'yin papkalari (D:\game, D:\games,
     /// C:\Games ...) — har ichki papka bitta o'yin; 2) tizim diskidan boshqa disklarning ildizidagi
-    /// papkalar (D:\Ballance) — ichida mos exe bo'lsa o'yin. exe nomi papka nomiga qarab tanlanadi.
+    /// papkalar (D:\Ballance) — ichida mos exe bo'lsa o'yin; 2a) ulardagi ichki o'yin papkasi
+    /// (D:\diskda\game\CS 1.6) — ichki papkalari ham o'yin. Fayl nomi papka nomiga qarab tanlanadi.
     /// </summary>
     private static IEnumerable<ScannedGame> ScanFolders(ILogger log)
     {
@@ -389,6 +431,21 @@ internal static class GameScanner
                     catch { continue; }
                     var game = TryFolderGame(top, log, requireNameMatch: true);
                     if (game is not null) yield return game;
+
+                    // D:\diskda\game\<o'yin> — ixtiyoriy papka ichidagi standart o'yin papkasi
+                    foreach (var folder in folderNames)
+                    {
+                        var nestedDir = Path.Combine(top, folder);
+                        if (!Directory.Exists(nestedDir)) continue;
+                        string[] nestedSubs;
+                        try { nestedSubs = Directory.GetDirectories(nestedDir); }
+                        catch { continue; }
+                        foreach (var sub in nestedSubs)
+                        {
+                            var nestedGame = TryFolderGame(sub, log);
+                            if (nestedGame is not null) yield return nestedGame;
+                        }
+                    }
                 }
             }
 
@@ -416,7 +473,7 @@ internal static class GameScanner
         {
             var name = Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar));
             if (string.IsNullOrWhiteSpace(name)) return null;
-            var exe = BestExeForGame(dir, name, maxDepth: 3, requireNameMatch);
+            var exe = BestExeForGame(dir, name, maxDepth: 3, requireNameMatch: requireNameMatch, preferRootBatch: true);
             return exe is null ? null : new ScannedGame(name, exe, "Papka");
         }
         catch (Exception e) { log.LogDebug("Papka {Dir}: {Message}", dir, e.Message); return null; }
@@ -424,7 +481,7 @@ internal static class GameScanner
 
     // ---------------- Start Menu / Desktop yorliqlari (.lnk) ----------------
 
-    /// <summary>Umumiy va foydalanuvchi Start Menu + Desktop'dagi .lnk yorliqlarining .exe nishonini topadi.</summary>
+    /// <summary>Umumiy va foydalanuvchi Start Menu + Desktop'dagi .lnk yorliqlarining ishga tushirish faylini topadi.</summary>
     private static IEnumerable<ScannedGame> ScanShortcuts(ILogger log)
     {
         var roots = new[]
@@ -465,7 +522,7 @@ internal static class GameScanner
             dynamic sc = shell.CreateShortcut(lnk);
             string target = sc.TargetPath as string ?? "";
             if (string.IsNullOrWhiteSpace(target)) return null;
-            if (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!IsLaunchFile(target)) return null;
             if (!File.Exists(target) || IsNoise(target) || IsSystemPath(target)) return null;
             var name = Path.GetFileNameWithoutExtension(lnk);
             if (string.IsNullOrWhiteSpace(name)) return null;
