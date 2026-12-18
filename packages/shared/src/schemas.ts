@@ -6,7 +6,7 @@ import { positiveTiyinSchema } from './money';
 import { pcSecuritySchema } from './pc-security';
 import { SessionPayModeValues, macAddressSchema, pcBackgroundSchema } from './ws-events';
 import { PC_THEMES, pcThemeOptionsSchema } from './pc-themes';
-
+import { GAME_PATH_RE } from './game-path';
 // --- Auth ---
 export const adminLoginSchema = z.object({
   login: z.string().trim().min(3).max(64),
@@ -370,13 +370,13 @@ export type CustomerImportInput = z.infer<typeof customerImportSchema>;
 export const GAME_ICON_TINY_PX = 200;
 const gameFields = z.object({
   name: z.string().trim().min(1).max(80),
-  /** Windows'dagi to'liq yo'l: C:\Games\...\game.exe */
+  /** Windows'dagi to'liq yo'l: C:\Games\...\game.exe yoki D:\...\start.bat */
   exePath: z
     .string()
     .trim()
     .min(4)
     .max(260)
-    .regex(/^[A-Za-z]:\\.+\.exe$/i, "To'liq .exe yo'li kerak, masalan C:\\Games\\cs2.exe"),
+    .regex(GAME_PATH_RE, "To'liq .exe, .bat yoki .cmd yo'li kerak, masalan C:\\Games\\cs2.exe"),
   args: z.string().trim().max(500).nullable().optional(),
   /** Tashqi URL yoki yuklangan rasm (`asset:<uuid>`) */
   iconUrl: z

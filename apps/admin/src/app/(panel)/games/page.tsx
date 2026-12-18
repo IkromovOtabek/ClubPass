@@ -9,7 +9,7 @@ import { useClubMutation, useGames, usePcs } from '@/lib/queries';
 import type { Game } from '@/lib/types';
 import { assetSrc } from '@/lib/assets';
 import { t } from '@/i18n';
-import { GAME_ICON_TINY_PX, fixLaunchArgs, suggestGameGroup } from '@clubpass/shared';
+import { GAME_ICON_TINY_PX, fixLaunchArgs, isGamePath, suggestGameGroup } from '@clubpass/shared';
 
 /** Agent topgan o'rnatilgan o'yin (shared: ScannedGame) */
 type ScannedGame = { name: string; exePath: string; source?: string | null; args?: string | null };
@@ -26,8 +26,6 @@ import {
   Spinner,
   Switch,
 } from '@/components/ui';
-
-const EXE_RE = /^[A-Za-z]:\\.+\.exe$/i;
 
 export default function GamesPage() {
   const { isManager } = useClub();
@@ -167,7 +165,7 @@ export default function GamesPage() {
   );
 }
 
-const EXE_OK = (p: string) => EXE_RE.test(p.trim());
+const EXE_OK = (p: string) => isGamePath(p);
 
 /**
  * Katalogni kompyuter bilan yangilash: agent topgan yangi o'yinlar qo'shiladi (muqovasi bilan),
@@ -393,7 +391,7 @@ function GameDialog({
   const [args, setArgs] = useState(game?.args ?? '');
   const [iconUrl, setIconUrl] = useState(game?.iconUrl ?? '');
   const [sortOrder, setSortOrder] = useState(String(game?.sortOrder ?? 0));
-  const exeOk = EXE_RE.test(exePath.trim());
+  const exeOk = isGamePath(exePath);
   const fixedArgs = fixLaunchArgs(exePath, args);
   const valid = name.trim().length > 0 && exeOk;
 

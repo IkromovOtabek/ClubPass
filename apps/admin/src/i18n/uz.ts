@@ -281,8 +281,8 @@ export const uz = {
   'games.title': "O'yinlar katalogi",
   'games.hint':
     "Mijoz ekranida faqat «Mijoz ekranida» yoqilgan o'yinlar ko'rinadi. Kompyuter ulanganda agent o'yinlarni o'zi topib qo'shadi (o'yinlar darhol ko'rinadi, boshqa dasturlar yashirin).",
-  'games.exePath': '.exe yo‘li',
-  'games.exeHint': 'Masalan: C:\\Games\\CS2\\cs2.exe',
+  'games.exePath': 'Ishga tushirish fayli',
+  'games.exeHint': 'Masalan: C:\\Games\\CS2\\cs2.exe yoki D:\\game\\CS\\start.bat',
   'games.group': 'Guruh',
   'games.groupHint':
     "Masalan: Shooter, MOBA, Dasturlar. Kompyuter ekranida o'yinlar shu guruhlar bo'yicha ko'rsatiladi.",
@@ -573,7 +573,7 @@ export const uz = {
   'guide.s3.title': 'Windows kompyuterni tayyorlash',
   'guide.s3.summary': 'Windows 10/11 64-bit, ikki akkaunt, uyqu rejimi o‘chiq',
   'guide.s3.body':
-    "Windows 10 yoki 11 (64-bit), internet (kabel tavsiya etiladi).\nIkki akkaunt yarating: administrator (xodim uchun, parol bilan) va oddiy «mijoz» (Standard user) — mijozlar shu akkauntda o'tiradi.\n«mijoz» akkaunti uchun avtomatik kirishni yoqing (netplwiz).\nUyqu va ekran o'chishini o'chiring: Sozlamalar → Tizim → Quvvat → «Hech qachon».\nO'yinlarni o'rnating va .exe yo'llarini yozib oling (masalan, C:\\Games\\CS2\\cs2.exe).",
+    "Windows 10 yoki 11 (64-bit), internet (kabel tavsiya etiladi).\nIkki akkaunt yarating: administrator (xodim uchun, parol bilan) va oddiy «mijoz» (Standard user) — mijozlar shu akkauntda o'tiradi.\n«mijoz» akkaunti uchun avtomatik kirishni yoqing (netplwiz).\nUyqu va ekran o'chishini o'chiring: Sozlamalar → Tizim → Quvvat → «Hech qachon».\nO'yinlarni o'rnating va ishga tushirish fayli yo'llarini yozib oling (masalan, C:\\Games\\CS2\\cs2.exe yoki D:\\game\\CS\\start.bat).",
   'guide.s4.title': "ClubPass agentini o'rnatish",
   'guide.s4.summary':
     "Kompyuter qo'shish sahifasidan arxiv va ulash fayli — har kompyuterda ikki bosish",
@@ -594,7 +594,7 @@ export const uz = {
   'guide.s8.title': "O'yinlar katalogi va bar menyusi",
   'guide.s8.summary': 'Mijoz ekranida faqat shu o‘yinlar; bar buyurtmalari',
   'guide.s8.body':
-    "O'yinlar: nom, to'liq .exe yo'li va guruh (Shooter, MOBA…). Mijoz ekranida faqat shu ro'yxatdagi faol o'yinlar ko'rinadi.\nMenyu: kategoriyalar va mahsulotlar (narx, rasm). Mijoz kompyuterdan buyurtma beradi, sizga ovozli xabar keladi.",
+    "O'yinlar: nom, to'liq ishga tushirish fayli yo'li (.exe, .bat yoki .cmd) va guruh (Shooter, MOBA…). Mijoz ekranida faqat shu ro'yxatdagi faol o'yinlar ko'rinadi.\nMenyu: kategoriyalar va mahsulotlar (narx, rasm). Mijoz kompyuterdan buyurtma beradi, sizga ovozli xabar keladi.",
   'guide.s9.title': "Telegram bot va onlayn to'lovlar",
   'guide.s9.summary': 'Mijozlar QR orqali kiradi va hisobini Click/Payme bilan to‘ldiradi',
   'guide.s9.body':

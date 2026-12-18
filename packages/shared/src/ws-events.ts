@@ -609,7 +609,7 @@ export type PcScanGamesPayload = z.infer<typeof pcScanGamesSchema>;
 /** Skaner topgan bitta o'yin */
 export const scannedGameSchema = z.object({
   name: z.string().min(1).max(120),
-  /** To'liq .exe yo'li, masalan C:\\Games\\CS2\\cs2.exe */
+  /** To'liq ishga tushirish yo'li: .exe, .bat yoki .cmd, masalan C:\\Games\\CS2\\cs2.exe */
   exePath: z.string().min(1).max(500),
   /** Qayerdan topilgani: Steam | Epic | Riot | Registry */
   source: z.string().max(40).nullish(),
