@@ -23,7 +23,14 @@ public sealed record CameraProbeResultPayload(
 /// <summary>`camera.discover`</summary>
 public sealed record CameraDiscoverRequestPayload(string RequestId);
 
-public sealed record DiscoveredCamera(string Ip, int? Port = null, string? Name = null, string? Hardware = null);
+/// <param name="Serial">SADP (Hikvision/EZVIZ) javobidagi `DeviceSN` — yorliqdagi seriya uning oxiri</param>
+public sealed record DiscoveredCamera(
+    string Ip,
+    int? Port = null,
+    string? Name = null,
+    string? Hardware = null,
+    string? Serial = null,
+    string? Mac = null);
 
 /// <summary>`agent.cameraDiscoverResult`</summary>
 public sealed record CameraDiscoverResultPayload(

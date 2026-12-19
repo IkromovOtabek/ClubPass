@@ -11,7 +11,8 @@ namespace ClubPass.Core.Cameras;
 /// <summary>
 /// Klub tarmog'idagi kameralarni topish (~4 s):
 ///  1) ONVIF WS-Discovery (multicast 239.255.255.250:3702) — nomi va modeli bilan;
-///  2) RTSP portini (554) skanerlash — ONVIF o'chirilgan kameralar/NVR'lar ham topiladi.
+///  2) SADP (Hikvision/EZVIZ, multicast 239.255.255.250:37020) — seriya raqami va MAC bilan;
+///  3) RTSP portini (554) skanerlash — ONVIF o'chirilgan kameralar/NVR'lar ham topiladi.
 /// </summary>
 public static partial class CameraDiscovery
 {
@@ -20,19 +21,35 @@ public static partial class CameraDiscovery
     private static readonly TimeSpan PortTimeout = TimeSpan.FromMilliseconds(400);
     private const int MaxParallel = 64;
     private const int RtspPort = 554;
+    private const int SadpPort = 37020;
 
     public static async Task<IReadOnlyList<DiscoveredCamera>> DiscoverAsync(CancellationToken ct)
     {
         var net = PrimaryNetwork.Find();
         var onvif = OnvifAsync(net?.Address, ct);
+        var sadp = SadpAsync(net?.Address, ct);
         var rtsp = net is null ? Task.FromResult<IReadOnlyList<string>>([]) : RtspPortScanAsync(net.Address, net.Mask, ct);
-        await Task.WhenAll(onvif, rtsp).ConfigureAwait(false);
+        await Task.WhenAll(onvif, sadp, rtsp).ConfigureAwait(false);
+        return Merge(onvif.Result, sadp.Result, rtsp.Result);
+    }
 
+    /// <summary>Bir IP bo'yicha birlashtirish: nom ONVIF'dan, seriya/MAC SADP'dan</summary>
+    internal static IReadOnlyList<DiscoveredCamera> Merge(
+        IReadOnlyList<DiscoveredCamera> onvif,
+        IReadOnlyList<DiscoveredCamera> sadp,
+        IReadOnlyList<string> rtsp)
+    {
         var byIp = new Dictionary<string, DiscoveredCamera>();
-        foreach (var d in onvif.Result) byIp.TryAdd(d.Ip, d);
-        foreach (var ip in rtsp.Result) byIp.TryAdd(ip, new DiscoveredCamera(ip, RtspPort));
+        foreach (var d in onvif) byIp.TryAdd(d.Ip, d);
+        foreach (var d in sadp)
+        {
+            byIp[d.Ip] = byIp.TryGetValue(d.Ip, out var o)
+                ? o with { Name = o.Name ?? d.Name, Hardware = o.Hardware ?? d.Hardware, Serial = d.Serial, Mac = d.Mac }
+                : d;
+        }
+        foreach (var ip in rtsp) byIp.TryAdd(ip, new DiscoveredCamera(ip, RtspPort));
         // ONVIF topgan kameraning RTSP porti 554 ochiq bo'lsa — o'sha port
-        var open = rtsp.Result.ToHashSet();
+        var open = rtsp.ToHashSet();
         return byIp.Values
             .Select(d => d with { Port = open.Contains(d.Ip) ? RtspPort : d.Port })
             .OrderBy(d => IpKey(d.Ip))
@@ -134,6 +151,118 @@ public static partial class CameraDiscovery
 
     [GeneratedRegex(@"^onvif://www\.onvif\.org/(?<k>[a-z]+)/(?<v>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex ScopeRe();
+
+    // --- SADP (Hikvision/EZVIZ) ---
+
+    /// <summary>
+    /// SADP so'rovi: qurilmalar javobni ko'pincha multicast guruhga (37020) yuboradi, shuning uchun
+    /// 37020 portda guruhga qo'shilib tinglanadi; port band bo'lsa — vaqtinchalik portda (unicast javoblar).
+    /// </summary>
+    private static async Task<IReadOnlyList<DiscoveredCamera>> SadpAsync(IPAddress? local, CancellationToken ct)
+    {
+        var found = new Dictionary<string, DiscoveredCamera>();
+        var group = IPAddress.Parse("239.255.255.250");
+        UdpClient udp;
+        try
+        {
+            udp = new UdpClient(AddressFamily.InterNetwork);
+            udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            try
+            {
+                udp.Client.Bind(new IPEndPoint(IPAddress.Any, SadpPort));
+            }
+            catch (SocketException)
+            {
+                udp.Dispose();
+                udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+            }
+        }
+        catch (SocketException)
+        {
+            return [];
+        }
+        using (udp)
+        {
+            try
+            {
+                udp.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 2);
+                if (local is not null)
+                {
+                    udp.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, local.GetAddressBytes());
+                    udp.JoinMulticastGroup(group, local);
+                }
+                else
+                {
+                    udp.JoinMulticastGroup(group);
+                }
+                var probe = Encoding.UTF8.GetBytes(SadpProbeMessage(Guid.NewGuid()));
+                var to = new IPEndPoint(group, SadpPort);
+                await udp.SendAsync(probe, to, ct).ConfigureAwait(false);
+                await Task.Delay(150, ct).ConfigureAwait(false);
+                await udp.SendAsync(probe, to, ct).ConfigureAwait(false);
+
+                using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                wait.CancelAfter(OnvifWait);
+                while (!wait.IsCancellationRequested)
+                {
+                    UdpReceiveResult msg;
+                    try
+                    {
+                        msg = await udp.ReceiveAsync(wait.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                    var cam = ParseSadpReply(Encoding.UTF8.GetString(msg.Buffer), msg.RemoteEndPoint.Address.ToString());
+                    if (cam is not null) found.TryAdd(cam.Ip, cam);
+                }
+            }
+            catch (SocketException)
+            {
+                // multicast yopiq — ONVIF va port skaneri baribir ishlaydi
+            }
+        }
+        return found.Values.ToList();
+    }
+
+    internal static string SadpProbeMessage(Guid id) =>
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><Probe><Uuid>" + id.ToString().ToUpperInvariant() +
+        "</Uuid><Types>inquiry</Types></Probe>";
+
+    /// <summary>SADP `ProbeMatch` javobi: IPv4Address, DeviceSN, MAC, DeviceDescription (o'z so'rovimiz — null)</summary>
+    internal static DiscoveredCamera? ParseSadpReply(string xml, string fromIp)
+    {
+        XDocument doc;
+        try
+        {
+            doc = XDocument.Parse(xml);
+        }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
+        var root = doc.Root;
+        if (root is null || root.Name.LocalName != "ProbeMatch") return null;
+        string? Get(string name)
+        {
+            var v = root.Elements().FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value.Trim();
+            return string.IsNullOrEmpty(v) ? null : v;
+        }
+        var ip = Get("IPv4Address");
+        if (ip is null || !IPAddress.TryParse(ip, out var a) || a.AddressFamily != AddressFamily.InterNetwork || ip == "0.0.0.0")
+            ip = fromIp;
+        var serial = Get("DeviceSN");
+        if (serial is null) return null;
+        var desc = Get("DeviceDescription") ?? Get("DeviceType");
+        return new DiscoveredCamera(
+            ip,
+            null,
+            desc is null ? null : Clip(desc),
+            null,
+            serial.Length > 80 ? serial[^80..] : serial,
+            Get("MAC") is { Length: <= 32 } mac ? mac : null);
+    }
 
     // --- RTSP port ---
 

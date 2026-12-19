@@ -188,6 +188,42 @@ public class CameraDiscoveryTests
         Assert.Null(CameraDiscovery.ParseProbeMatch("not xml", "1.1.1.1"));
         Assert.Contains("NetworkVideoTransmitter", CameraDiscovery.ProbeMessage(Guid.Empty), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void sadp_javobidan_seriya_ip_mac()
+    {
+        const string xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <ProbeMatch>
+              <Uuid>11111111-2222-3333-4444-555555555555</Uuid>
+              <Types>inquiry</Types>
+              <DeviceType>139404</DeviceType>
+              <DeviceDescription>CS-H6c-R100-8B4WF</DeviceDescription>
+              <DeviceSN>CS-H6c-R100-8B4WF0120230101CCRRQ12345678</DeviceSN>
+              <MAC>a4-d5-c2-11-22-33</MAC>
+              <IPv4Address>192.168.1.37</IPv4Address>
+            </ProbeMatch>
+            """;
+        var cam = CameraDiscovery.ParseSadpReply(xml.Trim(), "192.168.1.37");
+        Assert.Equal(
+            new DiscoveredCamera("192.168.1.37", null, "CS-H6c-R100-8B4WF", null, "CS-H6c-R100-8B4WF0120230101CCRRQ12345678", "a4-d5-c2-11-22-33"),
+            cam);
+        // O'z so'rovimiz (Probe) va buzuq javob — e'tiborsiz
+        Assert.Null(CameraDiscovery.ParseSadpReply(CameraDiscovery.SadpProbeMessage(Guid.Empty), "192.168.1.5"));
+        Assert.Null(CameraDiscovery.ParseSadpReply("not xml", "1.1.1.1"));
+    }
+
+    [Fact]
+    public void onvif_va_sadp_birlashadi()
+    {
+        var merged = CameraDiscovery.Merge(
+            [new DiscoveredCamera("192.168.1.37", 80, "EZVIZ", "H6c")],
+            [new DiscoveredCamera("192.168.1.37", null, "CS-H6c", null, "SNQ12345678", "aa"), new DiscoveredCamera("192.168.1.40", null, "X", null, "SN2", null)],
+            ["192.168.1.37"]);
+        Assert.Equal(2, merged.Count);
+        Assert.Equal(new DiscoveredCamera("192.168.1.37", 554, "EZVIZ", "H6c", "SNQ12345678", "aa"), merged[0]);
+        Assert.Equal("SN2", merged[1].Serial);
+    }
 }
 
 public class CameraRelayTests
