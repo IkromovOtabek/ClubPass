@@ -17,6 +17,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import {
+  MAX_BANNER_VIDEO_BYTES,
   bannerSettingsSchema,
   createBannerSchema,
   reorderBannersSchema,
@@ -27,7 +28,7 @@ import {
   type UpdateBannerInput,
 } from '@clubpass/shared';
 import { ANY_STAFF, AdminAuth, MANAGERS } from '../auth/decorators';
-import { MAX_BACKGROUND_BYTES, sniffImage } from '../clubs/club-assets.controller';
+import { MAX_BACKGROUND_BYTES, sniffImage, sniffMp4 } from '../clubs/club-assets.controller';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { BannersService } from './banners.service';
 
@@ -114,5 +115,25 @@ export class BannersController {
     const mime = sniffImage(file.buffer);
     if (!mime) throw new BadRequestException('Faqat JPG, PNG yoki WEBP rasm');
     return this.banners.setImage(clubId, bannerId, file.buffer, mime);
+  }
+
+  /** Banner videosi (MP4, 15 MB) → `videoUrl: asset:<id>`; agentda ovozsiz, takrorlanib o'ynaydi */
+  @Post(':bannerId/video')
+  @AdminAuth(...MANAGERS)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_BANNER_VIDEO_BYTES, files: 1 } }),
+  )
+  async uploadVideo(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('bannerId', ParseUUIDPipe) bannerId: string,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    if (!file) throw new BadRequestException('Fayl yuborilmadi (maydon nomi: file)');
+    if (!sniffMp4(file.buffer)) throw new BadRequestException('Faqat MP4 video');
+    return this.banners.setVideo(clubId, bannerId, file.buffer);
   }
 }

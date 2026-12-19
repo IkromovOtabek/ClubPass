@@ -26,6 +26,13 @@ const PNG = Buffer.from(
   'base64',
 );
 
+/** Eng kichik MP4 boshi: `ftyp` qutisi */
+const MP4 = Buffer.concat([
+  Buffer.from([0, 0, 0, 0x18]),
+  Buffer.from('ftypisom', 'ascii'),
+  Buffer.alloc(12),
+]);
+
 describe('Kompyuter ekrani bannerlari (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -153,6 +160,39 @@ describe('Kompyuter ekrani bannerlari (e2e)', () => {
     expect(catalog?.bannerIntervalSec).toBe(15);
     expect(catalog?.banners?.map((b) => b.title)).toEqual(['Turnir shanba', 'CS2']);
     expect(catalog?.banners?.[1]?.imageUrl).toBe(img.body.imageUrl);
+
+    // Video: faqat MP4, agentga videoUrl; Range bilan qismlab beriladi; null — o'chadi
+    await http
+      .post(base + '/' + p.body.id + '/video')
+      .set(auth)
+      .attach('file', PNG, 'v.mp4')
+      .expect(400);
+    const vid = await http
+      .post(base + '/' + p.body.id + '/video')
+      .set(auth)
+      .attach('file', MP4, 'v.mp4')
+      .expect(201);
+    expect(vid.body.videoUrl).toMatch(/^asset:/);
+    catalog = await agent.catalog();
+    expect(catalog?.banners?.[0]?.videoUrl).toBe(vid.body.videoUrl);
+    const videoId = (vid.body.videoUrl as string).slice('asset:'.length);
+    const part = await http
+      .get('/assets/' + videoId)
+      .set('Range', 'bytes=4-7')
+      .expect(206);
+    expect(part.headers['content-range']).toBe(`bytes 4-7/${MP4.length}`);
+    expect(part.headers['content-type']).toBe('video/mp4');
+    await http
+      .get('/assets/' + videoId)
+      .set('Range', 'bytes=999-')
+      .expect(416);
+    await http
+      .patch(base + '/' + p.body.id)
+      .set(auth)
+      .send({ videoUrl: null })
+      .expect(200);
+    expect(await prisma.clubAsset.count({ where: { id: videoId } })).toBe(0);
+    expect((await agent.catalog())?.banners?.[0]?.videoUrl).toBeNull();
 
     // O'yin o'chirilsa banner agentga bormaydi; GAME → PROMO o'tishda sarlavha shart
     await prisma.game.update({ where: { id: game.id }, data: { isActive: false } });

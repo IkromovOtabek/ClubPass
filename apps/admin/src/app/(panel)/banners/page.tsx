@@ -19,6 +19,7 @@ import {
   BANNER_INTERVAL_DEFAULT_SEC,
   BANNER_INTERVAL_MAX_SEC,
   BANNER_INTERVAL_MIN_SEC,
+  MAX_BANNER_VIDEO_BYTES,
 } from '@clubpass/shared';
 import { api, errorText } from '@/lib/api';
 import { useToast } from '@/components/toast';
@@ -51,7 +52,10 @@ interface BannersResponse {
 
 /** Agentga boradigan ko'rinish: GAME'da bo'sh sarlavha/rasm — o'yinniki */
 function slideOf(
-  b: Pick<PcBanner, 'id' | 'kind' | 'title' | 'body' | 'buttonText' | 'imageUrl' | 'game'>,
+  b: Pick<
+    PcBanner,
+    'id' | 'kind' | 'title' | 'body' | 'buttonText' | 'imageUrl' | 'videoUrl' | 'game'
+  >,
 ): BannerSlide {
   return {
     id: b.id,
@@ -60,6 +64,7 @@ function slideOf(
     body: b.body,
     buttonText: b.buttonText,
     imageUrl: b.imageUrl ?? (b.kind === 'GAME' ? (b.game?.iconUrl ?? null) : null),
+    videoUrl: b.videoUrl,
   };
 }
 
@@ -336,6 +341,10 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
   const [imageUrl, setImageUrl] = useState(banner?.imageUrl ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState(banner?.videoUrl ?? null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const videoTooBig = (videoFile?.size ?? 0) > MAX_BANNER_VIDEO_BYTES;
   const [onLauncher, setOnLauncher] = useState(banner?.onLauncher ?? true);
   const [onLock, setOnLock] = useState(banner?.onLock ?? true);
   const [from, setFrom] = useState(isoToDay(banner?.startsAt ?? null, club.timezone));
@@ -348,6 +357,7 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
   const datesOk = !from || !until || until >= from;
   const valid =
     imageOk &&
+    !videoTooBig &&
     datesOk &&
     (onLauncher || onLock) &&
     (kind === 'GAME' ? gameId !== '' : title.trim().length > 0);
@@ -361,6 +371,8 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
         body: body.trim() || null,
         buttonText: buttonText.trim() || null,
         imageUrl: img || null,
+        // Mavjud video olib tashlansa — o'chadi (yangisi saqlangach yuklanadi)
+        ...(banner?.videoUrl && !videoUrl && { videoUrl: null }),
         onLauncher,
         onLock,
         // Kun boshidan / kun oxirigacha (klub vaqtida)
@@ -376,12 +388,18 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
       success: t('common.saved'),
       onSuccess: async (saved) => {
         // Tanlangan fayl — banner saqlangach yuklanadi (yangi bannerda id kerak)
-        if (file) {
+        for (const [f, kind] of [
+          [file, 'image'],
+          [videoFile, 'video'],
+        ] as const) {
+          if (!f) continue;
           const form = new FormData();
-          form.append('file', file);
-          await api(base + `/banners/${saved.id}/image`, { method: 'POST', body: form }).catch(
+          form.append('file', f);
+          await api(base + `/banners/${saved.id}/${kind}`, { method: 'POST', body: form }).catch(
             (err: unknown) => toast(errorText(err), 'error'),
           );
+        }
+        if (file || videoFile) {
           await qc.invalidateQueries({ queryKey: clubKey(club.id, 'banners') });
         }
         onClose();
@@ -396,6 +414,7 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
     body: body.trim() || null,
     buttonText: buttonText.trim() || null,
     imageUrl: filePreview ?? (img || null),
+    videoUrl: videoPreview ?? videoUrl,
     game: kind === 'GAME' ? game : null,
   });
 
@@ -526,6 +545,47 @@ function BannerDialog({ banner, onClose }: { banner: PcBanner | null; onClose: (
             </div>
           </Field>
         </div>
+        <Field
+          label={t('banners.video')}
+          hint={t('banners.videoHint')}
+          error={videoTooBig ? t('banners.videoTooBig') : null}
+        >
+          <div className="flex gap-2">
+            <Input
+              value={videoFile ? videoFile.name : videoUrl ? t('banners.videoUploaded') : ''}
+              placeholder={t('banners.videoPlaceholder')}
+              readOnly
+            />
+            <label className="border-border hover:bg-muted flex h-9 shrink-0 cursor-pointer items-center rounded-lg border px-3">
+              <Upload className="h-4 w-4" />
+              <input
+                type="file"
+                accept="video/mp4"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  setVideoFile(f);
+                  setVideoPreview(f ? URL.createObjectURL(f) : null);
+                }}
+              />
+            </label>
+            {(videoFile || videoUrl) && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-9 w-9 shrink-0"
+                aria-label={t('common.delete')}
+                onClick={() => {
+                  setVideoFile(null);
+                  setVideoPreview(null);
+                  setVideoUrl(null);
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('banners.from')} hint={t('banners.fromHint')}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

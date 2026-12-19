@@ -330,6 +330,8 @@ export const catalogSchema = z.object({
         body: z.string().nullable(),
         buttonText: z.string().nullable(),
         imageUrl: z.string().nullable(),
+        /** `asset:<uuid>` MP4 — bor bo'lsa slayd foni video (ovozsiz, takrorlanadi), matn ustida; eski agentlar rasmni ko'rsatadi */
+        videoUrl: z.string().nullable().optional(),
         onLauncher: z.boolean(),
         onLock: z.boolean(),
       }),

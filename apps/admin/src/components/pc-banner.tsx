@@ -11,11 +11,11 @@ import { t } from '@/i18n';
 export type BannerSlide = Pick<
   CatalogBanner,
   'id' | 'kind' | 'title' | 'body' | 'buttonText' | 'imageUrl'
-> & { gameId?: string | null };
+> & { gameId?: string | null; videoUrl?: string | null };
 
 /**
  * Mijoz kompyuteri ekranidagi bitta banner slaydi (Windows agentidagi `BannerCarousel` bilan bir xil):
- * xira rasm fon, o'ngda rasm, chapda belgi, sarlavha, matn va tugma.
+ * xira rasm fon, o'ngda rasm (yoki to'liq video fon), chapda belgi, sarlavha, matn va tugma.
  */
 export function BannerSlideView({
   banner,
@@ -30,6 +30,7 @@ export function BannerSlideView({
   className?: string;
 }) {
   const img = assetSrc(banner.imageUrl);
+  const video = assetSrc(banner.videoUrl ?? null);
   const button =
     banner.kind === 'GAME'
       ? noGameButton
@@ -43,26 +44,43 @@ export function BannerSlideView({
         className,
       )}
     >
-      {img && (
-        <>
-          <img
-            src={img}
-            alt=""
-            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
-          />
-          <img
-            src={img}
-            alt=""
-            className={cn(
-              'absolute shadow-2xl',
-              banner.kind === 'GAME'
-                ? 'top-1/2 right-[5%] h-[84%] max-w-[45%] -translate-y-1/2 rounded-2xl object-cover'
-                : 'inset-y-0 right-0 h-full w-[62%] object-cover [mask-image:linear-gradient(to_right,transparent,black_35%)]',
-            )}
-          />
-        </>
+      {video ? (
+        // Video — slayd foni (o'ng tomonga taqaladi, matn chapda ustida)
+        <video
+          src={video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="absolute inset-0 h-full w-full object-cover object-right"
+        />
+      ) : (
+        img && (
+          <>
+            <img
+              src={img}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
+            />
+            <img
+              src={img}
+              alt=""
+              className={cn(
+                'absolute shadow-2xl',
+                banner.kind === 'GAME'
+                  ? 'top-1/2 right-[5%] h-[84%] max-w-[45%] -translate-y-1/2 rounded-2xl object-cover'
+                  : 'inset-y-0 right-0 h-full w-[62%] object-cover [mask-image:linear-gradient(to_right,transparent,black_35%)]',
+              )}
+            />
+          </>
+        )
       )}
-      <div className="absolute inset-0 bg-linear-to-r from-black/85 via-black/45 to-transparent" />
+      <div
+        className={cn(
+          'absolute inset-0 bg-linear-to-r to-transparent',
+          video ? 'from-black/60 via-black/15' : 'from-black/85 via-black/45',
+        )}
+      />
       <div className="relative flex h-full max-w-[64%] flex-col justify-center gap-2 px-[4%]">
         <span
           className={cn(

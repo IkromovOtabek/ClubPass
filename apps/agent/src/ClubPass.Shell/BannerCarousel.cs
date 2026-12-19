@@ -1,3 +1,7 @@
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,6 +23,8 @@ internal sealed class BannerCarousel : Grid
 {
     private readonly List<Grid> _slides = [];
     private readonly List<Border> _dots = [];
+    /// <summary>Slayd videosi (yo'q — null); faqat joriy slayd videosi o'ynaydi</summary>
+    private readonly List<MediaPlayer?> _videos = [];
     private readonly DispatcherTimer _timer;
     private int _index;
 
@@ -34,7 +40,9 @@ internal sealed class BannerCarousel : Grid
         ClipToBounds = true;
         foreach (var b in banners)
         {
-            var slide = Slide(b, serverUrl, height, onAction);
+            var video = Backgrounds.ImageUri(b.VideoUrl, serverUrl) is { } videoUri ? Video(videoUri, _slides.Count) : null;
+            var slide = Slide(b, serverUrl, height, onAction, video);
+            _videos.Add(video);
             slide.Opacity = _slides.Count == 0 ? 1 : 0;
             slide.IsHitTestVisible = _slides.Count == 0;
             _slides.Add(slide);
@@ -67,8 +75,66 @@ internal sealed class BannerCarousel : Grid
         _timer.Tick += (_, _) => Show(_index + 1);
         MouseEnter += (_, _) => _timer.Stop();
         MouseLeave += (_, _) => Restart();
-        Loaded += (_, _) => Restart();
-        Unloaded += (_, _) => _timer.Stop();
+        Loaded += (_, _) =>
+        {
+            Restart();
+            PlayCurrent();
+        };
+        Unloaded += (_, _) =>
+        {
+            _timer.Stop();
+            // Oyna yashirilsa/karusel almashtirilsa video to'xtaydi (qayta ko'rsatilganda Loaded davom ettiradi)
+            foreach (var v in _videos) v?.Pause();
+        };
+    }
+
+    /// <summary>
+    /// Ovozsiz, takrorlanadigan video (UI elementisiz MediaPlayer — layout'ga ta'sir qilmaydi);
+    /// fayl keshga yuklangach ochiladi
+    /// </summary>
+    private MediaPlayer Video(Uri uri, int index)
+    {
+        var player = new MediaPlayer { IsMuted = true };
+        player.MediaEnded += (_, _) =>
+        {
+            player.Position = TimeSpan.Zero;
+            player.Play();
+        };
+        BannerVideoCache.Load(uri, local =>
+        {
+            player.Open(local);
+            if (index == _index && IsLoaded) player.Play();
+        });
+        return player;
+    }
+
+    /// <summary>Video bilan to'ldirish: nisbat saqlanadi, o'ng tomonga taqaladi (chap qismi matn uchun)</summary>
+    private static DrawingBrush VideoFill(MediaPlayer player)
+    {
+        var drawing = new VideoDrawing { Player = player, Rect = new Rect(0, 0, 1246, 170) };
+        player.MediaOpened += (_, _) =>
+        {
+            if (player.NaturalVideoWidth > 0 && player.NaturalVideoHeight > 0)
+            {
+                drawing.Rect = new Rect(0, 0, player.NaturalVideoWidth, player.NaturalVideoHeight);
+            }
+        };
+        return new DrawingBrush(drawing)
+        {
+            Stretch = Stretch.UniformToFill,
+            AlignmentX = AlignmentX.Right,
+            AlignmentY = AlignmentY.Center,
+        };
+    }
+
+    private void PlayCurrent()
+    {
+        for (var i = 0; i < _videos.Count; i++)
+        {
+            if (_videos[i] is not { } v || v.Source is null) continue;
+            if (i == _index && IsLoaded) v.Play();
+            else v.Pause();
+        }
     }
 
     private void Restart()
@@ -88,6 +154,7 @@ internal sealed class BannerCarousel : Grid
         Fade(_slides[_index], 1);
         _slides[_index].IsHitTestVisible = true;
         UpdateDots();
+        PlayCurrent();
         Restart();
     }
 
@@ -156,8 +223,8 @@ internal sealed class BannerCarousel : Grid
         else Fire();
     }
 
-    /// <summary>Slayd: xira rasm fon, o'ngda rasm (o'yin — muqova), chapda belgi, sarlavha, matn, tugma</summary>
-    private static Grid Slide(CatalogBanner b, string? serverUrl, double height, Action<CatalogBanner>? onAction)
+    /// <summary>Slayd: xira rasm fon, o'ngda rasm (o'yin — muqova) yoki to'liq video fon; chapda belgi, sarlavha, matn, tugma</summary>
+    private static Grid Slide(CatalogBanner b, string? serverUrl, double height, Action<CatalogBanner>? onAction, MediaPlayer? video)
     {
         var primary = Themes.Current.Primary;
         var secondary = Themes.Current.Secondary;
@@ -165,7 +232,12 @@ internal sealed class BannerCarousel : Grid
         {
             Background = new LinearGradientBrush(Themes.WithAlpha(primary, 0x55), Themes.WithAlpha(secondary, 0x55), 0),
         };
-        if (Backgrounds.ImageUri(b.ImageUrl, serverUrl) is { } uri)
+        if (video is not null)
+        {
+            content.Background = Brushes.Black;
+            content.Children.Add(new Border { Background = VideoFill(video) });
+        }
+        else if (Backgrounds.ImageUri(b.ImageUrl, serverUrl) is { } uri)
         {
             try
             {
@@ -224,8 +296,8 @@ internal sealed class BannerCarousel : Grid
         {
             Background = new LinearGradientBrush(
                 [
-                    new GradientStop(Color.FromArgb(0xD9, 0, 0, 0), 0),
-                    new GradientStop(Color.FromArgb(0x73, 0, 0, 0), 0.5),
+                    new GradientStop(Color.FromArgb(video is null ? (byte)0xD9 : (byte)0x99, 0, 0, 0), 0),
+                    new GradientStop(Color.FromArgb(video is null ? (byte)0x73 : (byte)0x26, 0, 0, 0), 0.5),
                     new GradientStop(Colors.Transparent, 1),
                 ],
                 0),
@@ -292,5 +364,58 @@ internal sealed class BannerCarousel : Grid
         content.Children.Add(info);
         Themes.Shape(content, 24);
         return content;
+    }
+}
+
+/// <summary>
+/// Banner videolari lokal keshda (%TEMP%\ClubPass\banners): asset id o'zgarmaydi, shuning uchun bir marta yuklanadi
+/// va karusel qayta yaratilganda tarmoqqa chiqmaydi. Yuklanmasa — keyingi chaqiruvda qayta urinadi.
+/// </summary>
+internal static class BannerVideoCache
+{
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private static readonly Dictionary<string, Task<string?>> Pending = [];
+
+    /// <summary>UI oqimidan chaqiriladi; tayyor bo'lgach onReady o'sha oqimda</summary>
+    public static async void Load(Uri uri, Action<Uri> onReady)
+    {
+        var key = uri.AbsoluteUri;
+        if (!Pending.TryGetValue(key, out var task))
+        {
+            task = Download(uri);
+            Pending[key] = task;
+        }
+        var path = await task;
+        if (path is null)
+        {
+            Pending.Remove(key);
+            return;
+        }
+        onReady(new Uri(path));
+    }
+
+    private static async Task<string?> Download(Uri uri)
+    {
+        try
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "ClubPass", "banners");
+            Directory.CreateDirectory(dir);
+            var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uri.AbsoluteUri)))[..32] + ".mp4";
+            var path = Path.Combine(dir, name);
+            if (File.Exists(path) && new FileInfo(path).Length > 0) return path;
+            var tmp = path + "." + Guid.NewGuid().ToString("N") + ".part";
+            using (var res = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead))
+            {
+                res.EnsureSuccessStatusCode();
+                await using var file = File.Create(tmp);
+                await res.Content.CopyToAsync(file);
+            }
+            File.Move(tmp, path, overwrite: true);
+            return path;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 }

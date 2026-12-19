@@ -618,6 +618,8 @@ export interface PcBanner {
   sortOrder: number;
   startsAt: string | null;
   endsAt: string | null;
+  /** asset:<uuid> MP4 */
+  videoUrl: string | null;
   game: { id: string; name: string; iconUrl: string | null; isActive: boolean } | null;
 }
 

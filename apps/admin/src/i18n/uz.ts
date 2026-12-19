@@ -1220,6 +1220,12 @@ export const uz = {
   'chat.pick': 'Chapdan suhbatni tanlang',
   'chat.customer': 'Mijoz',
   'chat.pc': 'PC #{n}',
+  'banners.video': 'Video (ixtiyoriy)',
+  'banners.videoHint':
+    "MP4, 15 MB gacha. Video slayd foni bo'ladi (ovozsiz, takrorlanadi), sarlavha va matn chapda ustida. Eng yaxshisi — keng tasma (masalan 1246×170), chap tomoni matn uchun bo'sh",
+  'banners.videoPlaceholder': 'Video tanlanmagan',
+  'banners.videoUploaded': 'Video yuklangan',
+  'banners.videoTooBig': 'Video 15 MB dan katta',
   'chat.you': 'Siz',
   'chat.call': 'Administratorni chaqirdi',
   'chat.callWith': 'Chaqiruv: {text}',

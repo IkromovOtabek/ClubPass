@@ -1000,6 +1000,8 @@ model PcBanner {
   updatedAt  DateTime   @updatedAt
 
   club Club  @relation(fields: [clubId], references: [id])
+  /// asset:<uuid> — yuklangan MP4 (ovozsiz, takrorlanadi); bor bo'lsa slayd foni — video, matn ustida
+  videoUrl   String?
   game Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
 
   @@index([clubId, sortOrder])

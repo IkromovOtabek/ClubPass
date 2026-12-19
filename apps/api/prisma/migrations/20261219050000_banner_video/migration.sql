@@ -1,0 +1,1 @@
+ALTER TABLE "PcBanner" ADD COLUMN "videoUrl" TEXT;

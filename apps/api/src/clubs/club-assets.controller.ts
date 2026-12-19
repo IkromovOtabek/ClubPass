@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Headers,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -45,6 +46,11 @@ export function sniffImage(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/web
     return 'image/webp';
   }
   return null;
+}
+
+/** MP4 (ISO BMFF): 4-baytdan `ftyp` qutisi */
+export function sniffMp4(buf: Buffer): boolean {
+  return buf.length >= 12 && buf.toString('ascii', 4, 8) === 'ftyp';
 }
 
 /**
@@ -108,15 +114,42 @@ export class ClubAssetsController {
 
   /** Ochiq: agent va panel fonni shu yerdan oladi. Har yuklashda yangi id — abadiy keshlanadi. */
   @Get('assets/:assetId')
-  async asset(@Param('assetId', ParseUUIDPipe) assetId: string, @Res() res: Response) {
+  async asset(
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Headers('range') range: string | undefined,
+    @Res() res: Response,
+  ) {
     const asset = await this.prisma.clubAsset.findUnique({ where: { id: assetId } });
     if (!asset) throw new NotFoundException('Fayl topilmadi');
+    const data = Buffer.from(asset.data);
     res.set({
       'Content-Type': asset.mime,
-      'Content-Length': String(asset.size),
+      'Accept-Ranges': 'bytes',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     });
-    res.end(Buffer.from(asset.data));
+    // Video pleyerlar (brauzer, Windows Media) qismlab so'raydi: `bytes=start-[end]`
+    const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
+    if (m && (m[1] || m[2])) {
+      const size = data.length;
+      let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+      if (!m[1]) end = size - 1;
+      if (start >= size || start > end) {
+        res.status(416).set('Content-Range', `bytes */${size}`).end();
+        return;
+      }
+      start = Math.max(0, start);
+      res
+        .status(206)
+        .set({
+          'Content-Range': `bytes ${start}-${end}/${size}`,
+          'Content-Length': String(end - start + 1),
+        })
+        .end(data.subarray(start, end + 1));
+      return;
+    }
+    res.set('Content-Length', String(data.length));
+    res.end(data);
   }
 }

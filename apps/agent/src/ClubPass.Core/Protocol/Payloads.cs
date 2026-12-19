@@ -114,6 +114,7 @@ public sealed record CatalogNews(string Id, string Title, string Body, string? I
 /// Ekran banneri (karusel slaydi): Kind "GAME" — GameId katalogdagi o'yin («O'ynash» uni ochadi),
 /// "PROMO" — yangilik/reklama. Title va ImageUrl'ni server to'ldiradi (o'yin nomi/muqovasi);
 /// ImageUrl — https yoki asset:&lt;id&gt;; ButtonText null — GAME'da «O'ynash», PROMO'da tugmasiz.
+/// VideoUrl — asset:&lt;id&gt; MP4: bor bo'lsa slayd foni video (ovozsiz, takrorlanadi), matn ustida.
 /// </summary>
 public sealed record CatalogBanner(
     string Id,
@@ -124,7 +125,8 @@ public sealed record CatalogBanner(
     string? ButtonText,
     string? ImageUrl,
     bool OnLauncher,
-    bool OnLock)
+    bool OnLock,
+    string? VideoUrl = null)
 {
     public bool IsGame => Kind == "GAME";
 }

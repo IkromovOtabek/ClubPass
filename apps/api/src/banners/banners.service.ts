@@ -91,6 +91,7 @@ export class BannersService {
       if (input.imageUrl !== undefined && input.imageUrl !== current.imageUrl) {
         await deleteOwnAsset(tx, clubId, current.imageUrl);
       }
+      if (input.videoUrl === null) await deleteOwnAsset(tx, clubId, current.videoUrl);
       return tx.pcBanner.update({
         where: { id: bannerId },
         data: {
@@ -100,6 +101,7 @@ export class BannersService {
           ...(input.body !== undefined && { body: input.body }),
           ...(input.buttonText !== undefined && { buttonText: input.buttonText }),
           ...(input.imageUrl !== undefined && { imageUrl: input.imageUrl }),
+          ...(input.videoUrl === null && { videoUrl: null }),
           ...(input.onLauncher !== undefined && { onLauncher: input.onLauncher }),
           ...(input.onLock !== undefined && { onLock: input.onLock }),
           ...(input.isActive !== undefined && { isActive: input.isActive }),
@@ -122,6 +124,7 @@ export class BannersService {
     await this.prisma.$transaction(async (tx) => {
       await tx.pcBanner.delete({ where: { id: bannerId } });
       await deleteOwnAsset(tx, clubId, current.imageUrl);
+      await deleteOwnAsset(tx, clubId, current.videoUrl);
     });
     this.catalog.changed(clubId);
   }
@@ -166,6 +169,31 @@ export class BannersService {
     return banner;
   }
 
+  /** Yuklangan video (MP4): slayd foni video bo'ladi (rasm o'rniga), matn ustida */
+  async setVideo(clubId: string, bannerId: string, data: Buffer) {
+    const current = await this.own(clubId, bannerId);
+    const banner = await this.prisma.$transaction(async (tx) => {
+      const asset = await tx.clubAsset.create({
+        data: {
+          clubId,
+          kind: 'BANNER',
+          mime: 'video/mp4',
+          size: data.length,
+          data: new Uint8Array(data),
+        },
+        select: { id: true },
+      });
+      await deleteOwnAsset(tx, clubId, current.videoUrl);
+      return tx.pcBanner.update({
+        where: { id: bannerId },
+        data: { videoUrl: ASSET_BACKGROUND_PREFIX + asset.id },
+        include: { game: gameSelect },
+      });
+    });
+    this.catalog.changed(clubId);
+    return banner;
+  }
+
   /** Agent katalogi: faol, muddati ichidagi bannerlar; GAME — faol o'yin bo'lsa */
   async forAgent(clubId: string): Promise<{ banners: CatalogBanner[]; bannerIntervalSec: number }> {
     const now = this.clock.now();
@@ -195,6 +223,7 @@ export class BannersService {
         body: b.body,
         buttonText: b.buttonText,
         imageUrl: b.imageUrl ?? (b.kind === 'GAME' ? (b.game?.iconUrl ?? null) : null),
+        videoUrl: b.videoUrl,
         onLauncher: b.onLauncher,
         onLock: b.onLock,
       }));

@@ -11,6 +11,8 @@ export const BANNER_INTERVAL_MAX_SEC = 60;
 export const BANNER_INTERVAL_DEFAULT_SEC = 8;
 /** Agentga boradigan faol bannerlar soni */
 export const MAX_AGENT_BANNERS = 10;
+/** Banner videosi (MP4) chegarasi */
+export const MAX_BANNER_VIDEO_BYTES = 15 * 1024 * 1024;
 
 /** Rasm: https havola yoki klub yuklagan `asset:<uuid>` */
 const bannerImage = z
@@ -42,6 +44,8 @@ const bannerFields = z.object({
   buttonText: optionalText(24),
   /** Bo'sh — GAME'da o'yin muqovasi */
   imageUrl: bannerImage.nullable().optional(),
+  /** Faqat o'chirish uchun (null); video `POST .../banners/:id/video` bilan yuklanadi */
+  videoUrl: z.null().optional(),
   /** O'yinlar oynasida (sessiya paytida) */
   onLauncher: z.boolean().optional(),
   /** Qulf ekranida (QR oynasi ostida) */

@@ -1213,6 +1213,12 @@ export const ru: Dictionary = {
   'chat.pick': 'Выберите диалог слева',
   'chat.customer': 'Клиент',
   'chat.pc': 'ПК #{n}',
+  'banners.video': 'Видео (необязательно)',
+  'banners.videoHint':
+    'MP4, до 15 МБ. Видео станет фоном слайда (без звука, по кругу), заголовок и текст — слева поверх. Лучше всего широкая полоса (например 1246×170) со свободной левой частью',
+  'banners.videoPlaceholder': 'Видео не выбрано',
+  'banners.videoUploaded': 'Видео загружено',
+  'banners.videoTooBig': 'Видео больше 15 МБ',
   'chat.you': 'Вы',
   'chat.call': 'Вызвал администратора',
   'chat.callWith': 'Вызов: {text}',
