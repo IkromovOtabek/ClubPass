@@ -289,6 +289,19 @@ model Club {
   discountTiers         Json?
   /// Mijoz kompyuterlari xavfsizlik siyosati (pcSecuritySchema); null — standart (STANDARD)
   pcSecurity            Json?
+  /// Mobil ilova katalogida ko'rsatiladi (egasi yoqadi; koordinata shart)
+  isListed              Boolean    @default(false)
+  /// Xaritadagi joy (WGS84)
+  latitude              Float?
+  longitude             Float?
+  city                  String?
+  /// Katalogdagi qisqa tavsif
+  description           String?
+  /// Ish vaqti, klub vaqtida sutka daqiqasi (0..1439); ikkalasi null — 24/7. close < open — tunni kesadi
+  openMin               Int?
+  closeMin              Int?
+  /// Qulayliklar (CLUB_AMENITIES kalitlari) — katalog filtri
+  amenities             String[]   @default([])
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
 
@@ -703,7 +716,7 @@ model CashShift {
 model ClubAsset {
   id        String   @id @default(uuid()) @db.Uuid
   clubId    String   @db.Uuid
-  /// "BACKGROUND" — kompyuter ekrani foni (klubda bitta), "GAME_ICON" — o'yin rasmi
+  /// "BACKGROUND" — kompyuter ekrani foni (klubda bitta), "GAME_ICON" — o'yin rasmi, "PHOTO" — katalog rasmi
   kind      String   @default("BACKGROUND")
   mime      String
   size      Int

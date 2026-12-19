@@ -34,6 +34,7 @@ import { PcThemeCard } from './pc-theme-card';
 import { AgentUpdateCard } from './agent-update-card';
 import { SmartPlugsCard } from './smart-plugs-card';
 import { ImportCard } from './import-card';
+import { ListingCard } from './listing-card';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
@@ -68,6 +69,7 @@ export default function SettingsPage() {
         blocks={[
           { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
           { id: 'security', title: t('security.title'), span: 6, node: <SecurityCard /> },
+          { id: 'listing', title: t('settings.listing'), span: 12, node: <ListingCard /> },
           { id: 'background', title: t('settings.background'), span: 6, node: <BackgroundCard /> },
           { id: 'pcTheme', title: t('settings.pcTheme'), span: 12, node: <PcThemeCard /> },
           {

@@ -9,6 +9,7 @@ import { CashModule } from './cash/cash.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ClubsModule } from './clubs/clubs.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
+import { ListingModule } from './listing/listing.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { ChatModule } from './chat/chat.module';
 import { NewsModule } from './news/news.module';
@@ -67,6 +68,7 @@ import { WalletModule } from './wallet/wallet.module';
     EnrollmentModule,
     PlatformModule,
     AppLinksModule,
+    ListingModule,
     VoiceModule,
   ],
 })
