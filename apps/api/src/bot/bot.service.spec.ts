@@ -93,4 +93,73 @@ describe('Telegram bot', () => {
     await bot.handleUpdate(message({ contact: { user_id: 42, phone_number: '+998901234567' } }));
     expect(calls.at(-1)!.payload.text).toContain('boshqa akkauntga');
   });
+
+  const LOGIN_ID = 'a'.repeat(32);
+  const startLogin = (id = LOGIN_ID) =>
+    message({
+      text: '/start login_' + id,
+      entities: [{ type: 'bot_command', offset: 0, length: 6 }],
+    });
+  const callback = (data: string): Update =>
+    ({
+      update_id: updateId++,
+      callback_query: {
+        id: 'cb' + updateId,
+        from,
+        chat_instance: '1',
+        data,
+        message: { message_id: 5, date: 0, chat: { id: 42, type: 'private' }, text: 'x' },
+      },
+    }) as unknown as Update;
+
+  function loginBot(describeResult: unknown = { code: '0427', device: 'iPhone', intent: 'login' }) {
+    const logins = {
+      describe: vi.fn().mockResolvedValue(describeResult),
+      approve: vi.fn().mockResolvedValue('approved' as const),
+      reject: vi.fn().mockResolvedValue(true),
+    };
+    return { logins, ...makeBot({ logins: logins as unknown as BotDeps['logins'] }) };
+  }
+
+  it('/start login_<id> — kod va qurilma, Tasdiqlash/Rad etish tugmalari; foydalanuvchi yaratilmaydi', async () => {
+    const { bot, calls, users, logins } = loginBot();
+    await bot.handleUpdate(startLogin());
+    expect(logins.describe).toHaveBeenCalledWith(LOGIN_ID);
+    expect(users.upsertFromTelegram).not.toHaveBeenCalled();
+    const sent = calls.at(-1)!;
+    expect(sent.payload.text).toContain('0427');
+    expect(sent.payload.text).toContain('iPhone');
+    const markup = JSON.stringify(sent.payload.reply_markup);
+    expect(markup).toContain('tgl:ok:' + LOGIN_ID);
+    expect(markup).toContain('tgl:no:' + LOGIN_ID);
+  });
+
+  it("eskirgan so'rov — xabar, tugmasiz", async () => {
+    const { bot, calls } = loginBot(null);
+    await bot.handleUpdate(startLogin());
+    expect(calls.at(-1)!.payload.text).toContain('eskirgan');
+    expect(calls.at(-1)!.payload.reply_markup).toBeUndefined();
+  });
+
+  it('Tasdiqlash — approve, xabar tugmasiz tahrirlanadi; Rad etish — reject', async () => {
+    const { bot, calls, logins } = loginBot();
+    await bot.handleUpdate(callback('tgl:ok:' + LOGIN_ID));
+    expect(logins.approve).toHaveBeenCalledWith(LOGIN_ID, expect.objectContaining({ id: 42 }));
+    expect(calls.map((c) => c.method)).toEqual(['answerCallbackQuery', 'editMessageText']);
+    expect(calls.at(-1)!.payload.text).toContain('Tasdiqlandi');
+
+    logins.approve.mockResolvedValueOnce('conflict');
+    await bot.handleUpdate(callback('tgl:ok:' + LOGIN_ID));
+    expect(calls.at(-1)!.payload.text).toContain('boshqa ClubPass hisobiga');
+
+    await bot.handleUpdate(callback('tgl:no:' + LOGIN_ID));
+    expect(logins.reject).toHaveBeenCalledWith(LOGIN_ID);
+    expect(calls.at(-1)!.payload.text).toContain('rad etildi');
+
+    // Noto'g'ri format — e'tiborsiz
+    const before = calls.length;
+    await bot.handleUpdate(callback('tgl:ok:zzz'));
+    expect(logins.approve).toHaveBeenCalledTimes(2);
+    expect(calls.length).toBe(before);
+  });
 });

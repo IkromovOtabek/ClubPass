@@ -20,6 +20,23 @@ export const botText = {
   phoneNotOwn: 'Iltimos, faqat o‘zingizning raqamingizni ulashing.',
   phoneTaken: 'Bu raqam boshqa akkauntga bog‘langan. Klub administratoriga murojaat qiling.',
   phoneInvalid: 'Telefon raqami noto‘g‘ri.',
+  loginRequest: (r: { code: string; device: string | null; intent: 'login' | 'link' }) =>
+    (r.intent === 'login'
+      ? '🔐 ClubPass ilovasiga kirish so‘rovi'
+      : '🔗 Telegram‘ni ClubPass hisobingizga ulash so‘rovi') +
+    (r.device ? '\nQurilma: ' + r.device : '') +
+    '\n\nKod: ' +
+    r.code +
+    '\n\nIlovadagi kod shu bilan bir xil bo‘lsa — «Tasdiqlash»ni bosing.\n' +
+    'Agar bu so‘rovni siz yubormagan bo‘lsangiz, «Rad etish»ni bosing va hech kimga havolani bermang.',
+  loginApprove: '✅ Tasdiqlash',
+  loginReject: '❌ Rad etish',
+  loginApproved: '✅ Tasdiqlandi. Ilovaga qayting — kirish avtomatik bajariladi.',
+  loginLinked: '✅ Telegram hisobingizga ulandi. Ilovaga qayting.',
+  loginConflict:
+    'Bu Telegram akkaunti boshqa ClubPass hisobiga ulangan. Ilovadan chiqib, Telegram bilan kiring.',
+  loginRejected: 'So‘rov rad etildi.',
+  loginExpired: 'So‘rov eskirgan yoki allaqachon ishlatilgan. Ilovada qaytadan urinib ko‘ring.',
   lowBalance: (minutesLeft: number, balance: string) =>
     '⚠️ Balansingiz ' +
     minutesLeft +

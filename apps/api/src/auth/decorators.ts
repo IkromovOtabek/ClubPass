@@ -49,7 +49,7 @@ export function SuperAdminAuth() {
   );
 }
 
-/** Telegram Mini App foydalanuvchisi (Authorization: tma <initData>). */
+/** Mijoz: Telegram Mini App (Authorization: tma <initData>) yoki mobil ilova (Bearer <customer JWT>). */
 export function TelegramAuth() {
   return applyDecorators(
     UseGuards(TelegramAuthGuard),

@@ -4,20 +4,30 @@ import type { Request } from 'express';
 import type { Env } from '../../config/env';
 import { UsersService } from '../../users/users.service';
 import '../auth.types';
+import { CustomerTokensService } from '../customer/customer-tokens.service';
 import { InitDataError, validateInitData } from '../telegram-init-data';
 
-/** Har so'rovda initData HMAC tekshiriladi; foydalanuvchi va hamyon kerak bo'lsa yaratiladi. */
+/**
+ * Mijoz: Telegram Mini App (`tma <initData>` — har so'rovda HMAC, foydalanuvchi kerak bo'lsa yaratiladi)
+ * yoki mobil ilova (`Bearer <customer JWT>`). Admin tokeni bu yerda qabul qilinmaydi.
+ */
 @Injectable()
 export class TelegramAuthGuard implements CanActivate {
   constructor(
     private readonly config: ConfigService<Env, true>,
     private readonly users: UsersService,
+    private readonly customerTokens: CustomerTokensService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<Request>();
     const header = req.headers.authorization ?? '';
-    if (!header.startsWith('tma ')) throw new UnauthorizedException('initData talab qilinadi');
+    if (header.startsWith('Bearer ')) {
+      req.tgUser = await this.customerTokens.verifyAccess(header.slice(7));
+      return true;
+    }
+    if (!header.startsWith('tma '))
+      throw new UnauthorizedException('initData yoki token talab qilinadi');
     let data;
     try {
       data = validateInitData(

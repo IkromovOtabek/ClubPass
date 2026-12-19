@@ -14,6 +14,14 @@ import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { ClubRolesGuard } from './guards/club-roles.guard';
 import { SuperAdminGuard } from './guards/super-admin.guard';
 import { TelegramAuthGuard } from './guards/telegram-auth.guard';
+import {
+  CustomerAccountController,
+  CustomerAuthController,
+} from './customer/customer-auth.controller';
+import { CustomerAuthService } from './customer/customer-auth.service';
+import { CustomerTokensService } from './customer/customer-tokens.service';
+import { GoogleIdTokenService } from './customer/google-id-token.service';
+import { TelegramLoginService } from './customer/telegram-login.service';
 
 @Global()
 @Module({
@@ -29,7 +37,13 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
       }),
     }),
   ],
-  controllers: [AuthController, AdminPrefsController, AdminSecurityController],
+  controllers: [
+    AuthController,
+    AdminPrefsController,
+    AdminSecurityController,
+    CustomerAuthController,
+    CustomerAccountController,
+  ],
   providers: [
     AuthService,
     AdminTokensService,
@@ -38,6 +52,10 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
     ClubRolesGuard,
     SuperAdminGuard,
     TelegramAuthGuard,
+    CustomerTokensService,
+    GoogleIdTokenService,
+    CustomerAuthService,
+    TelegramLoginService,
   ],
   exports: [
     JwtModule,
@@ -47,6 +65,8 @@ import { TelegramAuthGuard } from './guards/telegram-auth.guard';
     ClubRolesGuard,
     SuperAdminGuard,
     TelegramAuthGuard,
+    CustomerTokensService,
+    TelegramLoginService,
     UsersModule,
   ],
 })

@@ -9,6 +9,11 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('12h'),
   TELEGRAM_BOT_TOKEN: z.string().min(1),
   TELEGRAM_INITDATA_MAX_AGE_SEC: z.coerce.number().int().positive().default(86400),
+  /** Mobil ilova: Google OAuth Client ID'lari (iOS, Android, Web — vergul bilan); bo'sh — Google bilan kirish o'chiq */
+  GOOGLE_CLIENT_IDS: z.string().optional(),
+  /** Mobil ilova access tokeni (soniya) va refresh tokeni (kun) */
+  CUSTOMER_ACCESS_TTL_SEC: z.coerce.number().int().min(60).max(86_400).default(3600),
+  CUSTOMER_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
   /** Klub egasining o'zi ro'yxatdan o'tishi: yoqilganmi va sinov muddati (kun) */
   CLUB_REGISTRATION_ENABLED: z

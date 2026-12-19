@@ -54,7 +54,7 @@ export class UsersService {
     return this.prisma.$transaction(async (tx) => {
       const [identity, account] = await Promise.all([
         tx.user.findFirst({
-          where: { phone, telegramId: null, login: null },
+          where: { phone, telegramId: null, googleId: null, login: null },
           select: { id: true },
         }),
         tx.user.findUnique({ where: { telegramId }, select: { id: true } }),
@@ -64,7 +64,7 @@ export class UsersService {
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${identity.id}::uuid, ${account.id}::uuid)
         ORDER BY "id" FOR NO KEY UPDATE`;
       const imported = await tx.user.findFirst({
-        where: { id: identity.id, phone, telegramId: null, login: null },
+        where: { id: identity.id, phone, telegramId: null, googleId: null, login: null },
         include: { wallet: true },
       });
       const owner = await tx.user.findUnique({ where: { telegramId }, include: { wallet: true } });

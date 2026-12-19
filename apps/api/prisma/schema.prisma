@@ -121,31 +121,37 @@ enum StaffRole {
 
 /// Mijoz (Telegram orqali) yoki xodim (login/parol orqali). Bitta odam ikkalasi bo'lishi mumkin.
 model User {
-  id                String    @id @default(uuid()) @db.Uuid
-  telegramId        BigInt?   @unique
-  phone             String?   @unique
-  firstName         String?
+  id                  String    @id @default(uuid()) @db.Uuid
+  telegramId          BigInt?   @unique
+  /// Google akkaunti (`sub`) — mobil ilovada Google bilan kirish
+  googleId            String?   @unique
+  /// Google tasdiqlagan email (faqat ma'lumot; hisoblarni bog'lash uchun ishlatilmaydi)
+  email               String?
+  /// Mobil ilova tokenlari versiyasi: oshirilsa barcha qurilmalardan chiqariladi
+  customerAuthVersion Int       @default(0)
+  phone               String?   @unique
+  firstName           String?
   /// Admin panel uchun login (faqat xodimlarda)
-  login             String?   @unique
-  passwordHash      String?
+  login               String?   @unique
+  passwordHash        String?
   /// Platforma super admini (barcha klublarni boshqaradi). Faqat CLI skript orqali beriladi.
-  isSuperAdmin      Boolean   @default(false)
-  adminAuthVersion  Int       @default(0)
+  isSuperAdmin        Boolean   @default(false)
+  adminAuthVersion    Int       @default(0)
   /// Tug'ilgan kun (bir marta kiritiladi) — sovg'a bonusi uchun
-  birthDate         DateTime? @db.Date
+  birthDate           DateTime? @db.Date
   /// Admin panel bloklari joylashuvi (sahifa → tartib, kenglik, yashirilganlar); null — standart
-  uiLayout          Json?
+  uiLayout            Json?
   /// TOTP 2FA siri (AES-256-GCM bilan shifrlangan); totpEnabledAt bo'lsa yoqilgan
-  totpSecret        String?
+  totpSecret          String?
   /// Sozlanayotgan (hali tasdiqlanmagan) TOTP siri, shifrlangan
-  totpPendingSecret String?
-  totpEnabledAt     DateTime?
+  totpPendingSecret   String?
+  totpEnabledAt       DateTime?
   /// Oxirgi qabul qilingan TOTP qadami (bir kodni ikki marta ishlatishdan himoya)
-  totpLastStep      Int?
+  totpLastStep        Int?
   /// Admin panel qulfini ochish PIN'i (4–6 raqam), scrypt
-  pinHash           String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  pinHash             String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   wallet             Wallet?
   staff              Staff[]

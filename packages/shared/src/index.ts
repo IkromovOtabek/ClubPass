@@ -4,6 +4,7 @@ export * from './banners';
 export * from './bookings';
 export * from './cameras';
 export * from './chat';
+export * from './customer-auth';
 export * from './enrollment';
 export * from './format';
 export * from './game-cover';
