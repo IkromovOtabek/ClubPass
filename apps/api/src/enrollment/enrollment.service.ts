@@ -211,7 +211,7 @@ export class EnrollmentService {
         select: enrollmentPublicSelect,
       }),
       this.prisma.pc.findMany({
-        where: { clubId, publicIp: { not: null } },
+        where: { clubId, archivedAt: null, publicIp: { not: null } },
         select: { publicIp: true },
         distinct: ['publicIp'],
       }),
@@ -324,7 +324,9 @@ export class EnrollmentService {
     const pc = await this.prisma.$transaction(async (tx) => {
       let pc;
       if (input.pcId) {
-        const target = await tx.pc.findFirst({ where: { id: input.pcId, clubId } });
+        const target = await tx.pc.findFirst({
+          where: { id: input.pcId, clubId, archivedAt: null },
+        });
         if (!target) throw new NotFoundException('Kompyuter topilmadi');
         if (target.status === PcStatus.IN_USE) {
           throw new ConflictException(
@@ -335,9 +337,17 @@ export class EnrollmentService {
       } else {
         let number = input.number;
         if (number === undefined) {
-          const max = await tx.pc.aggregate({ where: { clubId }, _max: { number: true } });
+          const max = await tx.pc.aggregate({
+            where: { clubId, archivedAt: null },
+            _max: { number: true },
+          });
           number = (max._max.number ?? 0) + 1;
-        } else if (await tx.pc.findFirst({ where: { clubId, number }, select: { id: true } })) {
+        } else if (
+          await tx.pc.findFirst({
+            where: { clubId, number, archivedAt: null },
+            select: { id: true },
+          })
+        ) {
           throw new ConflictException('PC #' + number + ' raqami band');
         }
         pc = await tx.pc.create({ data: { clubId, number, ...pcData } });

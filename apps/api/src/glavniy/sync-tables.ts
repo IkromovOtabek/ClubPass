@@ -66,11 +66,11 @@ export const SYNC_TABLES: SyncTable[] = [
       'localIp',
     ],
     refs: { zoneId: 'Zone' },
-    // Manfiy raqam — o'chirilgan kompyuter (tarixi bor); panel ro'yxatida ko'rinmaydi
+    // Bulutda tarixi bor kompyuter arxivlanadi
     onDelete: {
-      fallback: `UPDATE "Pc" p SET "status" = 'OFFLINE', "mapX" = NULL, "mapY" = NULL, "number" =
-          (SELECT LEAST(0, min("number")) - 1 FROM "Pc" WHERE "clubId" = p."clubId")
-        WHERE "id" = $1::uuid AND "number" > 0`,
+      fallback: `UPDATE "Pc" SET "status" = 'OFFLINE', "mapX" = NULL, "mapY" = NULL, "agentKeyHash" = NULL,
+          "plugDeviceId" = NULL, "plugSwitch" = NULL, "archivedAt" = COALESCE("archivedAt", now() AT TIME ZONE 'UTC')
+        WHERE "id" = $1::uuid`,
     },
   },
   { table: 'MenuCategory', pk: 'id', scope: own },

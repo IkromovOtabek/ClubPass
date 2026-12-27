@@ -198,7 +198,17 @@ export class GlavniyService {
       {
         table: 'User',
         rows: users.map((u) =>
-          pick(u, ['id', 'login', 'passwordHash', 'firstName', 'phone', 'pinHash', 'uiLayout', 'createdAt', 'updatedAt']),
+          pick(u, [
+            'id',
+            'login',
+            'passwordHash',
+            'firstName',
+            'phone',
+            'pinHash',
+            'uiLayout',
+            'createdAt',
+            'updatedAt',
+          ]),
         ),
       },
       {
@@ -224,8 +234,20 @@ export class GlavniyService {
       { table: 'Package', rows: await read('Package', inZone) },
       {
         table: 'Pc',
-        rows: (await read('Pc', inClub + ' AND t."number" > 0')).map((p) =>
-          pick(p, ['id', 'clubId', 'zoneId', 'number', 'mapX', 'mapY', 'macAddress', 'hostname', 'createdAt', 'updatedAt']),
+        rows: (await read('Pc', inClub + ' AND t."archivedAt" IS NULL AND t."number" > 0')).map(
+          (p) =>
+            pick(p, [
+              'id',
+              'clubId',
+              'zoneId',
+              'number',
+              'mapX',
+              'mapY',
+              'macAddress',
+              'hostname',
+              'createdAt',
+              'updatedAt',
+            ]),
         ),
       },
       { table: 'MenuCategory', rows: await read('MenuCategory') },
@@ -255,7 +277,13 @@ export class GlavniyService {
     const link = await this.prisma.$transaction(
       async (tx) => {
         const [l] = await tx.$queryRaw<
-          { clubId: string; serverId: string; lastBatch: number; userIds: string[]; ownerId: string }[]
+          {
+            clubId: string;
+            serverId: string;
+            lastBatch: number;
+            userIds: string[];
+            ownerId: string;
+          }[]
         >`
           SELECT l."clubId", l."serverId", l."lastBatch", l."userIds"::text[] AS "userIds", c."ownerId"
           FROM "GlavniyLink" l JOIN "Club" c ON c."id" = l."clubId"
@@ -271,12 +299,22 @@ export class GlavniyService {
         const users = new Set(l.userIds);
         const changes = new Map(input.changes.map((c) => [c.table, c]));
         await this.applyStaff(tx, l.clubId, users, changes);
+        // O'chirilgan kompyuter raqamini shu to'plamdagi yangisi olishi mumkin — avval bo'shatiladi
+        await tx.pc.updateMany({
+          where: {
+            clubId: l.clubId,
+            id: { in: changes.get('Pc')?.deleted ?? [] },
+            archivedAt: null,
+          },
+          data: { archivedAt: now },
+        });
         for (const t of SYNC_TABLES) {
           const rows = changes.get(t.table)?.rows ?? [];
           if (rows.length) await this.applyRows(tx, t, l.clubId, l.ownerId, users, rows);
         }
         for (const t of [...SYNC_TABLES].reverse()) {
-          if (t.onDelete) await this.applyDeletes(tx, t, l.clubId, changes.get(t.table)?.deleted ?? []);
+          if (t.onDelete)
+            await this.applyDeletes(tx, t, l.clubId, changes.get(t.table)?.deleted ?? []);
         }
         await tx.glavniyLink.update({
           where: { clubId: l.clubId },
@@ -357,7 +395,14 @@ export class GlavniyService {
     );
     if (foreign!.n > 0) throw this.rejected(t.table, 'qator boshqa klubniki');
     for (const [col, target] of Object.entries(t.refs ?? {})) {
-      const refs = [...new Set(rows.map((r) => r[col]).filter((v) => v != null).map(String))];
+      const refs = [
+        ...new Set(
+          rows
+            .map((r) => r[col])
+            .filter((v) => v != null)
+            .map(String),
+        ),
+      ];
       if (refs.length === 0) continue;
       const scope = SYNC_TABLES.find((x) => x.table === target)!.scope;
       const [found] = await tx.$queryRawUnsafe<{ n: number }[]>(
@@ -386,8 +431,9 @@ export class GlavniyService {
       await tx.$executeRaw`
         UPDATE "Pc" p SET "number" = m."low" - x."rn" FROM (
           SELECT p2."id", row_number() OVER () AS "rn" FROM "Pc" p2
-          JOIN jsonb_to_recordset(${json}::jsonb) AS n("id" uuid, "number" int)
-            ON n."number" = p2."number" AND n."id" <> p2."id" WHERE p2."clubId" = ${clubId}::uuid
+          JOIN jsonb_to_recordset(${json}::jsonb) AS n("id" uuid, "number" int, "archivedAt" timestamp)
+            ON n."number" = p2."number" AND n."id" <> p2."id" AND n."archivedAt" IS NULL
+          WHERE p2."clubId" = ${clubId}::uuid AND p2."archivedAt" IS NULL
         ) x, (SELECT LEAST(0, min("number")) AS "low" FROM "Pc" WHERE "clubId" = ${clubId}::uuid) m
         WHERE p."id" = x."id"`;
     } else if (table === 'Zone' || table === 'MenuCategory') {

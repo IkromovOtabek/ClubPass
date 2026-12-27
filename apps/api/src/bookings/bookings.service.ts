@@ -78,7 +78,7 @@ export class BookingsService {
           select: {
             id: true,
             name: true,
-            _count: { select: { pcs: true } },
+            _count: { select: { pcs: { where: { archivedAt: null } } } },
             tariffs: { where: { isActive: true } },
           },
           orderBy: { name: 'asc' },
@@ -221,7 +221,9 @@ export class BookingsService {
     const slot = this.validateSlot(input.startsAt, input.durationMin);
     let zoneId = input.zoneId;
     if (input.pcId) {
-      const pc = await this.prisma.pc.findFirst({ where: { id: input.pcId, clubId } });
+      const pc = await this.prisma.pc.findFirst({
+        where: { id: input.pcId, clubId, archivedAt: null },
+      });
       if (!pc) throw new NotFoundException('Kompyuter topilmadi');
       zoneId = pc.zoneId;
     }
@@ -482,6 +484,7 @@ export class BookingsService {
     const pcs = await db.pc.findMany({
       where: {
         zoneId,
+        archivedAt: null,
         status: { not: PcStatus.MAINTENANCE },
         bookings: {
           none: {

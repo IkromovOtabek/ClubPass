@@ -513,6 +513,8 @@ model Pc {
   /// Aqlli rozetka (PowerIntegration provayderidagi qurilma ID'si va kalit kodi); null — rozetkasiz
   plugDeviceId      String?
   plugSwitch        String?
+  /// Ro'yxatdan o'chirilgan, lekin tarixi (sessiya, buyurtma, bron) bor kompyuter; null — ishlatilmoqda
+  archivedAt        DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
@@ -525,7 +527,7 @@ model Pc {
   chatThreads  ChatThread[]
   relayCameras Camera[]
 
-  @@unique([clubId, number])
+  /// (clubId, number) — arxivlanmaganlar orasida yagona (qisman unique indeks, migratsiyada)
   /// Bitta katakda bitta PC (NULL'lar cheklanmaydi)
   @@unique([clubId, mapX, mapY])
   /// Bitta rozetka bitta PC'ga

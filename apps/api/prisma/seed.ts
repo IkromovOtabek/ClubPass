@@ -132,13 +132,16 @@ async function main(): Promise<void> {
     for (const number of z.pcs) {
       // Faqat dev: soxta agent uchun ma'lum kalit (dev-agent-pc-<raqam>). Prod'da admin paneldan olinadi.
       const agentKeyHash = hashAgentKey(devAgentKey(number));
-      await prisma.pc.upsert({
-        where: { clubId_number: { clubId: club.id, number } },
-        update: {},
-        create: { clubId: club.id, zoneId: zone.id, number, agentKeyHash },
+      const exists = await prisma.pc.findFirst({
+        where: { clubId: club.id, number, archivedAt: null },
       });
+      if (!exists) {
+        await prisma.pc.create({
+          data: { clubId: club.id, zoneId: zone.id, number, agentKeyHash },
+        });
+      }
       await prisma.pc.updateMany({
-        where: { clubId: club.id, number, agentKeyHash: null },
+        where: { clubId: club.id, number, archivedAt: null, agentKeyHash: null },
         data: { agentKeyHash },
       });
     }

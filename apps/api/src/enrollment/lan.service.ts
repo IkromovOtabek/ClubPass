@@ -100,7 +100,7 @@ export class LanService {
     const [devices, pcs, enrollments] = await Promise.all([
       this.prisma.lanDevice.findMany({ where: { clubId } }),
       this.prisma.pc.findMany({
-        where: { clubId, macAddress: { not: null } },
+        where: { clubId, archivedAt: null, macAddress: { not: null } },
         select: { id: true, number: true, macAddress: true, agentKeyHash: true },
       }),
       this.prisma.pcEnrollment.findMany({

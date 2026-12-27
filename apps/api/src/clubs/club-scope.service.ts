@@ -29,7 +29,7 @@ export class ClubScopeService {
   }
 
   async pc(clubId: string, pcId: string) {
-    const pc = await this.prisma.pc.findFirst({ where: { id: pcId, clubId } });
+    const pc = await this.prisma.pc.findFirst({ where: { id: pcId, clubId, archivedAt: null } });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');
     return pc;
   }

@@ -63,7 +63,7 @@ export class AgentPairingService {
       where: { id: pcId },
       include: { club: { select: { name: true } } },
     });
-    if (!pc) throw new NotFoundException("Kompyuter o'chirilgan");
+    if (!pc || pc.archivedAt) throw new NotFoundException("Kompyuter o'chirilgan");
     if (pc.status === PcStatus.IN_USE) {
       throw new ConflictException("Kompyuter band — sessiya tugagach qayta urinib ko'ring");
     }

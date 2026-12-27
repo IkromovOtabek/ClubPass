@@ -34,7 +34,10 @@ export class ClubStatsService {
     if (clubIds.length === 0) return result;
     const inClubs = { clubId: { in: clubIds } };
     const [pcs, active, sessions, orders] = await Promise.all([
-      this.prisma.pc.findMany({ where: inClubs, select: { id: true, clubId: true, status: true } }),
+      this.prisma.pc.findMany({
+        where: { ...inClubs, archivedAt: null },
+        select: { id: true, clubId: true, status: true },
+      }),
       this.prisma.session.groupBy({
         by: ['clubId'],
         where: { ...inClubs, status: SessionStatus.ACTIVE },

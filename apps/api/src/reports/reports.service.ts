@@ -136,8 +136,8 @@ export class ReportsService {
         GROUP BY 1`,
       this.prisma.pc.findMany({
         where: { clubId },
-        select: { id: true, number: true },
-        orderBy: { number: 'asc' },
+        select: { id: true, number: true, archivedAt: true },
+        orderBy: [{ number: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.$queryRaw<
         {
@@ -238,7 +238,9 @@ export class ReportsService {
     const end = Math.min(lt.getTime(), now.getTime());
     const rangeMinutes = Math.max(0, (end - gte.getTime()) / 60_000);
     const busyByPc = new Map(busy.map((b) => [b.pcId, Number(b.minutes)]));
-    const pcRows = pcs.map((pc) => {
+    // Arxivdagi kompyuter faqat shu oraliqda ishlagan bo'lsa ko'rinadi
+    const shownPcs = pcs.filter((pc) => !pc.archivedAt || busyByPc.has(pc.id));
+    const pcRows = shownPcs.map((pc) => {
       const minutes = Math.round(busyByPc.get(pc.id) ?? 0);
       return {
         pcId: pc.id,
@@ -257,10 +259,10 @@ export class ReportsService {
       hours,
       totals,
       occupancy: {
-        percent: percent(busyTotal, rangeMinutes * pcs.length),
+        percent: percent(busyTotal, rangeMinutes * shownPcs.length),
         busyMinutes: busyTotal,
         rangeMinutes: Math.round(rangeMinutes),
-        pcCount: pcs.length,
+        pcCount: shownPcs.length,
         pcs: pcRows,
       },
       topCustomers: top.map((t) => ({ ...t, total: t.sessionSpent + t.orderSpent })),

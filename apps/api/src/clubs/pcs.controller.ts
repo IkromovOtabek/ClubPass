@@ -12,7 +12,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { PcStatus, SessionStatus, type Prisma } from '@prisma/client';
+import { BookingStatus, PcStatus, Prisma, SessionStatus } from '@prisma/client';
 import {
   sessionAddTimeSchema,
   sessionFreeTimeSchema,
@@ -89,8 +89,7 @@ export class PcsController {
   @AdminAuth(...ANY_STAFF)
   async list(@Param('clubId', ParseUUIDPipe) clubId: string) {
     const pcs = await this.prisma.pc.findMany({
-      // Manfiy raqam — glavniyda o'chirilgan, bulutda tarixi qolgan kompyuter
-      where: { clubId, number: { gt: 0 } },
+      where: { clubId, archivedAt: null, number: { gt: 0 } },
       orderBy: { number: 'asc' },
       select: { ...pcSelect, agentKeyHash: true },
     });
@@ -408,6 +407,7 @@ export class PcsController {
     return { pcId, agentKey };
   }
 
+  /** Tarixi yo'q kompyuter o'chadi, tarixi borisi arxivlanadi: ro'yxatlardan yo'qoladi, hisobotlar o'zgarmaydi. */
   @Delete(':pcId')
   @AdminAuth(...MANAGERS)
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -418,6 +418,42 @@ export class PcsController {
     const pc = await this.scope.pc(clubId, pcId);
     if (pc.status === PcStatus.IN_USE)
       throw new ConflictException("Band kompyuterni o'chirib bo'lmaydi");
-    await this.prisma.pc.delete({ where: { id: pcId } });
+    const booked = await this.prisma.booking.count({
+      where: { pcId, status: BookingStatus.BOOKED },
+    });
+    if (booked > 0) {
+      throw new ConflictException(
+        `Kompyuterda ${booked} ta faol bron bor — avval ularni bekor qiling`,
+      );
+    }
+    try {
+      await this.prisma.pc.delete({ where: { id: pcId } });
+    } catch (err) {
+      const hasHistory =
+        err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003';
+      if (!hasHistory) throw err;
+      await this.archive(pcId);
+    }
+    this.realtime.disconnectAgent(pcId);
+  }
+
+  private async archive(pcId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // Shu orada sessiya ochilgan bo'lishi mumkin — holat shart bilan tekshiriladi
+      const { count } = await tx.pc.updateMany({
+        where: { id: pcId, status: { not: PcStatus.IN_USE } },
+        data: {
+          archivedAt: new Date(),
+          status: PcStatus.OFFLINE,
+          agentKeyHash: null,
+          mapX: null,
+          mapY: null,
+          plugDeviceId: null,
+          plugSwitch: null,
+        },
+      });
+      if (count !== 1) throw new ConflictException("Band kompyuterni o'chirib bo'lmaydi");
+      await tx.camera.updateMany({ where: { relayPcId: pcId }, data: { relayPcId: null } });
+    });
   }
 }

@@ -43,7 +43,7 @@ export class ProgramsController {
 
   private async pc(clubId: string, pcId: string) {
     const pc = await this.prisma.pc.findFirst({
-      where: { id: pcId, clubId },
+      where: { id: pcId, clubId, archivedAt: null },
       select: { id: true },
     });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');

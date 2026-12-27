@@ -143,7 +143,7 @@ export const uz = {
   'hall.powerOffForceConfirm': "PC #{n} band. Sessiya yopilib, kompyuter o'chirilsinmi?",
   'hall.remove': "Ro'yxatdan o'chirish",
   'hall.removeConfirm':
-    "PC #{n} ro'yxatdan butkul o'chirilsinmi? Sessiyalar tarixi saqlanadi, kompyuter qayta ulansa yangi sifatida qo'shiladi.",
+    "PC #{n} ro'yxatdan butkul o'chirilsinmi? Sessiyalar tarixi va hisobotlar saqlanadi, raqami bo'shaydi, kompyuter qayta ulansa yangi sifatida qo'shiladi.",
   'hall.removed': "PC #{n} ro'yxatdan o'chirildi",
   'hall.wakeSent': 'PC #{n}: yoqish signali yuborildi. PC ulanishini kuting.',
   'hall.plugCycled': "PC #{n}: rozetka o'chirib-yoqildi (1–2 daqiqada ulanadi)",

@@ -232,7 +232,7 @@ export class PlatformInsightsService {
           orderBy: { createdAt: 'asc' },
         }),
         this.prisma.pc.findMany({
-          where: { clubId },
+          where: { clubId, archivedAt: null },
           select: { id: true, status: true, agentVersion: true, health: true },
         }),
         this.prisma.session.findFirst({
@@ -465,7 +465,7 @@ export class PlatformInsightsService {
   async pcs(q: PlatformPcsQuery) {
     const [pcs, latest] = await Promise.all([
       this.prisma.pc.findMany({
-        where: q.clubId ? { clubId: q.clubId } : {},
+        where: { archivedAt: null, ...(q.clubId && { clubId: q.clubId }) },
         select: {
           id: true,
           number: true,

@@ -54,7 +54,7 @@ const cardSelect = {
       id: true,
       name: true,
       tariffs: { where: { isActive: true } },
-      pcs: { select: { status: true } },
+      pcs: { where: { archivedAt: null }, select: { status: true } },
     },
     orderBy: { name: 'asc' },
   },

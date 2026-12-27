@@ -144,7 +144,7 @@ export class CamerasService {
   private async assertRelayPc(clubId: string, relayPcId: string | null | undefined) {
     if (!relayPcId) return;
     const pc = await this.prisma.pc.findFirst({
-      where: { id: relayPcId, clubId },
+      where: { id: relayPcId, clubId, archivedAt: null },
       select: { id: true },
     });
     if (!pc) throw new NotFoundException('Kompyuter topilmadi');

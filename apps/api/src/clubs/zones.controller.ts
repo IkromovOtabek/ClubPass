@@ -36,7 +36,7 @@ export class ZonesController {
     return this.prisma.zone.findMany({
       where: { clubId },
       orderBy: { createdAt: 'asc' },
-      include: { _count: { select: { pcs: true, tariffs: true } } },
+      include: { _count: { select: { pcs: { where: { archivedAt: null } }, tariffs: true } } },
     });
   }
 

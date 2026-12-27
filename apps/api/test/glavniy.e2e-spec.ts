@@ -196,8 +196,12 @@ describe('Glavniy ↔ bulut (e2e)', () => {
   type Ctx = Awaited<ReturnType<typeof cloudClub>>;
 
   const code = async (c: Ctx) =>
-    (await cloud.http.post(c.base + '/glavniy/link-code').set(c.auth).expect(201)).body
-      .code as string;
+    (
+      await cloud.http
+        .post(c.base + '/glavniy/link-code')
+        .set(c.auth)
+        .expect(201)
+    ).body.code as string;
 
   /** Bog'langan glavniy: ochiq smena va ulangan kompyuter bilan */
   async function linked() {
@@ -274,7 +278,10 @@ describe('Glavniy ↔ bulut (e2e)', () => {
     await cloud.prisma.cashShift.create({
       data: { clubId: c.clubId, openedById: c.user.id, openingCash: 0n },
     });
-    const busy = await cloud.http.post(c.base + '/glavniy/link-code').set(c.auth).expect(409);
+    const busy = await cloud.http
+      .post(c.base + '/glavniy/link-code')
+      .set(c.auth)
+      .expect(409);
     expect(busy.body.code).toBe('GLAVNIY_CLUB_BUSY');
     await cloud.prisma.cashShift.updateMany({
       where: { clubId: c.clubId },
@@ -339,7 +346,10 @@ describe('Glavniy ↔ bulut (e2e)', () => {
       .expect(409);
 
     // Bulut paneli: o'qish mumkin, o'zgartirish — yo'q
-    await cloud.http.get(c.base + '/pcs').set(c.auth).expect(200);
+    await cloud.http
+      .get(c.base + '/pcs')
+      .set(c.auth)
+      .expect(200);
     const denied = await cloud.http
       .post(c.base + '/zones')
       .set(c.auth)
@@ -434,12 +444,7 @@ describe('Glavniy ↔ bulut (e2e)', () => {
     // Kassa hisoboti ikki tomonda bir xil
     const report = async (srv: Server, a: Record<string, string>) => {
       const shift = await srv.prisma.cashShift.findFirstOrThrow({ where: { clubId: c.clubId } });
-      return (
-        await srv.http
-          .get(`${c.base}/shifts/${shift.id}/report`)
-          .set(a)
-          .expect(200)
-      ).body;
+      return (await srv.http.get(`${c.base}/shifts/${shift.id}/report`).set(a).expect(200)).body;
     };
     expect(await report(cloud, c.auth)).toEqual(await report(glavniy, auth));
 
@@ -487,7 +492,9 @@ describe('Glavniy ↔ bulut (e2e)', () => {
       return res;
     };
     await link.sync();
-    expect((await cloud.prisma.zone.findUniqueOrThrow({ where: { id: c.zone.id } })).name).toBe('B');
+    expect((await cloud.prisma.zone.findUniqueOrThrow({ where: { id: c.zone.id } })).name).toBe(
+      'B',
+    );
     expect((await link.status()).pending).toBe(0);
   });
 
@@ -541,7 +548,12 @@ describe('Glavniy ↔ bulut (e2e)', () => {
     await link.sync();
     expect(await link.status()).toMatchObject({ pending: 0, lastError: null });
 
-    const pcs = (await cloud.http.get(c.base + '/pcs').set(c.auth).expect(200)).body as {
+    const pcs = (
+      await cloud.http
+        .get(c.base + '/pcs')
+        .set(c.auth)
+        .expect(200)
+    ).body as {
       id: string;
       number: number;
     }[];
@@ -551,6 +563,17 @@ describe('Glavniy ↔ bulut (e2e)', () => {
       [3, fresh.id],
     ]);
     expect(await db.session.findUnique({ where: { id: old.id } })).not.toBeNull();
+    expect(await db.pc.findUniqueOrThrow({ where: { id: pc3!.id } })).toMatchObject({
+      number: 3,
+      archivedAt: expect.any(Date) as Date,
+    });
+    // Glavniyda arxivlangan kompyuter bulutda ham yashiriladi, raqamini yangisi oladi
+    await g.pc.update({ where: { id: fresh.id }, data: { archivedAt: new Date() } });
+    const third = await g.pc.create({ data: { clubId: c.clubId, zoneId: c.zone.id, number: 3 } });
+    await link.sync();
+    expect(await link.status()).toMatchObject({ pending: 0, lastError: null });
+    const live = await db.pc.findMany({ where: { clubId: c.clubId, number: 3, archivedAt: null } });
+    expect(live.map((p) => p.id)).toEqual([third.id]);
     expect(
       (await db.zone.findMany({ where: { clubId: c.clubId } })).map((z) => z.name).sort(),
     ).toEqual(['Eski VIP', 'VIP']);
@@ -717,10 +740,7 @@ describe('Glavniy ↔ bulut (e2e)', () => {
     const open = await glavniy.http.post('/local/cloud/link').send(body).expect(409);
     expect(open.body.code).toBe('GLAVNIY_NOT_EMPTY');
     const auth = await login(glavniy, local.login, local.password);
-    const res = await glavniy.http
-      .post(`/clubs/${local.club.id}/cloud-link`)
-      .set(auth)
-      .send(body);
+    const res = await glavniy.http.post(`/clubs/${local.club.id}/cloud-link`).set(auth).send(body);
     expect([403, 409]).toContain(res.status);
     expect(await glavniy.prisma.syncOutbox.count()).toBe(0);
   });
