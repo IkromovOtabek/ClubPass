@@ -713,6 +713,31 @@ export const uz = {
   'access.blockedText':
     'Panel, kompyuterlar va yangi sessiyalar hozir ishlamaydi. Ochiq sessiyalar odatdagidek yakunlanadi. Faollashtirish uchun ClubPass jamoasiga murojaat qiling.',
 
+  'platform.hosting': 'Ish rejimi',
+  'platform.hosting.ONLINE': 'Onlayn',
+  'platform.hosting.OFFLINE': 'Oflayn',
+  'platform.hostingHint.ONLINE': 'Internet bor klub: bulut serverda ishlaydi',
+  'platform.hostingHint.OFFLINE':
+    "Internetsiz klub: klub ichidagi lokal serverda ishlaydi. Saqlagach, tahrirlash oynasida litsenziya kaliti beriladi",
+  'platform.license': 'Oflayn litsenziya',
+  'platform.licenseUntil': 'Amal qilish muddati',
+  'platform.serverIdHint': "Klub paneli → Sozlamalar → Litsenziya bo'limida ko'rinadi",
+  'platform.issueLicense': 'Kalit chiqarish',
+  'platform.copyLicense': 'Kalitni nusxalash',
+
+  'license.title': 'Litsenziya',
+  'license.hint': "Server internetsiz ishlaydi. Muddatni uzaytirish uchun server kodini ClubPass'ga yuboring.",
+  'license.serverId': 'Server kodi',
+  'license.key': 'Litsenziya kaliti',
+  'license.install': 'Kalitni kiritish',
+  'license.installed': 'Litsenziya qabul qilindi',
+  'license.until': '{date} gacha',
+  'license.state.NONE': 'Kalit kiritilmagan',
+  'license.state.VALID': 'Amalda',
+  'license.state.EXPIRED': 'Muddati tugagan',
+  'license.state.CLOCK': "Server soati noto'g'ri",
+  'license.expiring': 'Litsenziya muddati: {days} kun qoldi. Yangi kalit oling.',
+
   'branches.title': 'Filiallar',
   'branches.subtitle': "Barcha klublaringiz bo'yicha bugungi ko'rsatkichlar",
   'branches.add': "Filial qo'shish",

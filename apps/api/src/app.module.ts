@@ -27,6 +27,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ReportsModule } from './reports/reports.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
+import { LocalModule } from './local/local.module';
 import { VoiceModule } from './voice/voice.module';
 import { WalletModule } from './wallet/wallet.module';
 
@@ -70,6 +71,7 @@ import { WalletModule } from './wallet/wallet.module';
     AppLinksModule,
     ListingModule,
     VoiceModule,
+    LocalModule,
   ],
 })
 export class AppModule {}

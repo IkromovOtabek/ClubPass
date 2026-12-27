@@ -52,6 +52,11 @@ export class QrTokenService {
     private readonly clock: ClockService,
   ) {}
 
+  /** Internetsiz klubda Mini App yo'q — QR chiqarilmaydi (qulf ekrani kod so'raydi). */
+  get enabled(): boolean {
+    return !this.config.get('OFFLINE_MODE', { infer: true });
+  }
+
   /** Yangi token beradi va PC'ning oldingi tokenini bekor qiladi. */
   async issue(pcId: string): Promise<QrTokenPayload> {
     const ttl = this.config.get('QR_TOKEN_TTL_SEC', { infer: true });

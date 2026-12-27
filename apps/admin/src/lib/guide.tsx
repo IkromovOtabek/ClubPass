@@ -4,12 +4,10 @@ import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Rocket, X } from 'lucide-react';
 import { useClub } from './club';
+import { useAgentServerUrl } from './local-server';
 import { useGames, usePcs, useTariffs, useZones } from './queries';
 import { t, type TextKey } from '@/i18n';
 import { Button } from '@/components/ui';
-
-/** Agentlar ulanadigan API manzili (o'rnatish buyrug'ida ko'rsatiladi) */
-const API_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? 'http://localhost:4000';
 
 export interface GuideStep {
   n: number;
@@ -27,6 +25,7 @@ export interface GuideStep {
  */
 export function useGuideSteps() {
   const { club } = useClub();
+  const serverUrl = useAgentServerUrl();
   const zones = useZones();
   const tariffs = useTariffs();
   const pcs = usePcs();
@@ -56,7 +55,7 @@ export function useGuideSteps() {
       link: { href: '/connect', label: 'nav.connect' },
       code:
         'cd $HOME\\Downloads\\ClubPassAgent-win-x64\nGet-ChildItem | Unblock-File\npowershell -ExecutionPolicy Bypass -File .\\install.ps1 -Server ' +
-        API_URL,
+        serverUrl,
     },
     {
       n: 5,

@@ -197,6 +197,8 @@ export const agentConfigSchema = z.object({
   blockedApps: z.array(z.string()).optional(),
   /** Xavfsizlik siyosati; yo'q — o'zgarmagan (agent oldingisini saqlaydi) */
   pcSecurity: pcSecuritySchema.optional(),
+  /** Internetsiz klub: qulf ekranida QR/ilova o'rniga darhol kod kiritish. Faqat `agent.ready`da keladi */
+  offline: z.boolean().optional(),
 });
 export type AgentConfigPayload = z.infer<typeof agentConfigSchema>;
 

@@ -58,12 +58,28 @@ export const registerClubSchema = z.object({
 export type RegisterClubInput = z.infer<typeof registerClubSchema>;
 
 /** Super admin klub egasini (login/parol) va uning klubini qo'lda qo'shadi */
+/** ONLINE — bulutda, OFFLINE — klub ichidagi lokal serverda (internetsiz) */
+export const ClubHostingValues = ['ONLINE', 'OFFLINE'] as const;
+export type ClubHostingValue = (typeof ClubHostingValues)[number];
+
 export const createPlatformClubSchema = registerClubSchema.extend({
+  hosting: z.enum(ClubHostingValues).default('ONLINE'),
   status: z.enum(['TRIAL', 'ACTIVE']),
   /** Faqat TRIAL uchun: sinov necha kun (1–365) */
   trialDays: z.number().int().min(1).max(365).optional(),
 });
 export type CreatePlatformClubInput = z.infer<typeof createPlatformClubSchema>;
+
+/** Oflayn klubga litsenziya: `serverId` — klub panelida ko'rinadigan server kodi, `until` — oxirgi kun */
+export const issueLicenseSchema = z.object({
+  serverId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, "Server kodi XXXX-XXXX-XXXX ko'rinishida"),
+  until: z.iso.date(),
+});
+export type IssueLicenseInput = z.infer<typeof issueLicenseSchema>;
 
 /** Egasi yangi filial qo'shadi */
 export const createBranchSchema = z.object({
@@ -86,6 +102,7 @@ export const updatePlatformClubSchema = z
     /** Komissiya, bazis punktda (100 = 1%), 0–5000 */
     commissionBps: z.number().int().min(0).max(5000),
     platformNote: z.string().trim().max(500).nullable(),
+    hosting: z.enum(ClubHostingValues),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Kamida bitta maydon o'zgarishi kerak");

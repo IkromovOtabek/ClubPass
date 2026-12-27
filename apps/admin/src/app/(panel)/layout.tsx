@@ -50,6 +50,9 @@ import { IdleLock } from '@/components/idle-lock';
 import { LanguageSwitch } from '@/components/locale';
 import { SecurityCard } from '@/components/security-card';
 import { DesktopDownload } from '@/components/desktop-download';
+import { LicenseCard } from '@/components/license-card';
+import { LICENSE_WARN_DAYS } from '@clubpass/shared';
+import { useLocalServer, useOffline } from '@/lib/local-server';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme';
 import { AccessCodeDialog } from './cash/access-codes';
@@ -159,6 +162,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { club, clubs, setClubId } = useClub();
   const { connected, sound, setSound } = useRealtime();
   const me = useMe();
+  const offline = useOffline();
   const [open, setOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const usable = isClubUsable(club);
@@ -255,7 +259,7 @@ function Shell({ children }: { children: ReactNode }) {
       </nav>
       <ShiftCard />
       <div className="flex flex-col gap-1 border-border border-t p-3 text-sm">
-        <DesktopDownload />
+        {!offline && <DesktopDownload />}
         <div className="flex items-center justify-between px-3 py-1.5">
           <span className="text-xs">{t('theme.label')}</span>
           <ThemeSwitch />
@@ -312,6 +316,7 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
           <span className="font-semibold">{club.name}</span>
         </header>
+        <LicenseBanner />
         {club.accessState === 'TRIAL' && <TrialBanner trialEndsAt={club.trialEndsAt} />}
         <main key={club.id} className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
           {blocked ? (
@@ -373,6 +378,20 @@ function TwoFactorRequiredScreen() {
   );
 }
 
+/** Internetsiz server litsenziyasi tugashiga oz qolganda */
+function LicenseBanner() {
+  const license = useLocalServer().data?.license;
+  if (license?.state !== 'VALID') return null;
+  const days = trialDaysLeft(license.expiresAt);
+  if (days === null || days > LICENSE_WARN_DAYS) return null;
+  return (
+    <div className="bg-warning/12 text-warning-foreground border-warning/30 flex items-center gap-2 border-b px-4 py-2 text-sm lg:px-8">
+      <Clock className="h-4 w-4 shrink-0" />
+      {t('license.expiring', { days })}
+    </div>
+  );
+}
+
 function TrialBanner({ trialEndsAt }: { trialEndsAt: string | null }) {
   const days = trialDaysLeft(trialEndsAt);
   if (days === null) return null;
@@ -395,6 +414,9 @@ function BlockedScreen({ state }: { state: 'TRIAL_EXPIRED' | 'SUSPENDED' | 'TRIA
       <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
         {t('access.blockedText')}
       </p>
+      <div className="mt-6">
+        <LicenseCard />
+      </div>
     </div>
   );
 }

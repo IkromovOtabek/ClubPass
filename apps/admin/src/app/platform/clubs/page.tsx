@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { WalletFinance } from './wallet-finance';
+import { HostingLicense } from './hosting-license';
 import { CreateClubDialog } from './create-club';
 import { formatDate } from '../format';
 import {
@@ -36,6 +37,7 @@ type Patch = Partial<{
   trialEndsAt: string | null;
   commissionBps: number;
   platformNote: string | null;
+  hosting: PlatformClub['hosting'];
 }>;
 
 export default function PlatformPage() {
@@ -156,6 +158,9 @@ export default function PlatformPage() {
                       >
                         {c.name}
                       </Link>
+                      {c.hosting === 'OFFLINE' && (
+                        <Badge className="ml-2">{t('platform.hosting.OFFLINE')}</Badge>
+                      )}
                       <div className="text-muted-foreground text-xs">
                         {c.address ?? '—'} ·{' '}
                         {t('platform.registered', { date: formatDate(c.createdAt) })}
@@ -294,6 +299,7 @@ function EditDialog({
   const [trialEnds, setTrialEnds] = useState(club.trialEndsAt?.slice(0, 10) ?? '');
   const [pct, setPct] = useState(String(club.commissionBps / 100));
   const [note, setNote] = useState(club.platformNote ?? '');
+  const [hosting, setHosting] = useState(club.hosting);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -304,6 +310,7 @@ function EditDialog({
       trialEndsAt: trialEnds ? new Date(trialEnds + 'T23:59:59').toISOString() : null,
       commissionBps: Number.isFinite(bps) ? Math.min(5000, Math.max(0, bps)) : club.commissionBps,
       platformNote: note.trim() || null,
+      hosting,
     });
   };
 
@@ -324,6 +331,18 @@ function EditDialog({
       }
     >
       <form id="platform-edit" onSubmit={submit} className="flex flex-col gap-4">
+        <Field label={t('platform.hosting')} hint={t(`platform.hostingHint.${hosting}`)}>
+          <Select
+            value={hosting}
+            onChange={(e) => setHosting(e.target.value as PlatformClub['hosting'])}
+          >
+            {(['ONLINE', 'OFFLINE'] as const).map((h) => (
+              <option key={h} value={h}>
+                {t(`platform.hosting.${h}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label={t('platform.status')}>
           <Select value={status} onChange={(e) => setStatus(e.target.value as ClubStatus)}>
             {(['TRIAL', 'ACTIVE', 'SUSPENDED'] as const).map((s) => (
@@ -345,7 +364,7 @@ function EditDialog({
           <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
       </form>
-      <WalletFinance club={club} />
+      {club.hosting === 'OFFLINE' ? <HostingLicense club={club} /> : <WalletFinance club={club} />}
     </Dialog>
   );
 }

@@ -17,7 +17,8 @@
     "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "fake-agent": "tsx scripts/fake-agent.ts",
     "dev:topup": "dotenv -e ../../.env -- tsx scripts/dev-topup.ts",
-    "create-superadmin": "dotenv -e ../../.env -- tsx scripts/create-superadmin.ts"
+    "create-superadmin": "dotenv -e ../../.env -- tsx scripts/create-superadmin.ts",
+    "license": "tsx scripts/license.ts"
   },
   "dependencies": {
     "@clubpass/shared": "workspace:*",

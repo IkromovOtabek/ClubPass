@@ -178,6 +178,7 @@ export class AgentGateway
           themeOptions: pc.club.pcThemeOptions,
           blockedApps: await this.programs.blockedNames(pc.clubId),
           pcSecurity: parsePcSecurity(pc.club.pcSecurity),
+          offline: this.config.get('OFFLINE_MODE', { infer: true }) || undefined,
         },
       };
       socket.emit(ServerToAgentEvent.Ready, ready);

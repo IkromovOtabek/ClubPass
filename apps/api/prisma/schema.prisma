@@ -107,6 +107,12 @@ enum SessionStatus {
 }
 
 /// Klub holati (platforma darajasida). Ro'yxatdan o'tgan klub — TRIAL, super admin faollashtiradi yoki to'xtatadi.
+/// ONLINE — bulut, OFFLINE — klub ichidagi lokal server
+enum ClubHosting {
+  ONLINE
+  OFFLINE
+}
+
 enum ClubStatus {
   TRIAL
   ACTIVE
@@ -277,6 +283,11 @@ model Club {
   status                ClubStatus @default(ACTIVE)
   /// Sinov muddati tugashi (TRIAL'da); o'tgach klub bloklanadi
   trialEndsAt           DateTime?
+  /// Qayerda ishlaydi (super admin tanlaydi)
+  hosting               ClubHosting @default(ONLINE)
+  /// Oflayn klub: lokal server kodi va oxirgi berilgan litsenziya muddati
+  localServerId         String?
+  licenseExpiresAt      DateTime?
   /// Klub bilan bog'lanish telefoni (egasi ro'yxatdan o'tganda)
   contactPhone          String?
   /// Super admin izohi (to'xtatish sababi va h.k.)

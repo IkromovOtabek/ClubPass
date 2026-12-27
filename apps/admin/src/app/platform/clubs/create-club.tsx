@@ -17,6 +17,7 @@ const EMPTY = {
   password: '',
   status: 'TRIAL' as 'TRIAL' | 'ACTIVE',
   trialDays: '7',
+  hosting: 'ONLINE' as 'ONLINE' | 'OFFLINE',
 };
 
 /** Super admin: yangi klub egasi (login/parol) va uning klubi. */
@@ -40,6 +41,7 @@ export function CreateClubDialog({ onClose }: { onClose: () => void }) {
           login: form.login.trim(),
           password: form.password,
           status: form.status,
+          hosting: form.hosting,
           ...(form.status === 'TRIAL' && { trialDays: Number(form.trialDays) }),
         },
       }),
@@ -125,6 +127,15 @@ export function CreateClubDialog({ onClose }: { onClose: () => void }) {
             />
           </Field>
         </div>
+        <Field label={t('platform.hosting')} hint={t(`platform.hostingHint.${form.hosting}`)}>
+          <Select value={form.hosting} onChange={set('hosting')}>
+            {(['ONLINE', 'OFFLINE'] as const).map((h) => (
+              <option key={h} value={h}>
+                {t(`platform.hosting.${h}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('platform.status')}>
             <Select value={form.status} onChange={set('status')}>

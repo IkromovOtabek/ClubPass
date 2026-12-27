@@ -35,6 +35,8 @@ import { AgentUpdateCard } from './agent-update-card';
 import { SmartPlugsCard } from './smart-plugs-card';
 import { ImportCard } from './import-card';
 import { ListingCard } from './listing-card';
+import { LicenseCard } from '@/components/license-card';
+import { useOffline } from '@/lib/local-server';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
 import type { Pc, Tariff, Zone } from '@/lib/types';
@@ -56,17 +58,24 @@ import {
   Switch,
 } from '@/components/ui';
 
+/** Internetsiz serverda ishlamaydigan bloklar: Telegram, mobil katalog, bulut xizmatlari */
+const ONLINE_ONLY = new Set(['listing', 'voice', 'promo', 'smartPlugs', 'import']);
+
 type Confirm = { text: string; run: () => void } | null;
 
 export default function SettingsPage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const { isManager, club } = useClub();
+  const offline = useOffline();
   return (
     <>
       <PageHeader title={t('settings.title')} icon={Settings} />
       <BlockGrid
         page="settings"
         blocks={[
+          ...(offline
+            ? [{ id: 'license', title: t('license.title'), span: 12, node: <LicenseCard /> }]
+            : []),
           { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
           { id: 'security', title: t('security.title'), span: 6, node: <SecurityCard /> },
           { id: 'listing', title: t('settings.listing'), span: 12, node: <ListingCard /> },
@@ -146,7 +155,7 @@ export default function SettingsPage() {
                 },
               ]
             : []),
-        ]}
+        ].filter((b) => !offline || !ONLINE_ONLY.has(b.id))}
       />
       <Dialog
         open={!!confirm}

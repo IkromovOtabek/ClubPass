@@ -15,6 +15,20 @@ const envSchema = z.object({
   CUSTOMER_ACCESS_TTL_SEC: z.coerce.number().int().min(60).max(86_400).default(3600),
   CUSTOMER_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+  /**
+   * Internetsiz klub (lokal server, deploy/local): Telegram, rasm qidiruvi va onlayn xizmatlar o'chadi,
+   * ro'yxatdan o'tish faqat birinchi klub uchun, klub holatini litsenziya kaliti belgilaydi.
+   */
+  OFFLINE_MODE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Server kodi va litsenziya saqlanadigan papka (Docker volume) */
+  LOCAL_DATA_DIR: z.string().min(1).default('./data'),
+  /** Agentlar ulanadigan lokal manzil: http://<server IP>:4000 */
+  LOCAL_SERVER_URL: z.url().optional(),
+  /** Bulut: oflayn klublarga litsenziya imzolaydigan yopiq kalit fayli (`pnpm --filter @clubpass/api license -- init`) */
+  LICENSE_PRIVATE_KEY_FILE: z.string().min(1).optional(),
   /** Klub egasining o'zi ro'yxatdan o'tishi: yoqilganmi va sinov muddati (kun) */
   CLUB_REGISTRATION_ENABLED: z
     .enum(['true', 'false'])
@@ -117,6 +131,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error(`Env xato: ${z.prettifyError(parsed.error)}`);
+  }
+  if (parsed.data.OFFLINE_MODE) {
+    return { ...parsed.data, TELEGRAM_BOT_MODE: 'off', GAME_ICON_ONLINE: 'false' };
   }
   return parsed.data;
 }

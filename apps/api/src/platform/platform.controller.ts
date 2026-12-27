@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpStatus,
-  NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query,
+  NotFoundException, Param, ServiceUnavailableException, ParseUUIDPipe, Patch, Post, Query,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
@@ -9,10 +9,12 @@ import {
   clubAccessState,
   actionReason,
   createPlatformClubSchema,
+  issueLicenseSchema,
   platformClubsQuerySchema,
   positiveTiyinSchema,
   updatePlatformClubSchema,
   type CreatePlatformClubInput,
+  type IssueLicenseInput,
   type PlatformClubsQuery,
   type UpdatePlatformClubInput,
 } from '@clubpass/shared';
@@ -23,6 +25,7 @@ import type { Env } from '../config/env';
 import { CurrentAdmin, SuperAdminAuth } from '../auth/decorators';
 import { hashPassword } from '../auth/password';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import { LicenseIssuer } from '../local/license-issuer';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -49,6 +52,9 @@ const platformClubSelect = {
   trialEndsAt: true,
   contactPhone: true,
   platformNote: true,
+  hosting: true,
+  localServerId: true,
+  licenseExpiresAt: true,
   commissionBps: true,
   walletFundingBalance: true,
   createdAt: true,
@@ -71,6 +77,7 @@ export class PlatformController {
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
     private readonly config: ConfigService<Env, true>,
+    private readonly licenses: LicenseIssuer,
   ) {}
 
   @Get('clubs')
@@ -173,6 +180,7 @@ export class PlatformController {
             address: body.address || null,
             ownerId: user.id,
             status: body.status as ClubStatus,
+            hosting: body.hosting,
             trialEndsAt:
               body.status === 'TRIAL' ? new Date(now.getTime() + trialDays * DAY_MS) : null,
             contactPhone: body.phone,
@@ -185,7 +193,7 @@ export class PlatformController {
         await this.audit.record({
           clubId: created.id, actorId: admin.userId, action: 'platform.createClub',
           targetType: 'club', targetId: created.id,
-          data: { login: body.login, status: body.status },
+          data: { login: body.login, status: body.status, hosting: body.hosting },
         }, tx);
         return created;
       });
@@ -211,6 +219,7 @@ export class PlatformController {
       }),
       ...(body.commissionBps !== undefined && { commissionBps: body.commissionBps }),
       ...(body.platformNote !== undefined && { platformNote: body.platformNote }),
+      ...(body.hosting !== undefined && { hosting: body.hosting }),
     };
     const club = await this.prisma.club.update({
       where: { id: clubId },
@@ -221,6 +230,41 @@ export class PlatformController {
       this.realtime.disconnectClubAdmins(clubId);
     }
     return { ...club, accessState: clubAccessState(club, this.clock.now()) };
+  }
+
+  /** Oflayn klub uchun litsenziya kaliti. Kalit saqlanmaydi — klub egasi uni o'z panelida kiritadi. */
+  @Post('clubs/:clubId/license')
+  @HttpCode(HttpStatus.OK)
+  @ApiZodBody(issueLicenseSchema)
+  async issueLicense(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body(new ZodValidationPipe(issueLicenseSchema)) body: IssueLicenseInput,
+  ) {
+    const club = await this.prisma.club.findUnique({
+      where: { id: clubId },
+      select: { name: true, hosting: true },
+    });
+    if (!club) throw new NotFoundException('Klub topilmadi');
+    if (club.hosting !== 'OFFLINE') throw new ConflictException('Avval klubni «Oflayn»ga o‘tkazing');
+    if (!this.licenses.enabled) {
+      throw new ServiceUnavailableException('LICENSE_PRIVATE_KEY_FILE sozlanmagan');
+    }
+    const now = this.clock.now();
+    // Kun oxirigacha, Toshkent vaqtida
+    const expiresAt = new Date(body.until + 'T23:59:59+05:00');
+    if (expiresAt <= now) throw new BadRequestException("Muddat o'tib ketgan sana");
+    const key = this.licenses.issue({
+      serverId: body.serverId,
+      club: club.name.slice(0, 120),
+      issuedAt: now.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    });
+    // Audit yozuvini interceptor qo'shadi (`platform.issueLicense`)
+    await this.prisma.club.update({
+      where: { id: clubId },
+      data: { localServerId: body.serverId, licenseExpiresAt: expiresAt },
+    });
+    return { key, expiresAt };
   }
 
   @Post('clubs/:clubId/wallet-funding')

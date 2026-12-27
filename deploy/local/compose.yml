@@ -1,0 +1,100 @@
+# Internetsiz klub serveri. Qiymatlar yonidagi .env'dan (install.sh yaratadi).
+name: clubpass-local
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '20m', max-file: '5' }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    logging: *logging
+    environment:
+      POSTGRES_USER: clubpass
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: clubpass
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U clubpass -d clubpass']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    logging: *logging
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes: ['redisdata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: clubpass-local-api:${CLUBPASS_VERSION:?}
+    restart: always
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      OFFLINE_MODE: 'true'
+      LOCAL_DATA_DIR: /data
+      LOCAL_SERVER_URL: http://${SERVER_IP:?}:4000
+      DATABASE_URL: postgresql://clubpass:${DB_PASSWORD}@postgres:5432/clubpass
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?}
+      # Telegram o'chiq; qiymat tasodifiy — mijoz imzosini soxtalashtirib bo'lmasin
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?}
+      # Panel so'rovlari bitta proksidan keladi (IP umumiy); hisob bo'yicha blok alohida ishlaydi
+      AUTH_THROTTLE_LIMIT: '30'
+      MEDIA_AUTH_SECRET: ${MEDIA_AUTH_SECRET:?}
+      MEDIA_PUBLISH_URL: rtsp://${SERVER_IP}:8554
+      AGENT_DOWNLOAD_FILE: /agent/ClubPassAgent-win-x64.zip
+    ports: ['4000:4000'] # kompyuterlardagi agentlar
+    volumes:
+      - appdata:/data
+      - ./agent:/agent:ro
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  admin:
+    image: clubpass-local-admin:${CLUBPASS_VERSION}
+    restart: always
+    logging: *logging
+    depends_on:
+      api: { condition: service_healthy }
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    restart: always
+    logging: *logging
+    environment:
+      MTX_AUTHHTTPADDRESS: http://api:4000/media/auth?secret=${MEDIA_AUTH_SECRET}
+      MTX_WEBRTCADDITIONALHOSTS: ${SERVER_IP}
+    volumes: ['./mediamtx.yml:/mediamtx.yml:ro']
+    ports: ['8554:8554', '8189:8189/udp', '8189:8189/tcp']
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    logging: *logging
+    depends_on: [admin]
+    environment:
+      SERVER_IP: ${SERVER_IP}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  pgdata:
+  redisdata:
+  appdata:
+  caddydata:

@@ -228,7 +228,10 @@ function LockScreen({
   onCodeLogin: (code: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [download, setDownload] = useState(false);
-  const [codeMode, setCodeMode] = useState(false);
+  const [codeOpen, setCodeMode] = useState(false);
+  // Internetsiz klub: QR va ilova yo'q, qulf ekrani darhol kod so'raydi
+  const offline = view.ready?.config.offline === true;
+  const codeMode = codeOpen || offline;
   const qrImg = useQrImage(view.qr?.url);
   const appImg = useQrImage(DOWNLOAD_URL);
   const img = download ? appImg : qrImg;
@@ -271,7 +274,7 @@ function LockScreen({
             </div>
           </div>
         ) : codeMode ? (
-          <CodePad onSubmit={onCodeLogin} onBack={() => setCodeMode(false)} />
+          <CodePad onSubmit={onCodeLogin} onBack={offline ? undefined : () => setCodeMode(false)} />
         ) : (
           <div className="flex flex-col items-center text-center">
             <div
@@ -366,7 +369,8 @@ function CodePad({
   onBack,
 }: {
   onSubmit: (code: string) => Promise<{ ok: boolean; error?: string }>;
-  onBack: () => void;
+  /** Yo'q — orqaga tugmasi chiqmaydi (internetsiz klub) */
+  onBack?: () => void;
 }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -409,6 +413,7 @@ function CodePad({
           {t('pcsim.codeSubmit')}
         </button>
       </form>
+      {onBack && (
       <button
         type="button"
         onClick={onBack}
@@ -417,6 +422,7 @@ function CodePad({
         <ArrowLeft className="h-5 w-5" />
         {t('pcsim.codeBack')}
       </button>
+      )}
     </div>
   );
 }

@@ -30,7 +30,7 @@ import {
   usePcs,
   useZones,
 } from '@/lib/queries';
-import { WS_URL } from '@/lib/realtime';
+import { useAgentServerUrl } from '@/lib/local-server';
 import type {
   DeviceHardware,
   Enrollment,
@@ -56,9 +56,6 @@ import {
   Spinner,
   Switch,
 } from '@/components/ui';
-
-/** Agentlar ulanadigan API manzili */
-const SERVER_URL = WS_URL.replace(/\/+$/, '');
 
 function speedText(mbps: number | null | undefined): string | null {
   if (!mbps) return null;
@@ -101,6 +98,7 @@ function ConnBadge({ type, speed }: { type: NetConnectionType | null; speed?: nu
 
 export default function ConnectPage() {
   const { isManager } = useClub();
+  const serverUrl = useAgentServerUrl();
   if (!isManager) return <Empty>{t('common.empty')}</Empty>;
   return (
     <div className="flex flex-col gap-5">
@@ -109,7 +107,7 @@ export default function ConnectPage() {
         icon={MonitorUp}
         actions={
           <Badge className="font-mono" title={t('connect.server')}>
-            {SERVER_URL}
+            {serverUrl}
           </Badge>
         }
       />
@@ -436,14 +434,14 @@ function HowTo({ sections }: { sections: HowToSection[] }) {
 
 // --- 1-usul: ulash fayli ---
 
-function cmdFile(token: string, clubName: string): string {
+function cmdFile(serverUrl: string, token: string, clubName: string): string {
   return [
     '@echo off',
     ':: ClubPass: "' + clubName.replace(/[%"]/g, '') + '" klubiga kompyuterni ulash.',
     ":: Agent papkasiga (install.ps1 yoniga) qo'ying va administrator sifatida ishga tushiring.",
     'cd /d "%~dp0"',
     'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -Server ' +
-      SERVER_URL +
+      serverUrl +
       ' -EnrollToken ' +
       token,
     'pause',
@@ -455,11 +453,11 @@ function cmdFile(token: string, clubName: string): string {
  * Logoli ulash exe'si: serverdagi shablon + oxiriga `server\ntoken`, uzunlik (4 bayt LE) va belgi.
  * Token serverga qayta yuborilmaydi — fayl brauzerda yig'iladi.
  */
-async function connectorFile(token: string): Promise<Blob> {
+async function connectorFile(serverUrl: string, token: string): Promise<Blob> {
   const res = await fetch('/api/app/agent/connector', { cache: 'no-store' });
   if (!res.ok) throw new Error(String(res.status));
   const exe = await res.arrayBuffer();
-  const cfg = new TextEncoder().encode(SERVER_URL + '\n' + token);
+  const cfg = new TextEncoder().encode(serverUrl + '\n' + token);
   const len = new Uint8Array(4);
   new DataView(len.buffer).setInt32(0, cfg.length, true);
   return new Blob([exe, cfg, len, new TextEncoder().encode(AGENT_CONNECTOR_MAGIC)], {
@@ -479,6 +477,7 @@ function download(name: string, data: string | Blob) {
 }
 
 function TokenCard() {
+  const serverUrl = useAgentServerUrl();
   const { club } = useClub();
   const toast = useToast();
   const agent = useAgentDownload();
@@ -499,7 +498,7 @@ function TokenCard() {
     },
   );
   const command = created
-    ? `.\\install.ps1 -Server ${SERVER_URL} -EnrollToken ${created.token}`
+    ? `.\\install.ps1 -Server ${serverUrl} -EnrollToken ${created.token}`
     : '';
 
   return (
@@ -530,15 +529,15 @@ function TokenCard() {
               loading={downloading}
               onClick={async () => {
                 if (!useExe) {
-                  download('ClubPass-ulash.cmd', cmdFile(created.token, club.name));
+                  download('ClubPass-ulash.cmd', cmdFile(serverUrl, created.token, club.name));
                   return;
                 }
                 setDownloading(true);
                 try {
-                  download(AGENT_CONNECTOR_FILE_NAME, await connectorFile(created.token));
+                  download(AGENT_CONNECTOR_FILE_NAME, await connectorFile(serverUrl, created.token));
                 } catch {
                   toast(t('connect.m1.exeFailed'), 'error');
-                  download('ClubPass-ulash.cmd', cmdFile(created.token, club.name));
+                  download('ClubPass-ulash.cmd', cmdFile(serverUrl, created.token, club.name));
                 } finally {
                   setDownloading(false);
                 }
@@ -594,13 +593,14 @@ function TokenCard() {
 
 // --- 2-usul: ekrandagi kod ---
 
-const CLAIM_COMMAND =
+const claimCommand = (serverUrl: string) =>
   'cd $HOME\\Downloads\\ClubPassAgent-win-x64\n' +
   'Get-ChildItem | Unblock-File\n' +
   'powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Server ' +
-  SERVER_URL;
+  serverUrl;
 
 function ClaimCard() {
+  const serverUrl = useAgentServerUrl();
   const [code, setCode] = useState('');
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const claim = useClubMutation<void, Enrollment>(
@@ -645,7 +645,7 @@ function ClaimCard() {
             extra: (
               <>
                 <p className="text-muted-foreground mb-1 text-xs">{t('connect.howto.command')}</p>
-                <CopyCode text={CLAIM_COMMAND} />
+                <CopyCode text={claimCommand(serverUrl)} />
               </>
             ),
           },

@@ -709,6 +709,31 @@ export const ru: Dictionary = {
   'access.blockedText':
     'Панель, компьютеры и новые сеансы сейчас не работают. Открытые сеансы завершатся как обычно. Для активации обратитесь в команду ClubPass.',
 
+  'platform.hosting': 'Режим работы',
+  'platform.hosting.ONLINE': 'Онлайн',
+  'platform.hosting.OFFLINE': 'Офлайн',
+  'platform.hostingHint.ONLINE': 'Клуб с интернетом: работает на облачном сервере',
+  'platform.hostingHint.OFFLINE':
+    'Клуб без интернета: работает на локальном сервере. После сохранения ключ лицензии выдаётся в окне редактирования',
+  'platform.license': 'Офлайн-лицензия',
+  'platform.licenseUntil': 'Срок действия',
+  'platform.serverIdHint': 'Видно в панели клуба → Настройки → Лицензия',
+  'platform.issueLicense': 'Выпустить ключ',
+  'platform.copyLicense': 'Скопировать ключ',
+
+  'license.title': 'Лицензия',
+  'license.hint': 'Сервер работает без интернета. Для продления отправьте код сервера в ClubPass.',
+  'license.serverId': 'Код сервера',
+  'license.key': 'Ключ лицензии',
+  'license.install': 'Ввести ключ',
+  'license.installed': 'Лицензия принята',
+  'license.until': 'до {date}',
+  'license.state.NONE': 'Ключ не введён',
+  'license.state.VALID': 'Действует',
+  'license.state.EXPIRED': 'Срок истёк',
+  'license.state.CLOCK': 'Неверное время сервера',
+  'license.expiring': 'Лицензия: осталось {days} дн. Получите новый ключ.',
+
   'branches.title': 'Филиалы',
   'branches.subtitle': 'Показатели всех ваших клубов за сегодня',
   'branches.add': 'Добавить филиал',

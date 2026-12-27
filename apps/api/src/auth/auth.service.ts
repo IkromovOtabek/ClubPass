@@ -148,7 +148,7 @@ export class AuthService {
    * bilan) va OWNER yozuvi bitta tranzaksiyada yaratiladi. Javobda darhol kirish tokeni.
    */
   async registerClub(input: RegisterClubInput): Promise<{ accessToken: string; clubId: string }> {
-    if (!this.config.get('CLUB_REGISTRATION_ENABLED', { infer: true })) {
+    if (!(await this.registrationOpen())) {
       throw new ForbiddenException("Ro'yxatdan o'tish vaqtincha yopiq");
     }
     const days = this.config.get('CLUB_TRIAL_DAYS', { infer: true });
@@ -182,9 +182,16 @@ export class AuthService {
     }
   }
 
-  registrationInfo(): { enabled: boolean; trialDays: number } {
+  /** Lokal serverda faqat birinchi klub o'zi ochiladi — aks holda sinov muddati qayta-qayta olinardi. */
+  private async registrationOpen(): Promise<boolean> {
+    if (!this.config.get('CLUB_REGISTRATION_ENABLED', { infer: true })) return false;
+    if (!this.config.get('OFFLINE_MODE', { infer: true })) return true;
+    return (await this.prisma.club.count()) === 0;
+  }
+
+  async registrationInfo(): Promise<{ enabled: boolean; trialDays: number }> {
     return {
-      enabled: this.config.get('CLUB_REGISTRATION_ENABLED', { infer: true }),
+      enabled: await this.registrationOpen(),
       trialDays: this.config.get('CLUB_TRIAL_DAYS', { infer: true }),
     };
   }

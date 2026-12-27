@@ -982,7 +982,7 @@ export class SessionsService {
 
   /** Faqat bo'sh PC'ga: band (sessiya, pauza, texnik) kompyuter ekraniga QR hech qachon bormaydi. */
   async reissueQr(pcId: string): Promise<void> {
-    if (!this.realtime.isAgentOnline(pcId)) return;
+    if (!this.qr.enabled || !this.realtime.isAgentOnline(pcId)) return;
     try {
       const pc = await this.prisma.pc.findUnique({ where: { id: pcId }, select: { status: true } });
       if (pc?.status !== PcStatus.IDLE) return;

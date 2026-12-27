@@ -92,6 +92,9 @@ export interface PlatformClub {
   trialEndsAt: string | null;
   contactPhone: string | null;
   platformNote: string | null;
+  hosting: 'ONLINE' | 'OFFLINE';
+  localServerId: string | null;
+  licenseExpiresAt: string | null;
   commissionBps: number;
   walletFundingBalance: string;
   createdAt: string;

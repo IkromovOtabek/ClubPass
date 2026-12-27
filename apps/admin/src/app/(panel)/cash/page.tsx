@@ -24,12 +24,14 @@ import {
   Spinner,
 } from '@/components/ui';
 import { BlockGrid } from '@/components/block-grid';
+import { useOffline } from '@/lib/local-server';
 import { AccessCodesCard } from './access-codes';
 import { AdjustDialog, MovementDialog, ZReportDialog } from './cash-ops';
 
 export default function CashPage() {
   const { isManager } = useClub();
   const shift = useShift();
+  const offline = useOffline();
   return (
     <>
       <PageHeader title={t('cash.title')} icon={Wallet} />
@@ -54,12 +56,17 @@ export default function CashPage() {
               </Card>
             ),
           },
-          {
-            id: 'topup',
-            title: t('topup.title'),
-            span: 6,
-            node: <TopupCard hasShift={!!shift.data} />,
-          },
+          // Mijoz hamyoni Mini App ruxsatini talab qiladi — internetsiz klubda yo'q
+          ...(offline
+            ? []
+            : [
+                {
+                  id: 'topup',
+                  title: t('topup.title'),
+                  span: 6,
+                  node: <TopupCard hasShift={!!shift.data} />,
+                },
+              ]),
           {
             id: 'codes',
             title: t('codes.title'),

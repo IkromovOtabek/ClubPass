@@ -2,6 +2,8 @@ node_modules/
 dist/
 .turbo/
 coverage/
+# Lokal server holati (litsenziya, server kodi)
+apps/api/data/
 .env
 .env.*
 !.env.example
@@ -27,3 +29,6 @@ AUDIT-*.md
 
 # Claude Code worktree nusxalari
 .claude/worktrees/
+
+# Lokal server to'plami (deploy/local/build.sh chiqishi)
+deploy/local/out/
