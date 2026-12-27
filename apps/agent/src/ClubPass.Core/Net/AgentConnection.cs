@@ -18,6 +18,19 @@ public sealed class AgentConnection
     // Server qisqa uzilishda sessiyani 3 daqiqa ochiq ushlaydi — agent tez qaytishi kerak
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Ulanish va `agent.ready` uchun chegara. Kutubxonaning ConnectionTimeout'i server so'rovni qabul qilib,
+    /// javob bermasa ishlamaydi — agent abadiy osilib qolardi.
+    /// </summary>
+    internal TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>Shuncha vaqt heartbeat javobsiz qolsa aloqa o'lik (jim uzilish) — qayta ulanamiz</summary>
+    internal TimeSpan SilenceTimeout { get; init; } = TimeSpan.FromSeconds(AgentProtocol.HeartbeatSec * 3);
+
+    internal TimeSpan HeartbeatInterval { get; init; } = TimeSpan.FromSeconds(AgentProtocol.HeartbeatSec);
+
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+
     private readonly string _serverUrl;
     private readonly string _agentKey;
     private readonly AgentCore _core;
@@ -92,8 +105,10 @@ public sealed class AgentConnection
         while (!ct.IsCancellationRequested)
         {
             var disconnected = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var client = CreateClient(disconnected);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var client = CreateClient(disconnected, ready);
             _client = client;
+            var connecting = Task.CompletedTask;
             try
             {
                 // SocketIOClient ConnectAsync token'ga `tcs.SetCanceled()` callback'ini qo'yadi va olib tashlamaydi:
@@ -101,15 +116,20 @@ public sealed class AgentConnection
                 // bog'langan token — callback ro'yxatdan chiqadi (har qayta ulanishda yig'ilib ham qolmaydi).
                 using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
-                    await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
+                    // connectCts.CancelAfter emas: yuqoridagi SetCanceled taymer oqimida otilib jarayonni yiqitishi mumkin
+                    connecting = client.ConnectAsync(connectCts.Token);
+                    await connecting.WaitAsync(ConnectTimeout, ct).ConfigureAwait(false);
                 }
                 _log.LogInformation("Serverga ulandi: {Url}", _serverUrl);
-                backoff = TimeSpan.FromSeconds(1);
                 await client.EmitAsync(AgentToServer.Hello, new AgentHelloPayload(_version, Environment.MachineName))
                     .ConfigureAwait(false);
 
-                using var heartbeat = new PeriodicTimer(TimeSpan.FromSeconds(AgentProtocol.HeartbeatSec));
-                var hbLoop = HeartbeatLoopAsync(client, heartbeat, ct);
+                // Ulanish ochildi, lekin server `agent.ready` bermadi (qayta ishga tushayotgan server) — qaytadan
+                var first = await Task.WhenAny(ready.Task, disconnected.Task).WaitAsync(ConnectTimeout, ct).ConfigureAwait(false);
+                if (first == ready.Task) backoff = TimeSpan.FromSeconds(1);
+
+                using var heartbeat = new PeriodicTimer(HeartbeatInterval);
+                var hbLoop = HeartbeatLoopAsync(client, heartbeat, disconnected, ct);
                 var healthLoop = HealthLoopAsync(client, ct);
                 var reason = await disconnected.Task.WaitAsync(ct).ConfigureAwait(false);
                 _log.LogWarning("Aloqa uzildi: {Reason}", reason);
@@ -117,6 +137,10 @@ public sealed class AgentConnection
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 break;
+            }
+            catch (TimeoutException)
+            {
+                _log.LogWarning("Server {Seconds} s ichida javob bermadi — qayta ulanamiz", (int)ConnectTimeout.TotalSeconds);
             }
             catch (Exception e)
             {
@@ -126,14 +150,7 @@ public sealed class AgentConnection
             {
                 _client = null;
                 _core.OnConnectionLost();
-                try
-                {
-                    await client.DisconnectAsync().ConfigureAwait(false);
-                }
-                catch (Exception)
-                {
-                    // allaqachon uzilgan
-                }
+                await CloseAsync(client, connecting).ConfigureAwait(false);
             }
 
             try
@@ -148,6 +165,34 @@ public sealed class AgentConnection
             }
             backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, MaxBackoff.Ticks));
         }
+    }
+
+    /// <summary>Eski ulanishni yopadi; yopilish osilib qolsa ham qayta ulanish tsikli to'xtamaydi</summary>
+    private static async Task CloseAsync(SocketIOClient.SocketIO client, Task connecting)
+    {
+        var close = Task.Run(async () =>
+        {
+            // Kechikib ochilgan eski ulanish serverda yangisining o'rnini egallamasin — tugashini kutib yopamiz
+            await Task.WhenAny(connecting, Task.Delay(TimeSpan.FromMinutes(2))).ConfigureAwait(false);
+            _ = connecting.Exception;
+            try
+            {
+                await client.DisconnectAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // allaqachon uzilgan
+            }
+            try
+            {
+                client.Dispose();
+            }
+            catch (Exception)
+            {
+                // ulanish yarmida to'xtatilgan
+            }
+        });
+        await Task.WhenAny(close, Task.Delay(CloseTimeout)).ConfigureAwait(false);
     }
 
     /// <summary>Mijoz agent ekranidagi "Tugatish"ni bosdi.</summary>
@@ -335,7 +380,7 @@ public sealed class AgentConnection
         });
     }
 
-    private SocketIOClient.SocketIO CreateClient(TaskCompletionSource<string> disconnected)
+    private SocketIOClient.SocketIO CreateClient(TaskCompletionSource<string> disconnected, TaskCompletionSource ready)
     {
         var client = new SocketIOClient.SocketIO(
             new Uri(_serverUrl + AgentProtocol.Namespace),
@@ -353,6 +398,7 @@ public sealed class AgentConnection
 
         Handle<AgentReadyPayload>(client, ServerToAgent.Ready, p =>
         {
+            ready.TrySetResult();
             _log.LogInformation("PC #{Number} ({Club}), holat {Status}", p.Number, p.ClubName, p.Status);
             _core.OnReady(p);
             _ = FetchCatalogAsync(client);
@@ -557,26 +603,44 @@ public sealed class AgentConnection
         });
     }
 
-    private async Task HeartbeatLoopAsync(SocketIOClient.SocketIO client, PeriodicTimer timer, CancellationToken ct)
+    private async Task HeartbeatLoopAsync(
+        SocketIOClient.SocketIO client, PeriodicTimer timer, TaskCompletionSource<string> disconnected, CancellationToken ct)
     {
+        var lastAck = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false) && client.Connected)
             {
+                var silence = System.Diagnostics.Stopwatch.GetElapsedTime(Interlocked.Read(ref lastAck));
+                if (silence > SilenceTimeout)
+                {
+                    disconnected.TrySetResult($"server {(int)silence.TotalSeconds} s javob bermadi");
+                    return;
+                }
                 var sent = System.Diagnostics.Stopwatch.StartNew();
-                await client.EmitAsync(
-                    AgentToServer.Heartbeat,
+                // Kutilmaydi: o'lik aloqada yozish ham osilib qolishi mumkin, nazorat esa ishlab turishi kerak
+                _ = EmitHeartbeatAsync(client,
                     res =>
                     {
+                        Interlocked.Exchange(ref lastAck, System.Diagnostics.Stopwatch.GetTimestamp());
                         _pingMs = (int)sent.ElapsedMilliseconds;
                         if (res.GetValue<AckPayload>(0)?.ServerTime is { } t) _core.OnServerTime(t);
-                    },
-                    new { }).ConfigureAwait(false);
+                    });
             }
+            // Kutubxona uzilishni bilgan, lekin OnDisconnected kelmagan bo'lsa ham tsikl davom etsin
+            disconnected.TrySetResult("aloqa yopilgan");
         }
         catch (OperationCanceledException)
         {
             // to'xtatildi
+        }
+    }
+
+    private async Task EmitHeartbeatAsync(SocketIOClient.SocketIO client, Action<SocketIOResponse> ack)
+    {
+        try
+        {
+            await client.EmitAsync(AgentToServer.Heartbeat, ack, new { }).ConfigureAwait(false);
         }
         catch (Exception e)
         {
