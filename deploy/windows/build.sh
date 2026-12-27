@@ -11,7 +11,7 @@ DOTNET="${DOTNET:-$(command -v dotnet || echo "$HOME/.dotnet/dotnet")}"
 CACHE="${CLUBPASS_CACHE:-$HOME/.clubpass/cache}"
 VERSION="$(date +%Y%m%d-%H%M)-$(git -C "$ROOT" rev-parse --short HEAD)"
 NAME="ClubPass-Glavniy-$VERSION"
-OUT="$HERE/out/$NAME"
+OUT="$HERE/out/$NAME/Glavniy"
 SRV="$OUT/server"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -81,6 +81,9 @@ cp -R apps/admin/.next/static "$SRV/admin/apps/admin/.next/static"
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$STAGE/svc"
 cp "$STAGE/svc/ClubPass.Server$EXE" "$SRV/"
 
+# Ishlashga kerak emas (test rasmlari, yig'gan kompyuterning sharp'i) — hajm va Windows'dagi uzun yo'llar kamayadi
+find "$SRV/api/node_modules" "$SRV/admin/node_modules" -type d \( -name __image_snapshots__ -o -name __tests__ -o -path '*/@img/sharp-*' \) -prune -exec rm -rf {} +
+
 mkdir -p "$SRV/agent"
 for f in ClubPassAgent-win-x64.zip ClubPassAgent-win-x64.zip.json ClubPass-ulash.exe; do
   P="${AGENT_PUBLISH_DIR:-$ROOT/apps/agent/publish}/$f"
@@ -97,11 +100,15 @@ done
 [ -n "$(find "$SRV/api/node_modules" -name "schema-engine-$PRISMA*" | head -1)" ] || { echo "Prisma schema engine ($PRISMA) yo'q" >&2; exit 1; }
 [ -z "$(find "$SRV" -type l | head -1)" ] || { echo "To'plamda symlink bor: $(find "$SRV" -type l | head -3)" >&2; exit 1; }
 
+# Windows yo'l chegarasi 260: «Yuklamalar\<arxiv nomi>\Glavniy\server\» ga ~110 belgi qoladi
+LONG="$(cd "$SRV" && find . -type f | awk 'length($0) > 142 {print length($0), $0}' | head -3)"
+[ -z "$LONG" ] || { echo "Yo'l juda uzun: $LONG" >&2; exit 1; }
+
 if [ "$OS" = win ]; then
   cp "$CACHE/vc_redist.x64.exe" "$HERE/ORNATISH.cmd" "$HERE/README.md" "$OUT/"
   # Windows PowerShell 5.1 BOM'siz UTF-8'ni noto'g'ri o'qiydi
   for f in install.ps1 restore.ps1; do { printf '\xef\xbb\xbf'; cat "$HERE/$f"; } > "$OUT/$f"; done
-  (cd "$HERE/out" && rm -f "$NAME.zip" && zip -qr "$NAME.zip" "$NAME")
+  (cd "$HERE/out/$NAME" && rm -f "../$NAME.zip" && zip -qr "../$NAME.zip" Glavniy)
   echo "Tayyor: $HERE/out/$NAME.zip"
 else
   echo "Tayyor: $OUT"

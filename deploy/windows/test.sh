@@ -5,7 +5,7 @@
 # Tekshirmaydi: install.ps1, Windows xizmatlari, firewall — ular haqiqiy Windows'da sinaladi.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$(ls -dt "$HERE"/out/ClubPass-Glavniy-*/ | head -1)}"
+OUT="${1:-$(ls -dt "$HERE"/out/ClubPass-Glavniy-*/Glavniy/ | head -1)}"
 C="clubpass-glavniy-test-$$"
 trap 'docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$C" --platform linux/arm64 -v "$(cd "$OUT" && pwd)/server:/cp-ro:ro" --entrypoint sleep postgres:16 infinity >/dev/null
