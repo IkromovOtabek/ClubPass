@@ -37,6 +37,17 @@ public class AgentCoreTests
     }
 
     [Fact]
+    public void internetsiz_klub_belgisi_config_yangilanganda_ham_saqlanadi()
+    {
+        var ready = FakeServer.Ready();
+        _core.OnReady(ready with { Config = ready.Config with { Offline = true } });
+        Assert.True(_core.View.Offline);
+
+        _core.OnConfig(new AgentConfigPayload(null, "aurora"));
+        Assert.True(_core.View.Offline);
+    }
+
+    [Fact]
     public void sessiyada_kelgan_QR_ekranni_ozgartirmaydi()
     {
         _core.OnReady(FakeServer.Ready());

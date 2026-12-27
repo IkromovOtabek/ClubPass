@@ -13,13 +13,15 @@ public sealed record AgentPin(string Salt, int Iterations, string Hash);
 /// <summary>PcSecurity — xavfsizlik siyosati; null — o'zgarmagan (oldingisi qoladi)</summary>
 /// <summary>Theme — ekran shabloni (`PC_THEMES`); null — neon</summary>
 /// <summary>ThemeOptions — tema moslamalari (xom JSON, `PcThemeOptions.From`); null — tema o'z holicha</summary>
+/// <summary>Offline — internetsiz klub: QR o'rniga kod kiritish; faqat `agent.ready`da keladi</summary>
 public sealed record AgentConfigPayload(
     AgentPin? AdminPin,
     string? Background = null,
     IReadOnlyList<string>? BlockedApps = null,
     PcSecurityPolicy? PcSecurity = null,
     string? Theme = null,
-    JsonElement? ThemeOptions = null);
+    JsonElement? ThemeOptions = null,
+    bool? Offline = null);
 
 /// <summary>
 /// Klub kompyuterlari xavfsizlik siyosati (`pcSecuritySchema` — packages/shared/src/pc-security.ts).

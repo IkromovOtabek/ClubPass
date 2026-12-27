@@ -171,6 +171,7 @@ public sealed class AgentCore
             ClubName = p.ClubName,
             ZoneName = p.ZoneName,
             PinConfigured = _adminPin is not null,
+            Offline = p.Config.Offline == true,
             Background = p.Config.Background,
             Theme = p.Config.Theme,
             ThemeOptions = PcThemeOptions.From(p.Config.ThemeOptions),

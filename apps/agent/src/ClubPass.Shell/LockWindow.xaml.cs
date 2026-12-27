@@ -136,9 +136,15 @@ public partial class LockWindow : Window
         EnrollPanel.Visibility = enrolling ? Visibility.Visible : Visibility.Collapsed;
         // Kod faqat oddiy qulfda (QR holati) qabul qilinadi
         var codeAllowed = serviceConnected && v.Connected && v.Mode == ShellMode.Locked;
-        if (!codeAllowed && _codeMode) CloseCode();
-        QrPanel.Visibility = maintenance || enrolling || _codeMode ? Visibility.Collapsed : Visibility.Visible;
-        CodePanel.Visibility = _codeMode ? Visibility.Visible : Visibility.Collapsed;
+        if (!codeAllowed && (_codeMode || v.Offline)) CloseCode();
+        // Internetsiz klubda QR va ilova yo'q — kod oynasi doim ochiq
+        var showCode = v.Offline ? !maintenance && !enrolling : _codeMode;
+        var codeShown = showCode && CodePanel.Visibility != Visibility.Visible;
+        QrPanel.Visibility = maintenance || enrolling || showCode ? Visibility.Collapsed : Visibility.Visible;
+        CodePanel.Visibility = showCode ? Visibility.Visible : Visibility.Collapsed;
+        CodeBox.IsEnabled = codeAllowed;
+        CodeBack.Visibility = v.Offline ? Visibility.Collapsed : Visibility.Visible;
+        if (v.Offline && codeShown) Dispatcher.BeginInvoke(() => CodeBox.Focus());
         CodeButton.Visibility = codeAllowed && !_download ? Visibility.Visible : Visibility.Collapsed;
         CodeButtonText.Text = Texts.Get("lock.codeLogin");
         CodeTitle.Text = Texts.Get("lock.codeTitle");
@@ -185,6 +191,7 @@ public partial class LockWindow : Window
 
         var ended = !_download && v.LastEndReason is { } r ? Texts.Maybe("lock.ended." + r) : null;
         EndedText.Text = ended ?? "";
+        if (v.Offline && ended is not null) CodeHint.Text = ended + "\n" + CodeHint.Text;
         EndedBadge.Visibility = ended is null ? Visibility.Collapsed : Visibility.Visible;
 
         StatusText.Text = "";
@@ -248,6 +255,11 @@ public partial class LockWindow : Window
 
     private void OnCodeBack(object sender, RoutedEventArgs e)
     {
+        if (_view.Offline)
+        {
+            CodeBox.Text = "";
+            return;
+        }
         CloseCode();
         Render(_view, _serviceConnected);
     }
