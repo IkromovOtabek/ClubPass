@@ -9,6 +9,8 @@ import { t } from '@/i18n';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { LanguageSwitch } from '@/components/locale';
 import { Logo } from '@/components/logo';
+import { LinkCloudForm } from '@/components/glavniy';
+import { useOffline } from '@/lib/local-server';
 
 const EMPTY = { clubName: '', address: '', firstName: '', phone: '+998 ', login: '', password: '' };
 
@@ -22,6 +24,9 @@ export default function RegisterPage() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Klub serveri (glavniy): yangi klub ochish yoki bulutdagi klubni ko'chirish
+  const offline = useOffline();
+  const [fromCloud, setFromCloud] = useState(false);
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -70,8 +75,10 @@ export default function RegisterPage() {
       <Card className="w-full max-w-md p-7 shadow-lg shadow-primary/5">
         <div className="mb-6">
           <Logo className="text-2xl" markClassName="h-9 w-9" />
-          <h1 className="mt-4 text-lg font-bold">{t('register.title')}</h1>
-          {info.data && (
+          <h1 className="mt-4 text-lg font-bold">
+            {t(fromCloud ? 'cloudLink.registerTitle' : 'register.title')}
+          </h1>
+          {info.data && !fromCloud && (
             <p className="text-muted-foreground mt-1 text-sm">
               {t('register.subtitle', { days: info.data.trialDays })}
             </p>
@@ -79,6 +86,14 @@ export default function RegisterPage() {
         </div>
         {closed ? (
           <p className="text-danger text-sm">{t('register.closed')}</p>
+        ) : fromCloud ? (
+          <LinkCloudForm
+            path="/local/cloud/link"
+            onLinked={() => {
+              qc.clear();
+              router.replace('/login');
+            }}
+          />
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4">
             <div className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -144,6 +159,15 @@ export default function RegisterPage() {
               {t('register.submit')}
             </Button>
           </form>
+        )}
+        {offline && !closed && (
+          <Button
+            variant="outline"
+            className="mt-4 w-full"
+            onClick={() => setFromCloud((v) => !v)}
+          >
+            {t(fromCloud ? 'cloudLink.newClub' : 'cloudLink.registerTitle')}
+          </Button>
         )}
         <p className="text-muted-foreground mt-5 text-center text-sm">
           {t('register.haveAccount')}{' '}

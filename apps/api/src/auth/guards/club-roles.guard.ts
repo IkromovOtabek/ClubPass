@@ -5,6 +5,7 @@ import type { Request } from 'express';
 import { clubAccessState, isClubUsable } from '@clubpass/shared';
 import { ClockService } from '../../infra/infra.module';
 import { PrismaService } from '../../prisma/prisma.service';
+import { GLAVNIY_ALLOWED_KEY } from '../../glavniy/glavniy-allowed.decorator';
 import '../auth.types';
 
 export const CLUB_ROLES_KEY = 'clubRoles';
@@ -12,7 +13,7 @@ export const CLUB_ROLES_KEY = 'clubRoles';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const clubStaffAccessSelect = {
   role: true,
-  club: { select: { status: true, trialEndsAt: true, require2fa: true } },
+  club: { select: { status: true, trialEndsAt: true, require2fa: true, glavniyLinkedAt: true } },
   user: { select: { totpEnabledAt: true } },
 } as const;
 
@@ -73,6 +74,21 @@ export class ClubRolesGuard implements CanActivate {
     }
     const error = clubStaffAccessError(staff, this.clock.now());
     if (error) throw new ForbiddenException(error);
+    // Klubni glavniy boshqaradi: bu yerdagi o'zgarish glavniyga yetib bormasdi yoki uning yozuvi bilan to'qnashardi
+    if (
+      staff.club.glavniyLinkedAt &&
+      !['GET', 'HEAD'].includes(req.method) &&
+      !this.reflector.getAllAndOverride<boolean>(GLAVNIY_ALLOWED_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'GLAVNIY_MANAGED',
+        message: "Klub glavniy kompyuterdan boshqariladi — bu yerda faqat ko'rish mumkin",
+      });
+    }
     return true;
   }
 }

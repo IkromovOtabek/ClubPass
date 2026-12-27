@@ -30,6 +30,7 @@ import {
 import { ANY_STAFF, AdminAuth } from '../auth/decorators';
 import { sniffImage } from '../clubs/club-assets.controller';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
+import { GlavniyAllowed } from '../glavniy/glavniy-allowed.decorator';
 import { ListingService } from './listing.service';
 
 interface UploadedImage {
@@ -39,6 +40,7 @@ interface UploadedImage {
 
 /** Admin: mobil katalogdagi klub ma'lumotlari (o'qish — barcha xodimlar, yozish — egasi). */
 @ApiTags('listing')
+@GlavniyAllowed()
 @Controller('clubs/:clubId/listing')
 export class ClubListingController {
   constructor(private readonly listing: ListingService) {}

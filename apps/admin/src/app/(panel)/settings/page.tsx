@@ -36,6 +36,7 @@ import { SmartPlugsCard } from './smart-plugs-card';
 import { ImportCard } from './import-card';
 import { ListingCard } from './listing-card';
 import { LicenseCard } from '@/components/license-card';
+import { CloudLinkCard, GlavniyCard } from '@/components/glavniy';
 import { useOffline } from '@/lib/local-server';
 import { BlockedAppsCard } from '@/components/programs';
 import { hhmmToMin, minToHhmm } from '@/lib/time';
@@ -75,6 +76,18 @@ export default function SettingsPage() {
         blocks={[
           ...(offline
             ? [{ id: 'license', title: t('license.title'), span: 12, node: <LicenseCard /> }]
+            : []),
+          ...(isManager
+            ? [
+                offline
+                  ? {
+                      id: 'cloudLink',
+                      title: t('cloudLink.title'),
+                      span: 12,
+                      node: <CloudLinkCard />,
+                    }
+                  : { id: 'glavniy', title: t('glavniy.title'), span: 12, node: <GlavniyCard /> },
+              ]
             : []),
           { id: 'club', title: t('settings.club'), span: 6, node: <ClubCard /> },
           { id: 'security', title: t('security.title'), span: 6, node: <SecurityCard /> },

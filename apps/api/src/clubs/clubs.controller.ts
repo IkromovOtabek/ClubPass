@@ -46,6 +46,7 @@ const clubSelect = {
   birthdayBonus: true,
   status: true,
   trialEndsAt: true,
+  glavniyLinkedAt: true,
   require2fa: true,
   cashRounding: true,
   discountTiers: true,

@@ -1,7 +1,7 @@
 # ClubPass glavniy kompyuteri (Windows)
 
 Klubda bitta **glavniy** — admin o'tiradigan Windows 10/11 (x64) kompyuter. Unda klub serveri va panel ishlaydi,
-qolgan kompyuterlar unga lokal tarmoqda IP orqali ulanadi. Internet kerak emas.
+qolgan kompyuterlar unga lokal tarmoqda IP orqali ulanadi. Internet kerak emas; bo'lsa — hisobotlar bulutga ham boradi.
 
 ## O'rnatish
 
@@ -9,6 +9,7 @@ qolgan kompyuterlar unga lokal tarmoqda IP orqali ulanadi. Internet kerak emas.
 2. `ClubPass-Glavniy-….zip` ni oching (Extract All), ichidagi **ORNATISH.cmd** ni ikki marta bosing va ruxsat bering.
 3. Oxirida chiqqan **Glavniy IP** ni yozib oling. Ish stolida «ClubPass panel» yorlig'i paydo bo'ladi.
 4. `https://localhost/register` da klubni oching (7 kun sinov), keyin Sozlamalar → Litsenziya'dagi server kodini yuboring.
+   Klub bulutda bor bo'lsa — yangisini ochmang, «Bulutdagi klubni ulash»ni bosing (pastda).
 5. O'yin kompyuterlarida `Oyin-kompyuterlariga\ClubPass-ulash.exe` ni ishga tushiring (USB bilan yoki
    `http://<glavniy IP>:4000/app/agent/connector` dan). U glavniyni tarmoqdan topib, klub nomi va IP'sini ko'rsatadi:
    IP to'g'ri bo'lsa Enter, topilmasa IP'ni qo'lda yozing. Keyin ekranda chiqqan kodni panelda kiriting:
@@ -17,6 +18,20 @@ qolgan kompyuterlar unga lokal tarmoqda IP orqali ulanadi. Internet kerak emas.
    bo'lsa u ham tarmoqdan qidiradi.
 
 Boshqa kompyuterdan panel: `https://<glavniy IP>`; brauzer ogohlantirmasligi uchun avval `http://<glavniy IP>/ca.crt`.
+
+## Bulutdagi klubni ulash
+
+1. Bulutda (admin.clubpass.uz) smenani yoping, ochiq sessiya va bronlar qolmasin.
+2. Sozlamalar → «Glavniy kompyuter» → «Bog'lash kodini olish» (15 daqiqa amal qiladi).
+3. Glavniyda `https://localhost/register` → «Bulutdagi klubni ulash» → kodni kiriting. Zonalar, tariflar, menyu, o'yinlar
+   va xodimlar yuklab olinadi; login-parol bulutdagi bilan bir xil. Eski sessiya va smenalar bulutda qoladi.
+4. O'yin kompyuterlarini glavniyga ulang (yuqoridagi 5-qadam), so'rovni tasdiqlashda mavjud raqamni tanlang.
+
+Shundan keyin klub faqat glavniydan boshqariladi, bulut panelida ko'rish mumkin. Sessiya, buyurtma, smena, kassa va ombor
+yozuvlari internet bo'lganda o'zi ketadi, bo'lmasa navbatda turadi (Sozlamalar → «Bulut bilan aloqa»). Routerda port ochish
+kerak emas. Glavniyda o'zgartirilgan xodim paroli bulutga o'tmaydi. Glavniyning o'zida ochilgan klubni ulab bo'lmaydi.
+Kompyuter almashsa: bulutdan yangi kod olib, yangi glavniyga kiriting — eskisi o'zi to'xtaydi (undagi yuborilmagan yozuvlar
+bulutga bormaydi, shuning uchun avval navbat bo'shaganini tekshiring).
 
 ## Yangilash, zaxira, tiklash
 

@@ -11,6 +11,6 @@ import { LICENSE_PUBLIC_KEY, LocalService } from './local.service';
     LicenseIssuer,
     { provide: LICENSE_PUBLIC_KEY, useValue: LICENSE_PUBLIC_KEY_PEM },
   ],
-  exports: [LicenseIssuer],
+  exports: [LicenseIssuer, LocalService],
 })
 export class LocalModule {}

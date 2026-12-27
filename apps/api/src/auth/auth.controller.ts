@@ -15,7 +15,7 @@ import { ApiZodBody, ZodValidationPipe } from '../common/zod';
 import { AuthService } from './auth.service';
 
 /** Bir IP'dan daqiqasiga login urinishlari (AUTH_THROTTLE_LIMIT, standart 5). */
-function authThrottleLimit(): number {
+export function authThrottleLimit(): number {
   const n = Number(process.env.AUTH_THROTTLE_LIMIT);
   return Number.isInteger(n) && n > 0 ? n : 5;
 }

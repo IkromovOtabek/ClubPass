@@ -365,13 +365,16 @@ export class EnrollmentService {
   private async resolveToken(token: string) {
     const row = await this.prisma.pcEnrollToken.findUnique({
       where: { tokenHash: sha256(token) },
-      include: { club: { select: { status: true, trialEndsAt: true } } },
+      include: { club: { select: { status: true, trialEndsAt: true, glavniyLinkedAt: true } } },
     });
     if (!row || row.revokedAt || row.expiresAt <= this.clock.now()) {
       throw new ForbiddenException("O'rnatish tokeni noto'g'ri yoki muddati o'tgan");
     }
     if (!isClubUsable(clubAccessState(row.club, this.clock.now()))) {
       throw new ForbiddenException('Klub bloklangan');
+    }
+    if (row.club.glavniyLinkedAt) {
+      throw new ForbiddenException('Klub glavniydan boshqariladi: kompyuterni glavniyga ulang');
     }
     return row;
   }

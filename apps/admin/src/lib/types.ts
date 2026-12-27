@@ -39,6 +39,8 @@ export interface Club {
   status: ClubStatus;
   trialEndsAt: string | null;
   accessState: ClubAccessState;
+  /** Bulutda: klub glavniydan boshqariladi, panel faqat ko'radi */
+  glavniyLinkedAt: string | null;
   /** Egasi va administratorlar uchun 2FA majburiy */
   require2fa: boolean;
   /** Naqd summani yaxlitlash qadami, tiyin (0 — yo'q) */

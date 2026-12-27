@@ -11,6 +11,7 @@ import {
 } from '../auth/decorators';
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ZodValidationPipe } from '../common/zod';
+import { GlavniyAllowed } from '../glavniy/glavniy-allowed.decorator';
 import { ChatService } from './chat.service';
 import { AuditSkip } from '../audit/audit.interceptor';
 
@@ -44,6 +45,7 @@ export class MeChatController {
 
 /** Admin: klub suhbatlari (barcha xodimlar javob bera oladi) */
 @ApiTags('chat')
+@GlavniyAllowed()
 @Controller('clubs/:clubId/chats')
 export class ClubChatController {
   constructor(private readonly chat: ChatService) {}

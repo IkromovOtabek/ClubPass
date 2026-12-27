@@ -25,6 +25,8 @@ export const SUSPICIOUS_AUDIT_ACTIONS: readonly string[] = [
   'customers.adjust',
   'customers.import',
   'screen.watch',
+  'glavniy.createCode',
+  'glavniy.unlink',
   'platform.security.resetPassword',
   'platform.security.disable2fa',
   'platform.security.logout',

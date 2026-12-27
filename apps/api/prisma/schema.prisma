@@ -288,6 +288,8 @@ model Club {
   /// Oflayn klub: lokal server kodi va oxirgi berilgan litsenziya muddati
   localServerId         String?
   licenseExpiresAt      DateTime?
+  /// Bulutda: klub glavniydan boshqarilyapti — panel faqat ko'radi, agent va bronlar qabul qilinmaydi
+  glavniyLinkedAt       DateTime?
   /// Klub bilan bog'lanish telefoni (egasi ro'yxatdan o'tganda)
   contactPhone          String?
   /// Super admin izohi (to'xtatish sababi va h.k.)
@@ -351,6 +353,52 @@ model Club {
   powerIntegration PowerIntegration?
   customers        ClubCustomer[]
   walletDeposits   ClubWalletDeposit[]
+  glavniy          GlavniyLink?
+}
+
+/// Bulut tomoni: klubga bog'langan glavniy kompyuter
+model GlavniyLink {
+  clubId       String    @id @db.Uuid
+  /// sha256(maxfiy kalit)
+  secretHash   String    @unique
+  serverId     String
+  computerName String?
+  linkedAt     DateTime  @default(now())
+  /// Oxirgi muvaffaqiyatli yuborish
+  lastSyncAt   DateTime?
+  /// Oxirgi qabul qilingan to'plam raqami: kechikib kelgan eski to'plam yangisining ustiga yozilmaydi
+  lastBatch    Int       @default(0)
+  /// Yozuvlarda shu klub nomidan ko'rsatilishi mumkin bo'lgan foydalanuvchilar (xodimlar, sobiqlari bilan)
+  userIds      String[]  @db.Uuid
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+}
+
+/// Glavniy tomoni: bulutga bog'lanish (bitta qator). Qator bor bo'lsa triggerlar SyncOutbox'ni to'ldiradi.
+model CloudLink {
+  id            Int       @id @default(1)
+  url           String
+  clubId        String    @db.Uuid
+  /// AES-256-GCM bilan shifrlangan kalit
+  secret        String
+  linkedAt      DateTime  @default(now())
+  lastBatch     Int       @default(0)
+  lastSyncAt    DateTime?
+  lastError     String?
+  /// Bulut bog'lanishni uzgan — yuborish to'xtagan
+  revokedAt     DateTime?
+  /// Hali yuklab olinmagan rasm/videolar: [{id, kind, mime, size}]
+  pendingAssets Json      @default("[]")
+}
+
+/// Glavniy: bulutga yuborilishi kerak bo'lgan qatorlar (qiymat emas — yuborishda joriy holat o'qiladi)
+model SyncOutbox {
+  table String
+  rowId String @db.Uuid
+  seq   BigInt @default(autoincrement())
+
+  @@id([table, rowId])
+  @@index([seq])
 }
 
 model ClubCustomer {

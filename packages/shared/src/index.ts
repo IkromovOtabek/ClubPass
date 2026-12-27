@@ -14,6 +14,7 @@ export * from './launch-args';
 export * from './listing';
 export * from './agent-update';
 export * from './local-server';
+export * from './glavniy';
 export * from './loyalty';
 export * from './money';
 export * from './news';

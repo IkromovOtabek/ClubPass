@@ -53,6 +53,7 @@ import { DesktopDownload } from '@/components/desktop-download';
 import { LicenseCard } from '@/components/license-card';
 import { LICENSE_WARN_DAYS } from '@clubpass/shared';
 import { useLocalServer, useOffline } from '@/lib/local-server';
+import { GlavniyBanner } from '@/components/glavniy';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme';
 import { AccessCodeDialog } from './cash/access-codes';
@@ -317,6 +318,7 @@ function Shell({ children }: { children: ReactNode }) {
           <span className="font-semibold">{club.name}</span>
         </header>
         <LicenseBanner />
+        <GlavniyBanner />
         {club.accessState === 'TRIAL' && <TrialBanner trialEndsAt={club.trialEndsAt} />}
         <main key={club.id} className="w-full flex-1 px-4 py-5 lg:px-8 lg:py-7 2xl:px-10">
           {blocked ? (

@@ -64,6 +64,8 @@ export class BookingsService {
   async catalog() {
     const now = this.clock.now();
     const clubs = await this.prisma.club.findMany({
+      // Bron glavniyga yetib bormaydi — bunday klublar taklif qilinmaydi
+      where: { glavniyLinkedAt: null },
       select: {
         id: true,
         name: true,
@@ -435,7 +437,13 @@ export class BookingsService {
       where: { id: zoneId, clubId },
       include: {
         club: {
-          select: { status: true, trialEndsAt: true, timezone: true, bookingDepositMinutes: true },
+          select: {
+            status: true,
+            trialEndsAt: true,
+            glavniyLinkedAt: true,
+            timezone: true,
+            bookingDepositMinutes: true,
+          },
         },
         tariffs: { where: { isActive: true } },
       },
@@ -443,6 +451,9 @@ export class BookingsService {
     if (!zone) throw new NotFoundException('Zona topilmadi');
     if (opts.checkUsable !== false && !isClubUsable(clubAccessState(zone.club, this.clock.now()))) {
       throw new ForbiddenException("Klub vaqtincha xizmat ko'rsatmaydi");
+    }
+    if (zone.club.glavniyLinkedAt) {
+      throw new ForbiddenException('Bu klubda hozircha onlayn bron yo‘q');
     }
     return zone;
   }

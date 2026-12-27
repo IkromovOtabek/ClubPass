@@ -134,6 +134,7 @@ export class AgentGateway
               pcSecurity: true,
               status: true,
               trialEndsAt: true,
+              glavniyLinkedAt: true,
             },
           },
           zone: { select: { name: true } },
@@ -144,6 +145,8 @@ export class AgentGateway
       if (!isClubUsable(clubAccessState(pc.club, this.clock.now()))) {
         throw new Error('Klub bloklangan');
       }
+      // Kompyuterlar glavniyga ulanadi; bulutda ham ochilsa pul ikki joyda hisoblanardi
+      if (pc.club.glavniyLinkedAt) throw new Error('Klub glavniydan boshqariladi');
 
       socket.data.pcId = pc.id;
       socket.data.clubId = pc.clubId;

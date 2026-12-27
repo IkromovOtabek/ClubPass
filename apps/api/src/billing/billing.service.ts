@@ -29,6 +29,8 @@ export class BillingService {
     const due = await this.prisma.session.findMany({
       where: {
         status: SessionStatus.ACTIVE,
+        // Glavniy yuborgan sessiyani glavniyning o'zi hisoblaydi va yopadi
+        club: { glavniyLinkedAt: null },
         OR: [
           { pausedAt: null, paidUntil: { lte: dueBefore } },
           { club: { status: ClubStatus.SUSPENDED } },

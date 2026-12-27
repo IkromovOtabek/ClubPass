@@ -89,7 +89,8 @@ export class PcsController {
   @AdminAuth(...ANY_STAFF)
   async list(@Param('clubId', ParseUUIDPipe) clubId: string) {
     const pcs = await this.prisma.pc.findMany({
-      where: { clubId },
+      // Manfiy raqam — glavniyda o'chirilgan, bulutda tarixi qolgan kompyuter
+      where: { clubId, number: { gt: 0 } },
       orderBy: { number: 'asc' },
       select: { ...pcSelect, agentKeyHash: true },
     });
