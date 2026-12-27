@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ClubPass.Core/ClubPass.Core.csproj" />
+    <ProjectReference Include="../../src/ClubPass.Server/ClubPass.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

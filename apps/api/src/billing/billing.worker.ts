@@ -17,6 +17,8 @@ export class BillingWorker implements OnModuleInit, OnModuleDestroy {
   private connection?: Redis;
   private queue?: Queue;
   private worker?: Worker;
+  private timer?: NodeJS.Timeout;
+  private running?: Promise<void>;
 
   constructor(
     private readonly billing: BillingService,
@@ -29,6 +31,15 @@ export class BillingWorker implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const tickMs = this.config.get('BILLING_TICK_SEC', { infer: true }) * 1000;
+    if (this.config.get('OFFLINE_MODE', { infer: true })) {
+      // Klub ichidagi server bitta instansiya va Windows'da Redis o'rnida Garnet turadi (BullMQ'ga kerakli
+      // stream buyruqlari yo'q) — navbat o'rniga oddiy taymer; oldingi tick tugamagan bo'lsa o'tkaziladi
+      this.timer = setInterval(() => {
+        this.running ??= this.tick().finally(() => (this.running = undefined));
+      }, tickMs);
+      this.logger.log('Billing taymeri ishga tushdi (har ' + tickMs / 1000 + ' s)');
+      return;
+    }
     this.connection = new Redis(this.config.get('REDIS_URL', { infer: true }), {
       maxRetriesPerRequest: null,
     });
@@ -53,7 +64,17 @@ export class BillingWorker implements OnModuleInit, OnModuleDestroy {
     this.logger.log('Billing worker ishga tushdi (har ' + tickMs / 1000 + ' s)');
   }
 
+  private async tick(): Promise<void> {
+    try {
+      await this.billing.processDue();
+    } catch (e) {
+      this.logger.error('Billing tick xatosi: ' + String(e));
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
+    if (this.timer) clearInterval(this.timer);
+    await this.running;
     await this.worker?.close();
     await this.queue?.close();
     await this.connection?.quit().catch(() => undefined);

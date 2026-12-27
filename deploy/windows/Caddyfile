@@ -1,0 +1,37 @@
+# Panel lokal tarmoqda HTTPS bilan: sertifikatni Caddy o'zi yaratadi (internet kerak emas).
+{
+	auto_https disable_redirects
+	skip_install_trust
+	# IP bo'yicha ochilganda brauzer SNI yubormaydi
+	default_sni {$SERVER_IP}
+	admin off
+	storage file_system "{$CADDY_DATA}"
+}
+
+(panel) {
+	tls internal
+	@ws path /socket.io/*
+	reverse_proxy @ws 127.0.0.1:4000
+	reverse_proxy 127.0.0.1:3100
+}
+
+https://{$SERVER_IP} {
+	import panel
+}
+
+https://localhost {
+	import panel
+}
+
+http://{$SERVER_IP}, http://localhost {
+	# Boshqa kompyuterga o'rnatiladigan ildiz sertifikat: http://<IP>/ca.crt
+	handle /ca.crt {
+		root * "{$CADDY_DATA}/pki/authorities/local"
+		rewrite * /root.crt
+		header Content-Disposition "attachment; filename=ClubPass-CA.crt"
+		file_server
+	}
+	handle {
+		redir https://{host}{uri}
+	}
+}
