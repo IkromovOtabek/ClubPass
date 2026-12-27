@@ -31,5 +31,8 @@ export interface LocalServerStatus {
   /** Agentlar ulanadigan lokal manzil (http://192.168.1.10:4000); bulutda null */
   agentUrl: string | null;
   serverId: string | null;
+  /** Ulash dasturi glavniyni ro'yxatda shu nomlar bilan ko'rsatadi; bulutda null */
+  clubName: string | null;
+  computerName: string | null;
   license: { state: LicenseState; club: string | null; expiresAt: string | null } | null;
 }

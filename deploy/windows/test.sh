@@ -30,6 +30,16 @@ say "panel, sertifikat, IP va agent fayli"
 sh_ 'curl -sfk https://localhost/api/auth/register-club -H "content-type: application/json" -d "{\"clubName\":\"Sinov\",\"firstName\":\"Ega\",\"phone\":\"+998901234567\",\"login\":\"ega_sinov\",\"password\":\"Sinov-12345\"}" > /tmp/reg.json || { curl -sk https://localhost/api/auth/register-club -H "content-type: application/json" -d "{}"; exit 1; }'
 say "klub ochildi"
 
+# O'yin kompyuteri: ulash dasturi (net48) mono'da, boshqa konteynerdan glavniyni o'zi topadi. PowerShell o'rnida — soxta
+IP="$(sh_ '/cp/ClubPass.Server ip' | tail -1)"
+ulash() { printf "$1" | docker run --rm -i -v "$(cd "$OUT" && pwd)/server/agent/ClubPass-ulash.exe:/pc/ClubPass-ulash.exe:ro" mono:6.12 bash -c '
+  printf "#!/bin/sh\necho PS: \"\$@\"\n" > /usr/local/bin/powershell.exe; chmod +x /usr/local/bin/powershell.exe; timeout 100 mono /pc/ClubPass-ulash.exe' 2>&1; }
+R="$(ulash '\n')"; echo "$R" | grep -v '%' | sed 's/^/    /'
+echo "$R" | grep -q "1) Sinov — $IP (" && echo "$R" | grep -q "PS: .*-Server 'http://$IP:4000'" && ! echo "$R" | grep -q EnrollToken || exit 1
+R="$(ulash "0\\n8.8.8.8\\n$IP\\n")"
+echo "$R" | grep -q "Tushunarsiz" && echo "$R" | grep -q "Topildi: Sinov — $IP" && echo "$R" | grep -q "PS: .*-Server 'http://$IP:4000'" || { echo "$R"; exit 1; }
+say "ulash dasturi glavniyni tarmoqdan topdi, IP qo'lda ham ishladi"
+
 cache() { sh_ "cd /cp/api && timeout 10 /cp/node/node -e \"const R=require('ioredis');const r=new R(6381,'127.0.0.1',{maxRetriesPerRequest:3});r.$1.then(v=>{console.log(v);process.exit()},()=>process.exit(1))\""; }
 [ "$(cache "set('sinov:k','qiymat')")" = OK ]
 sleep 3 # AOF har soniyada yoziladi

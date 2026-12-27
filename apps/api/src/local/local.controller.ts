@@ -31,7 +31,7 @@ export class LocalController {
 
   /** Ochiq: panel oflayn bo'limlarni yashiradi, server kodini ko'rsatadi. Bulutda `offline: false`. */
   @Get('status')
-  status(): LocalServerStatus {
+  status(): Promise<LocalServerStatus> {
     return this.local.status();
   }
 

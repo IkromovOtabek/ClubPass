@@ -12,7 +12,8 @@ namespace ClubPass.Ulash;
 /// <summary>
 /// Kompyuterni klubga ulash: agentni (yonida bo'lmasa serverdan) oladi va install.ps1'ni
 /// -Server/-EnrollToken bilan ishga tushiradi. Sozlama exe oxirida:
-/// UTF-8 "server\ntoken" + 4 bayt uzunlik (LE) + "CPULASH1".
+/// UTF-8 "server\ntoken" + 4 bayt uzunlik (LE) + "CPULASH1". Sozlamasiz fayl (glavniy to'plamidan) glavniyni
+/// klub tarmog'idan qidirib, nomi va IP'sini ko'rsatadi; kompyuter keyin ekrandagi kod bilan tasdiqlanadi.
 /// </summary>
 internal static class Program
 {
@@ -27,12 +28,15 @@ internal static class Program
         Console.WriteLine();
         try
         {
-            var (server, token) = ReadConfig();
+            var (server, token) = ReadConfig() ?? ("", "");
+            if (server.Length == 0 || IsLostGlavniy(server)) server = ChooseGlavniy();
             Console.WriteLine("Server: " + server);
             var dir = FindAgentDir() ?? DownloadAgent(server);
             var code = RunInstall(dir, server, token);
             Console.WriteLine();
-            Console.WriteLine(code == 0
+            Console.WriteLine(code == 0 && token.Length == 0
+                ? "Tayyor. Ekranda ulanish kodi chiqadi — uni glavniydagi panelda kiriting: «Kompyuter qo'shish» → «Kod bilan ulash»."
+                : code == 0
                 ? "Tayyor. Kompyuter admin panelning «Yangi kompyuterlar» ro'yxatiga tushdi — tasdiqlang."
                 : "O'rnatishda xato (kod " + code + "). Yuqoridagi yozuvni admin'ga yuboring.");
             Pause();
@@ -47,14 +51,66 @@ internal static class Program
         }
     }
 
-    private static (string Server, string Token) ReadConfig()
+    /// <summary>Faylga yozilgan glavniy javob bermayapti (IP almashgan). Internetdagi server tekshirilmaydi:
+    /// uning tokeni tarmoqdan topilgan boshqa kompyuterga berilmasligi kerak.</summary>
+    private static bool IsLostGlavniy(string server)
+    {
+        if (!(GlavniyFinder.ParseAddress(server) is { } a)) return false;
+        if (GlavniyFinder.ProbeAsync(a.Key, a.Value).GetAwaiter().GetResult() != null) return false;
+        Console.WriteLine("Glavniy " + a.Key + " manzilida javob bermayapti.");
+        return true;
+    }
+
+    private static string ChooseGlavniy()
+    {
+        while (true)
+        {
+            Console.WriteLine("Glavniy kompyuter tarmoqdan qidirilmoqda...");
+            var found = GlavniyFinder.FindAsync().GetAwaiter().GetResult();
+            Console.WriteLine();
+            if (found.Count == 0)
+            {
+                Console.WriteLine("Glavniy topilmadi. U yoqilganini va shu kompyuter bilan bitta tarmoqdaligini tekshiring.");
+                Console.WriteLine("Klub internetdagi serverda bo'lsa — ulash faylini admin paneldan yuklab oling.");
+            }
+            for (var i = 0; i < found.Count; i++) Console.WriteLine("  " + (i + 1) + ") " + found[i]);
+            Console.WriteLine();
+            Console.WriteLine(found.Count == 0
+                ? "Enter — qayta qidirish, yoki glavniy IP'sini yozing (masalan 192.168.1.10):"
+                : found.Count == 1
+                ? "IP glavniydagi bilan bir xilmi? Enter — ulash, 0 — qayta qidirish, yoki boshqa IP yozing:"
+                : "Raqamini tanlang, 0 — qayta qidirish, yoki IP yozing:");
+            while (true)
+            {
+                Console.Write("> ");
+                var input = (Console.ReadLine() ?? throw new InvalidOperationException("Glavniy tanlanmadi")).Trim();
+                if (input == "0" || (input.Length == 0 && found.Count == 0)) break;
+                if (input.Length == 0 && found.Count == 1) return found[0].Url;
+                if (int.TryParse(input, out var n) && n >= 1 && n <= found.Count) return found[n - 1].Url;
+                if (!(GlavniyFinder.ParseAddress(input) is { } a))
+                {
+                    Console.WriteLine("Tushunarsiz. Lokal IP kerak, masalan 192.168.1.10");
+                    continue;
+                }
+                var g = GlavniyFinder.ProbeAsync(a.Key, a.Value).GetAwaiter().GetResult();
+                if (g != null)
+                {
+                    Console.WriteLine("Topildi: " + g);
+                    return g.Url;
+                }
+                Console.WriteLine(a.Key + " manzilida glavniy javob bermadi. IP va glavniydagi server yoqilganini tekshiring.");
+            }
+        }
+    }
+
+    /// <summary>null — faylda sozlama yo'q: glavniy tarmoqdan qidiriladi</summary>
+    private static (string Server, string Token)? ReadConfig()
     {
         var path = Process.GetCurrentProcess().MainModule!.FileName;
         var bytes = File.ReadAllBytes(path);
         var tail = Encoding.ASCII.GetBytes(Magic);
         var n = bytes.Length;
-        if (n < 12 || !bytes.Skip(n - 8).SequenceEqual(tail))
-            throw new InvalidOperationException("Fayl buzilgan yoki to'g'ridan-to'g'ri serverdan olingan. Ulash faylini admin paneldan («Kompyuter qo'shish» → «Ulash faylini yaratish») qayta yuklab oling.");
+        if (n < 12 || !bytes.Skip(n - 8).SequenceEqual(tail)) return null;
         var len = BitConverter.ToInt32(bytes, n - 12);
         if (len <= 0 || len > 4096 || len > n - 12) throw new InvalidOperationException("Ulash fayli buzilgan — qayta yuklab oling.");
         var parts = Encoding.UTF8.GetString(bytes, n - 12 - len, len).Split('\n');
@@ -106,7 +162,7 @@ internal static class Program
         Console.WriteLine("O'rnatilmoqda: " + dir);
         // Yuklab olingan fayllardagi "Internetdan" belgisini olib tashlaymiz, keyin install.ps1
         var cmd = "Get-ChildItem -LiteralPath '" + dir.Replace("'", "''") + "' -Recurse | Unblock-File; " +
-                  "& '" + Path.Combine(dir, "install.ps1").Replace("'", "''") + "' -Server '" + server + "' -EnrollToken '" + token + "'";
+                  "& '" + Path.Combine(dir, "install.ps1").Replace("'", "''") + "' -Server '" + server + "'" + (token.Length == 0 ? "" : " -EnrollToken '" + token + "'");
         var psi = new ProcessStartInfo("powershell.exe",
             "-NoProfile -ExecutionPolicy Bypass -Command \"" + cmd.Replace("\"", "\\\"") + "\"")
         {

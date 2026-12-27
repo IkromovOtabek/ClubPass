@@ -4,7 +4,8 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <!-- Test nomlari o'zbekcha jumla ko'rinishida (snake_case) -->
-    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515</NoWarn>
+    <!-- CA1835: net48 bilan umumiy GlavniyFinder.cs da Memory<byte> yuklamasi yo'q -->
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;CA1835</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -14,6 +15,10 @@
   <ItemGroup>
     <ProjectReference Include="../../src/ClubPass.Core/ClubPass.Core.csproj" />
     <ProjectReference Include="../../src/ClubPass.Server/ClubPass.Server.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Ulash dasturi net48 — test loyihasi uni ulay olmaydi, qidiruv kodi bevosita qo'shiladi -->
+    <Compile Include="../../src/ClubPass.Ulash/GlavniyFinder.cs" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

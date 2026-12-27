@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import {
   BadRequestException,
@@ -68,13 +69,28 @@ export class LocalService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  status(): LocalServerStatus {
-    if (!this.state) return { offline: false, agentUrl: null, serverId: null, license: null };
+  async status(): Promise<LocalServerStatus> {
+    if (!this.state) {
+      return {
+        offline: false,
+        agentUrl: null,
+        serverId: null,
+        clubName: null,
+        computerName: null,
+        license: null,
+      };
+    }
     const { state, payload } = this.license();
+    const club = await this.prisma.club.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select: { name: true },
+    });
     return {
       offline: true,
       agentUrl: this.config.get('LOCAL_SERVER_URL', { infer: true }) ?? null,
       serverId: this.state.serverId,
+      clubName: club?.name ?? null,
+      computerName: hostname(),
       license: { state, club: payload?.club ?? null, expiresAt: payload?.expiresAt ?? null },
     };
   }

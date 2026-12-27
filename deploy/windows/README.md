@@ -9,7 +9,12 @@ qolgan kompyuterlar unga lokal tarmoqda IP orqali ulanadi. Internet kerak emas.
 2. `ClubPass-Glavniy-….zip` ni oching (Extract All), ichidagi **ORNATISH.cmd** ni ikki marta bosing va ruxsat bering.
 3. Oxirida chiqqan **Glavniy IP** ni yozib oling. Ish stolida «ClubPass panel» yorlig'i paydo bo'ladi.
 4. `https://localhost/register` da klubni oching (7 kun sinov), keyin Sozlamalar → Litsenziya'dagi server kodini yuboring.
-5. O'yin kompyuterlari: panel → «Kompyuter qo'shish» dan yuklangan fayl glavniy manzilini o'zi biladi.
+5. O'yin kompyuterlarida `Oyin-kompyuterlariga\ClubPass-ulash.exe` ni ishga tushiring (USB bilan yoki
+   `http://<glavniy IP>:4000/app/agent/connector` dan). U glavniyni tarmoqdan topib, klub nomi va IP'sini ko'rsatadi:
+   IP to'g'ri bo'lsa Enter, topilmasa IP'ni qo'lda yozing. Keyin ekranda chiqqan kodni panelda kiriting:
+   «Kompyuter qo'shish» → «Kod bilan ulash». Bu faylni glavniyning o'zida ishlatmang.
+   Ko'p kompyuterga: paneldan yuklangan ulash faylida manzil va token bor, kod so'ralmaydi; glavniy IP'si almashgan
+   bo'lsa u ham tarmoqdan qidiradi.
 
 Boshqa kompyuterdan panel: `https://<glavniy IP>`; brauzer ogohlantirmasligi uchun avval `http://<glavniy IP>/ca.crt`.
 

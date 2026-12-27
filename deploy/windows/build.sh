@@ -85,7 +85,9 @@ cp "$STAGE/svc/ClubPass.Server$EXE" "$SRV/"
 find "$SRV/api/node_modules" "$SRV/admin/node_modules" -type d \( -name __image_snapshots__ -o -name __tests__ -o -path '*/@img/sharp-*' \) -prune -exec rm -rf {} +
 
 mkdir -p "$SRV/agent"
-for f in ClubPassAgent-win-x64.zip ClubPassAgent-win-x64.zip.json ClubPass-ulash.exe; do
+"$DOTNET" build "$SRC/apps/agent/src/ClubPass.Ulash" -c Release -v q -o "$STAGE/ulash"
+cp "$STAGE/ulash/ClubPass-ulash.exe" "$SRV/agent/"
+for f in ClubPassAgent-win-x64.zip ClubPassAgent-win-x64.zip.json; do
   P="${AGENT_PUBLISH_DIR:-$ROOT/apps/agent/publish}/$f"
   if [ -f "$P" ]; then cp "$P" "$SRV/agent/"; else echo "Ogohlantirish: $P yo'q (apps/agent/installer/publish.sh)" >&2; fi
 done
@@ -106,6 +108,8 @@ LONG="$(cd "$SRV" && find . -type f | awk 'length($0) > 142 {print length($0), $
 
 if [ "$OS" = win ]; then
   cp "$CACHE/vc_redist.x64.exe" "$HERE/ORNATISH.cmd" "$HERE/README.md" "$OUT/"
+  # O'yin kompyuterlariga: glavniyni tarmoqdan o'zi topadi
+  mkdir -p "$OUT/Oyin-kompyuterlariga"; cp "$SRV/agent/ClubPass-ulash.exe" "$OUT/Oyin-kompyuterlariga/"
   # Windows PowerShell 5.1 BOM'siz UTF-8'ni noto'g'ri o'qiydi
   for f in install.ps1 restore.ps1; do { printf '\xef\xbb\xbf'; cat "$HERE/$f"; } > "$OUT/$f"; done
   (cd "$HERE/out/$NAME" && rm -f "../$NAME.zip" && zip -qr "../$NAME.zip" Glavniy)

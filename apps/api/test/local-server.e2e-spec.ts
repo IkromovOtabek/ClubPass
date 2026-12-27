@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import type { LocalServerStatus } from '@clubpass/shared';
 import request from 'supertest';
@@ -94,6 +94,8 @@ describe('Lokal server va oflayn litsenziya (e2e)', () => {
       offline: false,
       agentUrl: null,
       serverId: null,
+      clubName: null,
+      computerName: null,
       license: null,
     });
 
@@ -181,6 +183,8 @@ describe('Lokal server va oflayn litsenziya (e2e)', () => {
     const cashier = await login('CASHIER');
     await local.refresh();
     await http.get(`/clubs/${owner.clubId}/zones`).set(owner.auth).expect(403);
+    const oldest = await prisma.club.findFirstOrThrow({ orderBy: { createdAt: 'asc' } });
+    expect(await status()).toMatchObject({ clubName: oldest.name, computerName: hostname() });
 
     const install = (key: string, auth = owner.auth) =>
       http.post('/local/license').set(auth).send({ key });
