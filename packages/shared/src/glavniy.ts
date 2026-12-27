@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const GLAVNIY_CODE_LENGTH = 10;
 export const GLAVNIY_CODE_TTL_SEC = 15 * 60;
 /** Bulut paneli manzili (formada o'zgartirsa bo'ladi) */
-export const DEFAULT_CLOUD_URL = 'https://admin.clubpass.uz';
+export const DEFAULT_CLOUD_URL = 'https://admin.189-74-97-157.sslip.io';
 /** Bitta so'rovdagi qatorlar soni chegarasi */
 export const SYNC_MAX_ROWS = 200;
 

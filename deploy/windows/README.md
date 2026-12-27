@@ -21,7 +21,7 @@ Boshqa kompyuterdan panel: `https://<glavniy IP>`; brauzer ogohlantirmasligi uch
 
 ## Bulutdagi klubni ulash
 
-1. Bulutda (admin.clubpass.uz) smenani yoping, ochiq sessiya va bronlar qolmasin.
+1. Bulutda (https://admin.189-74-97-157.sslip.io) smenani yoping, ochiq sessiya va bronlar qolmasin.
 2. Sozlamalar → «Glavniy kompyuter» → «Bog'lash kodini olish» (15 daqiqa amal qiladi).
 3. Glavniyda `https://localhost/register` → «Bulutdagi klubni ulash» → kodni kiriting. Zonalar, tariflar, menyu, o'yinlar
    va xodimlar yuklab olinadi; login-parol bulutdagi bilan bir xil. Eski sessiya va smenalar bulutda qoladi.
