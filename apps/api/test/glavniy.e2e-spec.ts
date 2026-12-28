@@ -111,6 +111,8 @@ describe('Glavniy ↔ bulut (e2e)', () => {
   /** Bo'sh glavniy (har testda yangi server kodi va toza baza) */
   async function freshGlavniy(): Promise<void> {
     await glavniy?.app.close();
+    // Almashtirilgan mijozni Nest o‘zi uzmaydi
+    await glavniy?.prisma.$disconnect();
     const db = new PrismaClient({ datasourceUrl: glavniyUrl });
     await db.$executeRawUnsafe('TRUNCATE "Club", "User", "CloudLink", "SyncOutbox" CASCADE');
     await db.$disconnect();
@@ -132,6 +134,8 @@ describe('Glavniy ↔ bulut (e2e)', () => {
       data: { status: 'FORCE_ENDED' },
     });
     await glavniy?.app.close();
+    // Almashtirilgan mijozni Nest o‘zi uzmaydi
+    await glavniy?.prisma.$disconnect();
     await cloud?.app.close();
     rmSync(dir, { recursive: true, force: true });
   });
