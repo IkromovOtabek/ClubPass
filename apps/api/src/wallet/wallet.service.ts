@@ -5,8 +5,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { LedgerAccount, LedgerType, Prisma, type LedgerEntry } from '@prisma/client';
+import {
+  LedgerAccount,
+  LedgerType,
+  Prisma,
+  WalletHoldStatus,
+  type LedgerEntry,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { holdSpent, holdStateOf } from './hold-state';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -167,6 +174,32 @@ export class WalletService {
   }
 
   /**
+   * Hisoblar bo'yicha aniq summalar (musbat — kirim, manfiy — chiqim): pul ushlash/qaytarish va
+   * glavniyda allaqachon bo'lingan yechimlar. Nol qism yozilmaydi. Kalitlar `charge()` bilan bir xil.
+   */
+  async applySplit(
+    op: Omit<LedgerOp, 'amount' | 'account'>,
+    parts: { main: bigint; bonus: bigint },
+    tx: Tx,
+  ): Promise<void> {
+    if (op.type !== LedgerType.HOLD) {
+      if (!BONUS_PAYABLE.includes(op.type) || parts.main > 0n || parts.bonus > 0n || !op.clubId) {
+        throw new Error('applySplit: ruxsat etilmagan amal ' + op.type);
+      }
+    }
+    const rows = [
+      [LedgerAccount.BONUS, parts.bonus, ':bonus'],
+      [LedgerAccount.MAIN, parts.main, ''],
+    ] as const;
+    for (const [account, delta, suffix] of rows) {
+      if (delta === 0n) continue;
+      const amount = delta < 0n ? -delta : delta;
+      const idempotencyKey = op.idempotencyKey && op.idempotencyKey + suffix;
+      await this.apply(tx, { ...op, account, amount, idempotencyKey }, delta);
+    }
+  }
+
+  /**
    * `charge()` bilan yechilgan summani o'sha hisoblarga qaytaradi (bekor qilingan buyurtma).
    * `chargeKey` — yechimdagi idempotencyKey; qaytarish kaliti `refundKey` (+ ':bonus').
    */
@@ -210,6 +243,14 @@ export class WalletService {
     return wallet;
   }
 
+  /** Glavniy klubdagi o'yin uchun ushlab turilgan, hali sarflanmagan pul */
+  async heldFor(userId: string): Promise<bigint> {
+    const h = await this.prisma.walletHold.findFirst({
+      where: { userId, status: { not: WalletHoldStatus.SETTLED } },
+    });
+    return h ? h.main + h.bonus - holdSpent(holdStateOf(h)).total : 0n;
+  }
+
   listEntries(walletId: string, limit: number, cursor?: string) {
     return this.prisma.ledgerEntry.findMany({
       where: { walletId },
@@ -234,7 +275,7 @@ export class WalletService {
     return this.prisma.$transaction(fn, { maxWait: 10_000, timeout: 15_000 });
   }
 
-  private async lock(tx: Tx, walletId: string): Promise<{ balance: bigint; bonusBalance: bigint }> {
+  async lock(tx: Tx, walletId: string): Promise<{ balance: bigint; bonusBalance: bigint }> {
     const rows = await tx.$queryRaw<{ balance: bigint; bonusBalance: bigint }[]>`
       SELECT "balance", "bonusBalance" FROM "Wallet" WHERE "id" = ${walletId}::uuid FOR UPDATE`;
     const current = rows[0];

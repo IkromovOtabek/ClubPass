@@ -113,9 +113,11 @@ export class CustomersService {
   async cashTopup(
     clubId: string,
     userId: string,
-    staffUserId: string,
+    staffUserId: string | null,
     amount: bigint,
     requestId: string,
+    /** Pul glavniydagi kassada qabul qilingan: ochiq smena u yerda tekshirilgan */
+    remote?: { shiftId: string | null },
   ) {
     const paymentKey = {
       provider_externalId: { provider: PaymentProvider.CASH, externalId: requestId },
@@ -137,7 +139,7 @@ export class CustomersService {
         const existing = await replay(tx);
         if (existing) return { payment: existing, created: false };
 
-        const shift = await this.shifts.lockOpen(tx, clubId);
+        const shiftId = remote ? remote.shiftId : (await this.shifts.lockOpen(tx, clubId)).id;
         await lockActiveClubWalletFunding(tx, clubId);
         await this.customerWallet(tx, clubId, userId);
         const duplicate = await replay(tx);
@@ -153,7 +155,7 @@ export class CustomersService {
             externalId: requestId,
             clubId,
             createdById: staffUserId,
-            shiftId: shift.id,
+            shiftId,
           },
         });
         await this.wallets.credit(

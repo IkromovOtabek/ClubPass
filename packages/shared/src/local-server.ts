@@ -30,6 +30,8 @@ export interface LocalServerStatus {
   offline: boolean;
   /** Agentlar ulanadigan lokal manzil (http://192.168.1.10:4000); bulutda null */
   agentUrl: string | null;
+  /** Bulutga ulangan glavniy: kassada mijoz hamyonini to'ldirsa bo'ladi */
+  cloudLinked: boolean;
   serverId: string | null;
   /** Ulash dasturi glavniyni ro'yxatda shu nomlar bilan ko'rsatadi; bulutda null */
   clubName: string | null;

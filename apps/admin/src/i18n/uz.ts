@@ -716,9 +716,14 @@ export const uz = {
   'platform.hosting': 'Ish rejimi',
   'platform.hosting.ONLINE': 'Onlayn',
   'platform.hosting.OFFLINE': 'Oflayn',
+  'platform.hosting.GLAVNIY': 'Glavniy',
+  'platform.hostingHint.GLAVNIY':
+    'Internet uzilib turadigan klub: klubdagi glavniy kompyuterda ishlaydi, internet borida QR, hamyon va hisobot bulut bilan ishlaydi',
+  'platform.glavniy.none':
+    "Glavniy hali bog'lanmagan. Kod olib, uni klubdagi glavniy kompyuterda kiriting.",
   'platform.hostingHint.ONLINE': 'Internet bor klub: bulut serverda ishlaydi',
   'platform.hostingHint.OFFLINE':
-    "Internetsiz klub: klub ichidagi lokal serverda ishlaydi. Saqlagach, tahrirlash oynasida litsenziya kaliti beriladi",
+    'Internetsiz klub: klub ichidagi lokal serverda ishlaydi. Saqlagach, tahrirlash oynasida litsenziya kaliti beriladi',
   'platform.license': 'Oflayn litsenziya',
   'platform.licenseUntil': 'Amal qilish muddati',
   'platform.serverIdHint': "Klub paneli → Sozlamalar → Litsenziya bo'limida ko'rinadi",
@@ -726,7 +731,8 @@ export const uz = {
   'platform.copyLicense': 'Kalitni nusxalash',
 
   'license.title': 'Litsenziya',
-  'license.hint': "Server internetsiz ishlaydi. Muddatni uzaytirish uchun server kodini ClubPass'ga yuboring.",
+  'license.hint':
+    "Server internetsiz ishlaydi. Muddatni uzaytirish uchun server kodini ClubPass'ga yuboring.",
   'license.serverId': 'Server kodi',
   'license.key': 'Litsenziya kaliti',
   'license.install': 'Kalitni kiritish',
@@ -739,19 +745,25 @@ export const uz = {
   'license.expiring': 'Litsenziya muddati: {days} kun qoldi. Yangi kalit oling.',
 
   'glavniy.title': 'Glavniy kompyuter',
-  'glavniy.hint': 'Internet uzilib tursa ham klub ishlaydi: kompyuterlar klubdagi glavniyga ulanadi, hisobotlar shu yerga keladi.',
+  'glavniy.hint':
+    'Internet uzilib tursa ham klub ishlaydi: kompyuterlar klubdagi glavniyga ulanadi, hisobotlar shu yerga keladi.',
   'glavniy.linked': "Bog'langan",
+  'glavniy.online': 'QR va hamyon ishlayapti',
+  'glavniy.offline': "Hozir aloqa yo'q",
   'glavniy.lastSync': 'Oxirgi aloqa: {date}',
   'glavniy.neverSynced': 'Hali yozuv kelmagan',
   'glavniy.getCode': "Bog'lash kodini olish",
   'glavniy.replace': "Boshqa kompyuterga ko'chirish",
-  'glavniy.codeHint': 'Glavniy kompyuterdagi panelda «Bulutdagi klubni ulash»ni ochib, shu kodni kiriting. Kod 15 daqiqa amal qiladi.',
+  'glavniy.codeHint':
+    'Glavniy kompyuterdagi panelda «Bulutdagi klubni ulash»ni ochib, shu kodni kiriting. Kod 15 daqiqa amal qiladi.',
   'glavniy.unlink': 'Uzish',
   'glavniy.unlinked': 'Glavniy uzildi — klub yana shu yerdan boshqariladi',
-  'glavniy.unlinkText': "Klub yana shu paneldan boshqariladi. Glavniyda hali yuborilmagan yozuvlar bu yerga kelmaydi, kompyuterlarni ham qayta ulash kerak bo'ladi.",
+  'glavniy.unlinkText':
+    "Klub yana shu paneldan boshqariladi. Glavniyda hali yuborilmagan yozuvlar bu yerga kelmaydi, kompyuterlarni ham qayta ulash kerak bo'ladi.",
   'glavniy.banner': "Klub glavniy kompyuterdan boshqariladi. Bu yerda faqat ko'rish mumkin.",
   'cloudLink.title': 'Bulut bilan aloqa',
-  'cloudLink.hint': "Kassa va sessiyalar internet bo'lganda bulutga o'zi yuboriladi. Internet yo'q paytda navbatda turadi.",
+  'cloudLink.hint':
+    "Kassa va sessiyalar internet bo'lganda bulutga o'zi yuboriladi. Internet yo'q paytda navbatda turadi.",
   'cloudLink.registerTitle': 'Bulutdagi klubni ulash',
   'cloudLink.newClub': 'Yangi klub ochish',
   'cloudLink.code': "Bog'lash kodi",
@@ -765,7 +777,8 @@ export const uz = {
   'cloudLink.state.NONE': "Bog'lanmagan",
   'cloudLink.pending': 'Yuborilmagan yozuvlar: {count}',
   'cloudLink.noneText': "Bu klub shu kompyuterning o'zida ochilgan, bulutga yozuv yuborilmaydi.",
-  'cloudLink.revokedText': 'Klub bulutda uzilgan: yozuvlar shu yerda saqlanyapti, lekin yuborilmayapti. Davom ettirish uchun bulut panelidan yangi kod oling.',
+  'cloudLink.revokedText':
+    'Klub bulutda uzilgan: yozuvlar shu yerda saqlanyapti, lekin yuborilmayapti. Davom ettirish uchun bulut panelidan yangi kod oling.',
 
   'branches.title': 'Filiallar',
   'branches.subtitle': "Barcha klublaringiz bo'yicha bugungi ko'rsatkichlar",
@@ -1313,6 +1326,8 @@ export const uz = {
   'audit.group.glavniy.': 'Glavniy',
   'audit.action.glavniy.createCode': "Glavniyni bog'lash kodi olindi",
   'audit.action.glavniy.unlink': 'Glavniy uzildi',
+  'audit.action.customers.topupRejected':
+    "Kechikkan to'ldirish rad etildi: pul kassada, hamyonga tushmadi",
   'audit.action.cloudLink.relink': 'Bulutga qayta ulandi',
   'audit.group.staff.': 'Xodimlar',
   'audit.group.pcs.': 'Kompyuterlar',

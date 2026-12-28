@@ -93,7 +93,7 @@ public sealed record ShellView
     /// <summary>Server manzili (fon rasmi, ilovani yuklab olish QR'i, tezlik o'lchovi uchun)</summary>
     public string? ServerUrl { get; init; }
 
-    /// <summary>Internetsiz klub: qulf ekranida QR va ilova o'rniga darhol kod kiritish</summary>
+    /// <summary>Internetsiz klub: QR bo'lmasa qulf ekrani darhol kod so'raydi</summary>
     public bool Offline { get; init; }
 
     /// <summary>Ekran foni: tayyor fon kaliti, `asset:&lt;uuid&gt;` yoki https havola; null — neon</summary>

@@ -229,9 +229,10 @@ function LockScreen({
 }) {
   const [download, setDownload] = useState(false);
   const [codeOpen, setCodeMode] = useState(false);
-  // Internetsiz klub: QR va ilova yo'q, qulf ekrani darhol kod so'raydi
+  // Internetsiz klub: QR yo'q (yoki internet uzilib, muddati o'tgan) bo'lsa darhol kod so'raladi
   const offline = view.ready?.config.offline === true;
-  const codeMode = codeOpen || offline;
+  const noQr = offline && !(view.qr && Date.parse(view.qr.expiresAt) > now);
+  const codeMode = codeOpen || noQr;
   const qrImg = useQrImage(view.qr?.url);
   const appImg = useQrImage(DOWNLOAD_URL);
   const img = download ? appImg : qrImg;
@@ -274,7 +275,7 @@ function LockScreen({
             </div>
           </div>
         ) : codeMode ? (
-          <CodePad onSubmit={onCodeLogin} onBack={offline ? undefined : () => setCodeMode(false)} />
+          <CodePad onSubmit={onCodeLogin} onBack={noQr ? undefined : () => setCodeMode(false)} />
         ) : (
           <div className="flex flex-col items-center text-center">
             <div
@@ -304,19 +305,22 @@ function LockScreen({
                 {t('pcsim.ended')} · {tMaybe('sessions.reason.' + view.endedReason)}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => setDownload((v) => !v)}
-              className={cn(
-                'mt-7 flex items-center gap-2.5 rounded-2xl border px-5 py-3 text-base font-semibold transition-colors',
-                download
-                  ? 'border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/10'
-                  : 'border-fuchsia-400/50 text-fuchsia-200 hover:bg-fuchsia-400/10',
-              )}
-            >
-              {download ? <ArrowLeft className="h-5 w-5" /> : <Smartphone className="h-5 w-5" />}
-              {download ? t('pcsim.backToQr') : t('pcsim.downloadApp')}
-            </button>
+            {/* Glavniy manzili faqat klub tarmog'ida — telefon ilovani u yerdan ololmaydi */}
+            {!offline && (
+              <button
+                type="button"
+                onClick={() => setDownload((v) => !v)}
+                className={cn(
+                  'mt-7 flex items-center gap-2.5 rounded-2xl border px-5 py-3 text-base font-semibold transition-colors',
+                  download
+                    ? 'border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/10'
+                    : 'border-fuchsia-400/50 text-fuchsia-200 hover:bg-fuchsia-400/10',
+                )}
+              >
+                {download ? <ArrowLeft className="h-5 w-5" /> : <Smartphone className="h-5 w-5" />}
+                {download ? t('pcsim.backToQr') : t('pcsim.downloadApp')}
+              </button>
+            )}
             {!download && (
               <button
                 type="button"
@@ -414,14 +418,14 @@ function CodePad({
         </button>
       </form>
       {onBack && (
-      <button
-        type="button"
-        onClick={onBack}
-        className="mt-6 flex items-center gap-2 text-base text-white/60 hover:text-white"
-      >
-        <ArrowLeft className="h-5 w-5" />
-        {t('pcsim.codeBack')}
-      </button>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-6 flex items-center gap-2 text-base text-white/60 hover:text-white"
+        >
+          <ArrowLeft className="h-5 w-5" />
+          {t('pcsim.codeBack')}
+        </button>
       )}
     </div>
   );

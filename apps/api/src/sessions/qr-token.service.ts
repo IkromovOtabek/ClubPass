@@ -52,13 +52,17 @@ export class QrTokenService {
     private readonly clock: ClockService,
   ) {}
 
+  /** Glavniyda QR'ni bulut beradi (null — hozir internet yo'q) */
+  remote?: (pcId: string) => Promise<QrTokenPayload | null>;
+
   /** Internetsiz klubda Mini App yo'q — QR chiqarilmaydi (qulf ekrani kod so'raydi). */
   get enabled(): boolean {
-    return !this.config.get('OFFLINE_MODE', { infer: true });
+    return !this.config.get('OFFLINE_MODE', { infer: true }) || !!this.remote;
   }
 
   /** Yangi token beradi va PC'ning oldingi tokenini bekor qiladi. */
-  async issue(pcId: string): Promise<QrTokenPayload> {
+  async issue(pcId: string): Promise<QrTokenPayload | null> {
+    if (this.remote) return this.remote(pcId);
     const ttl = this.config.get('QR_TOKEN_TTL_SEC', { infer: true });
     const token = randomBytes(18).toString('base64url');
     const prev = await this.redis.get(pcKey(pcId));

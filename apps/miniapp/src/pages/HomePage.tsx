@@ -51,12 +51,17 @@ export function HomePage() {
             🎁 {t('wallet.bonus')}: <strong>{formatSum(me.data.bonusBalance)}</strong>
           </span>
         )}
+        {BigInt(me.data.held) > 0n && (
+          <span className="bonus-line">
+            {t('wallet.held')}: <strong>{formatSum(me.data.held)}</strong>
+          </span>
+        )}
       </Card>
 
       {session ? (
         <ActiveSession
           session={session}
-          balance={BigInt(me.data.balance) + BigInt(me.data.bonusBalance)}
+          balance={BigInt(me.data.balance) + BigInt(me.data.bonusBalance) + BigInt(me.data.held)}
         />
       ) : (
         <>

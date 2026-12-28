@@ -119,7 +119,10 @@ export const uz = {
     orCash: 'Klubga ruxsat berib, kassada naqd ham to‘ldirish mumkin.',
     history: 'Amallar tarixi',
     empty: 'Hozircha amallar yo‘q',
+    held: 'O‘yin uchun ushlab turilgan',
     types: {
+      HOLD: 'O‘yin uchun ushlab turildi',
+      HOLD_RELEASE: 'Ushlangan pul qaytdi',
       TOPUP: 'To‘ldirish',
       SESSION_CHARGE: 'O‘yin vaqti',
       REFUND: 'Qaytarildi',

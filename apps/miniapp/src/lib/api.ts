@@ -58,6 +58,8 @@ export interface Me {
   balance: string;
   /** Bonus (keshbek, promo, sovg'a) — avval shu sarflanadi */
   bonusBalance: string;
+  /** O'yin uchun ushlab turilgan, hali sarflanmagan pul */
+  held: string;
   birthDate: string | null;
 }
 

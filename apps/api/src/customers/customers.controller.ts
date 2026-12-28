@@ -35,6 +35,7 @@ import {
 import type { AdminPrincipal } from '../auth/auth.types';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
 import type { Env } from '../config/env';
+import { CloudRelayService } from '../glavniy/cloud-relay.service';
 import { CustomersService } from './customers.service';
 
 /** Kassir: mijozni telefon/Telegram ID/ism bo'yicha topish va naqd balans to'ldirish. */
@@ -44,6 +45,7 @@ export class CustomersController {
   constructor(
     private readonly customers: CustomersService,
     private readonly config: ConfigService<Env, true>,
+    private readonly relay: CloudRelayService,
   ) {}
 
   @Get()
@@ -53,6 +55,8 @@ export class CustomersController {
     @Param('clubId', ParseUUIDPipe) clubId: string,
     @Query(new ZodValidationPipe(customerSearchQuerySchema)) query: CustomerSearchQuery,
   ) {
+    // Glavniyda mijozlar bazasi yo'q — hamyon bulutda
+    if (this.relay.enabled) return this.relay.searchCustomers(query.q);
     return this.customers.search(clubId, query.q);
   }
 
@@ -63,6 +67,7 @@ export class CustomersController {
   @Get('consent-link')
   @AdminAuth(...ANY_STAFF)
   consentLink(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    if (this.relay.enabled) return { url: this.relay.consentUrl(clubId) };
     const bot = this.config.get('TELEGRAM_BOT_USERNAME', { infer: true });
     const app = this.config.get('TELEGRAM_MINIAPP_NAME', { infer: true });
     return { url: `https://t.me/${bot}/${app}?startapp=club_${clubId}` };
@@ -78,6 +83,9 @@ export class CustomersController {
     @CurrentAdmin() admin: AdminPrincipal,
     @Body(new ZodValidationPipe(cashTopupSchema)) body: CashTopupInput,
   ) {
+    if (this.relay.enabled) {
+      return this.relay.topup(clubId, userId, admin.userId, body.amount, body.requestId);
+    }
     return this.customers.cashTopup(clubId, userId, admin.userId, body.amount, body.requestId);
   }
 

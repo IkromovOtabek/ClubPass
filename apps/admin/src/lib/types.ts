@@ -94,7 +94,7 @@ export interface PlatformClub {
   trialEndsAt: string | null;
   contactPhone: string | null;
   platformNote: string | null;
-  hosting: 'ONLINE' | 'OFFLINE';
+  hosting: 'ONLINE' | 'OFFLINE' | 'GLAVNIY';
   localServerId: string | null;
   licenseExpiresAt: string | null;
   commissionBps: number;

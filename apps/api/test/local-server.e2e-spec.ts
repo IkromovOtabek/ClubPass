@@ -93,6 +93,7 @@ describe('Lokal server va oflayn litsenziya (e2e)', () => {
     expect(await status()).toEqual({
       offline: false,
       agentUrl: null,
+      cloudLinked: false,
       serverId: null,
       clubName: null,
       computerName: null,

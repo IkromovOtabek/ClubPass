@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Plus, Search, Settings2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ClubHostingValues } from '@clubpass/shared';
 import { api, errorText } from '@/lib/api';
 import { accessTone } from '@/lib/access';
 import { formatSum } from '@/lib/money';
@@ -12,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
 import { useToast } from '@/components/toast';
 import { WalletFinance } from './wallet-finance';
+import { HostingGlavniy } from './hosting-glavniy';
 import { HostingLicense } from './hosting-license';
 import { CreateClubDialog } from './create-club';
 import { formatDate } from '../format';
@@ -158,8 +160,8 @@ export default function PlatformPage() {
                       >
                         {c.name}
                       </Link>
-                      {c.hosting === 'OFFLINE' && (
-                        <Badge className="ml-2">{t('platform.hosting.OFFLINE')}</Badge>
+                      {c.hosting !== 'ONLINE' && (
+                        <Badge className="ml-2">{t(`platform.hosting.${c.hosting}`)}</Badge>
                       )}
                       <div className="text-muted-foreground text-xs">
                         {c.address ?? '—'} ·{' '}
@@ -336,7 +338,7 @@ function EditDialog({
             value={hosting}
             onChange={(e) => setHosting(e.target.value as PlatformClub['hosting'])}
           >
-            {(['ONLINE', 'OFFLINE'] as const).map((h) => (
+            {ClubHostingValues.map((h) => (
               <option key={h} value={h}>
                 {t(`platform.hosting.${h}`)}
               </option>
@@ -364,6 +366,7 @@ function EditDialog({
           <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
       </form>
+      {club.hosting === 'GLAVNIY' && <HostingGlavniy club={club} />}
       {club.hosting === 'OFFLINE' ? <HostingLicense club={club} /> : <WalletFinance club={club} />}
     </Dialog>
   );

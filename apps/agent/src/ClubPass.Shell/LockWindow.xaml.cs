@@ -30,6 +30,7 @@ public partial class LockWindow : Window
 
     /// <summary>"Kod bilan kirish" ekrani ochiq</summary>
     private bool _codeMode;
+    private bool _autoCode;
 
     /// <summary>Kod serverga yuborildi, javob kutilmoqda</summary>
     private bool _codeBusy;
@@ -136,15 +137,19 @@ public partial class LockWindow : Window
         EnrollPanel.Visibility = enrolling ? Visibility.Visible : Visibility.Collapsed;
         // Kod faqat oddiy qulfda (QR holati) qabul qilinadi
         var codeAllowed = serviceConnected && v.Connected && v.Mode == ShellMode.Locked;
-        if (!codeAllowed && (_codeMode || v.Offline)) CloseCode();
-        // Internetsiz klubda QR va ilova yo'q — kod oynasi doim ochiq
-        var showCode = v.Offline ? !maintenance && !enrolling : _codeMode;
+        // Internetsiz klub: QR yo'q bo'lsa kod oynasi o'zi ochiladi (glavniyda internet borida QR keladi)
+        var autoCode = v.Offline && v.QrUrl is null;
+        // Kod terilayotganda QR kelib qolsa — yozilgani yo'qolmasin
+        if (_autoCode && !autoCode && CodeBox.Text.Length > 0) _codeMode = true;
+        _autoCode = autoCode;
+        if (!codeAllowed && (_codeMode || autoCode)) CloseCode();
+        var showCode = autoCode ? !maintenance && !enrolling : _codeMode;
         var codeShown = showCode && CodePanel.Visibility != Visibility.Visible;
         QrPanel.Visibility = maintenance || enrolling || showCode ? Visibility.Collapsed : Visibility.Visible;
         CodePanel.Visibility = showCode ? Visibility.Visible : Visibility.Collapsed;
         CodeBox.IsEnabled = codeAllowed;
-        CodeBack.Visibility = v.Offline ? Visibility.Collapsed : Visibility.Visible;
-        if (v.Offline && codeShown) Dispatcher.BeginInvoke(() => CodeBox.Focus());
+        CodeBack.Visibility = autoCode ? Visibility.Collapsed : Visibility.Visible;
+        if (autoCode && codeShown) Dispatcher.BeginInvoke(() => CodeBox.Focus());
         CodeButton.Visibility = codeAllowed && !_download ? Visibility.Visible : Visibility.Collapsed;
         CodeButtonText.Text = Texts.Get("lock.codeLogin");
         CodeTitle.Text = Texts.Get("lock.codeTitle");
@@ -162,8 +167,9 @@ public partial class LockWindow : Window
         QrBox.Width = QrBox.Height = showNews && showBanners ? 200 : showNews || showBanners ? 260 : 300;
         if (enrolling) RenderEnrollment(v.Enrollment ?? new EnrollView());
 
-        // Ilovani yuklab olish QR'i server manzili bo'lsa ishlaydi (/app/download — telefon turiga qarab do'kon)
-        var downloadUrl = v.ServerUrl is { } s ? s.TrimEnd('/') + "/app/download" : null;
+        // Ilovani yuklab olish QR'i server manzili bo'lsa ishlaydi (/app/download — telefon turiga qarab do'kon);
+        // glavniy manzili telefonda ochilmaydi
+        var downloadUrl = v.ServerUrl is { } s && !v.Offline ? s.TrimEnd('/') + "/app/download" : null;
         if (downloadUrl is null) _download = false;
         DownloadButton.Visibility = downloadUrl is null ? Visibility.Collapsed : Visibility.Visible;
 
@@ -191,7 +197,7 @@ public partial class LockWindow : Window
 
         var ended = !_download && v.LastEndReason is { } r ? Texts.Maybe("lock.ended." + r) : null;
         EndedText.Text = ended ?? "";
-        if (v.Offline && ended is not null) CodeHint.Text = ended + "\n" + CodeHint.Text;
+        if (autoCode && ended is not null) CodeHint.Text = ended + "\n" + CodeHint.Text;
         EndedBadge.Visibility = ended is null ? Visibility.Collapsed : Visibility.Visible;
 
         StatusText.Text = "";
@@ -255,7 +261,7 @@ public partial class LockWindow : Window
 
     private void OnCodeBack(object sender, RoutedEventArgs e)
     {
-        if (_view.Offline)
+        if (_autoCode)
         {
             CodeBox.Text = "";
             return;

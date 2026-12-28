@@ -24,14 +24,14 @@ import {
   Spinner,
 } from '@/components/ui';
 import { BlockGrid } from '@/components/block-grid';
-import { useOffline } from '@/lib/local-server';
+import { useHasWallets, useOffline } from '@/lib/local-server';
 import { AccessCodesCard } from './access-codes';
 import { AdjustDialog, MovementDialog, ZReportDialog } from './cash-ops';
 
 export default function CashPage() {
   const { isManager } = useClub();
   const shift = useShift();
-  const offline = useOffline();
+  const wallets = useHasWallets();
   return (
     <>
       <PageHeader title={t('cash.title')} icon={Wallet} />
@@ -56,8 +56,8 @@ export default function CashPage() {
               </Card>
             ),
           },
-          // Mijoz hamyoni Mini App ruxsatini talab qiladi — internetsiz klubda yo'q
-          ...(offline
+          // Mijoz hamyoni bulutda — internetsiz klubda faqat glavniy bulutga bog'langan bo'lsa
+          ...(!wallets
             ? []
             : [
                 {
@@ -262,6 +262,8 @@ function CloseShiftDialog({ shift, onClose }: { shift: Shift; onClose: () => voi
 
 function TopupCard({ hasShift }: { hasShift: boolean }) {
   const { club, base, isManager } = useClub();
+  // Glavniyda qo'lda tuzatish yo'q: klub zaxirasi bulutda
+  const offline = useOffline();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Customer | null>(null);
@@ -402,7 +404,7 @@ function TopupCard({ hasShift }: { hasShift: boolean }) {
                 {t('topup.submit')}
               </Button>
             </div>
-            {isManager && (
+            {isManager && !offline && (
               <Button variant="ghost" size="sm" onClick={() => setAdjusting(true)}>
                 {t('adjust.title')}
               </Button>

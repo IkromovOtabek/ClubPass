@@ -74,6 +74,7 @@ export class LocalService implements OnModuleInit, OnModuleDestroy {
       return {
         offline: false,
         agentUrl: null,
+        cloudLinked: false,
         serverId: null,
         clubName: null,
         computerName: null,
@@ -81,6 +82,10 @@ export class LocalService implements OnModuleInit, OnModuleDestroy {
       };
     }
     const { state, payload } = this.license();
+    const cloud = await this.prisma.cloudLink.findUnique({
+      where: { id: 1 },
+      select: { revokedAt: true },
+    });
     const club = await this.prisma.club.findFirst({
       orderBy: { createdAt: 'asc' },
       select: { name: true },
@@ -88,6 +93,7 @@ export class LocalService implements OnModuleInit, OnModuleDestroy {
     return {
       offline: true,
       agentUrl: this.config.get('LOCAL_SERVER_URL', { infer: true }) ?? null,
+      cloudLinked: cloud !== null && cloud.revokedAt === null,
       serverId: this.state.serverId,
       clubName: club?.name ?? null,
       computerName: hostname(),

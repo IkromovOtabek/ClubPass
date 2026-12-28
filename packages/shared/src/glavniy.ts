@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { discountTiersSchema } from './pricing';
+import { cashTopupSchema, customerSearchQuerySchema } from './schemas';
 
 /**
  * Glavniy (klubdagi server) ↔ bulut. Glavniy — klub ma'lumotining egasi: bog'langanda bulutdan sozlamalarni
@@ -58,6 +60,24 @@ export const glavniyClaimResultSchema = z.object({
 });
 export type GlavniyClaimResult = z.infer<typeof glavniyClaimResultSchema>;
 
+/** Tiyin, raqamli satr */
+const tiyin = z.string().regex(/^\d{1,15}$/);
+
+/** Hamyon sessiyasining joriy holati (o'zgarish emas — shuning uchun takror yuborish xavfsiz) */
+export const holdStateSchema = z.object({
+  sessionId: z.uuid(),
+  ended: z.boolean(),
+  /** O'yin vaqti uchun sarflangani: asosiy va bonus hisobdan */
+  main: tiyin,
+  bonus: tiyin,
+  pricePerMinute: tiyin,
+  /** Bar buyurtmalari; bekor qilingani 0 */
+  orders: z
+    .array(z.object({ id: z.uuid(), main: tiyin, bonus: tiyin, delivered: z.boolean() }))
+    .max(500),
+});
+export type HoldState = z.infer<typeof holdStateSchema>;
+
 export const syncPushSchema = z.object({
   /** O'suvchi raqam: bulut kichik yoki teng raqamni qabul qilmaydi */
   batch: z.number().int().positive(),
@@ -71,10 +91,92 @@ export const syncPushSchema = z.object({
     )
     .max(40),
   licenseUntil: z.iso.datetime().nullable(),
+  holds: z.array(holdStateSchema).max(SYNC_MAX_ROWS).optional(),
 });
 export type SyncPushInput = z.infer<typeof syncPushSchema>;
 
-export const syncPushResultSchema = z.object({ license: z.string().nullable() });
+export const syncPushResultSchema = z.object({
+  license: z.string().nullable(),
+  /** Ochiq hamyon sessiyalari uchun bulutda hozirgacha JAMI ushlangan pul (takror kelsa zararsiz) */
+  holds: z.array(z.object({ sessionId: z.uuid(), main: tiyin, bonus: tiyin })).optional(),
+});
+
+// ---------------------------------------------------------------- Hamyon va QR
+
+/** Hamyon sessiyasi uchun oldindan ushlab turiladigan vaqt; internet uzilsa o'yin shungacha davom etadi */
+export const HOLD_MINUTES = 180;
+/** Ushlangani shundan kam qolsa va internet bo'lsa — yana to'ldiriladi */
+export const HOLD_REFILL_MINUTES = 120;
+/** Glavniy shuncha soat jim tursa, ushlangan pul oxirgi ma'lum holat bo'yicha hisob-kitob qilinadi */
+export const HOLD_EXPIRE_HOURS = 72;
+/** Buyruq so'rovi (long poll) bulutda shuncha kutadi */
+export const POLL_WAIT_MS = 25_000;
+
+const commandBase = { id: z.uuid() };
+/** Bulut → glavniy buyruqlari */
+export const glavniyCommandSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...commandBase,
+    type: z.literal('start'),
+    sessionId: z.uuid(),
+    pcId: z.uuid(),
+    packageId: z.uuid().nullable(),
+    user: z.object({ id: z.uuid(), firstName: z.string().nullable() }),
+    discountPct: z.number().int().min(0).max(100),
+    main: tiyin,
+    bonus: tiyin,
+  }),
+  z.object({ ...commandBase, type: z.literal('end'), sessionId: z.uuid() }),
+  /** Natijasi noma'lum qolgan `start`: sessiya glavniyda bormi */
+  z.object({ ...commandBase, type: z.literal('check'), sessionId: z.uuid() }),
+  /** Ekrandagi QR skanerlandi — yangisi kerak */
+  z.object({ ...commandBase, type: z.literal('qr'), pcId: z.uuid() }),
+]);
+export type GlavniyCommand = z.infer<typeof glavniyCommandSchema>;
+
+export const glavniyCommandResultSchema = z.object({
+  id: z.uuid(),
+  ok: z.boolean(),
+  status: z.number().int().min(400).max(599).optional(),
+  message: z.string().max(500).optional(),
+});
+export type GlavniyCommandResult = z.infer<typeof glavniyCommandResultSchema>;
+
+export const glavniyPollSchema = z.object({
+  results: z.array(glavniyCommandResultSchema).max(100),
+  /** Mijozga ta'sir qiladigan klub sozlamalari (glavniyda o'zgaradi) */
+  club: z.object({
+    discountTiers: discountTiersSchema.nullable(),
+    cashbackBps: z.number().int().min(0).max(10_000),
+  }),
+});
+export type GlavniyPollInput = z.infer<typeof glavniyPollSchema>;
+
+export const glavniyPollResultSchema = z.object({
+  commands: z.array(glavniyCommandSchema),
+  /** Mini App havolasi: https://t.me/<bot>/<app> */
+  miniAppUrl: z.string(),
+});
+
+export const glavniyQrSchema = z.object({ pcId: z.uuid() });
+export const glavniyCustomersSchema = customerSearchQuerySchema;
+export const glavniyCustomerSchema = z.object({
+  id: z.uuid(),
+  firstName: z.string().nullable(),
+  phone: z.string().nullable(),
+  telegramId: z.string().nullable(),
+  balance: tiyin,
+  bonusBalance: tiyin,
+});
+
+/** Kassada naqd to'ldirish: pul glavniydagi smenada, hamyon bulutda */
+export const glavniyTopupSchema = cashTopupSchema.extend({
+  userId: z.uuid(),
+  staffId: z.uuid(),
+  shiftId: z.uuid(),
+});
+export type GlavniyTopupInput = z.infer<typeof glavniyTopupSchema>;
+export const glavniyTopupResultSchema = z.object({ customer: glavniyCustomerSchema });
 
 /** Bulut panelidagi holat */
 export interface GlavniyStatus {
@@ -82,6 +184,8 @@ export interface GlavniyStatus {
   computerName: string | null;
   linkedAt: string | null;
   lastSyncAt: string | null;
+  /** Hozir aloqada: QR va hamyon ishlaydi */
+  online: boolean;
 }
 
 /** Glavniy panelidagi holat */
@@ -92,6 +196,8 @@ export interface CloudLinkStatus {
   url: string | null;
   lastSyncAt: string | null;
   lastError: string | null;
+  /** Hozir bulut bilan aloqada: QR va hamyon ishlaydi */
+  online: boolean;
   /** Yuborilishini kutayotgan yozuvlar */
   pending: number;
 }

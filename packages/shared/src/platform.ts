@@ -58,8 +58,8 @@ export const registerClubSchema = z.object({
 export type RegisterClubInput = z.infer<typeof registerClubSchema>;
 
 /** Super admin klub egasini (login/parol) va uning klubini qo'lda qo'shadi */
-/** ONLINE — bulutda, OFFLINE — klub ichidagi lokal serverda (internetsiz) */
-export const ClubHostingValues = ['ONLINE', 'OFFLINE'] as const;
+/** ONLINE — bulutda, OFFLINE — klub ichidagi lokal serverda (internetsiz), GLAVNIY — lokal server bulut bilan bog'langan */
+export const ClubHostingValues = ['ONLINE', 'OFFLINE', 'GLAVNIY'] as const;
 export type ClubHostingValue = (typeof ClubHostingValues)[number];
 
 export const createPlatformClubSchema = registerClubSchema.extend({

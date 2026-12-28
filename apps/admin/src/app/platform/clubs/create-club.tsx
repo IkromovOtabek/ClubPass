@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ClubHostingValues } from '@clubpass/shared';
 import { api, ApiError, errorText } from '@/lib/api';
 import type { PlatformClub } from '@/lib/types';
 import { t } from '@/i18n';
@@ -17,7 +18,7 @@ const EMPTY = {
   password: '',
   status: 'TRIAL' as 'TRIAL' | 'ACTIVE',
   trialDays: '7',
-  hosting: 'ONLINE' as 'ONLINE' | 'OFFLINE',
+  hosting: 'ONLINE' as PlatformClub['hosting'],
 };
 
 /** Super admin: yangi klub egasi (login/parol) va uning klubi. */
@@ -129,7 +130,7 @@ export function CreateClubDialog({ onClose }: { onClose: () => void }) {
         </div>
         <Field label={t('platform.hosting')} hint={t(`platform.hostingHint.${form.hosting}`)}>
           <Select value={form.hosting} onChange={set('hosting')}>
-            {(['ONLINE', 'OFFLINE'] as const).map((h) => (
+            {ClubHostingValues.map((h) => (
               <option key={h} value={h}>
                 {t(`platform.hosting.${h}`)}
               </option>

@@ -11,7 +11,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BookingStatus, ClubStatus, PcStatus, Prisma, SessionStatus } from '@prisma/client';
+import {
+  BookingStatus,
+  ClubHosting,
+  ClubStatus,
+  PcStatus,
+  Prisma,
+  SessionStatus,
+} from '@prisma/client';
 import type Redis from 'ioredis';
 import {
   clubAccessState,
@@ -29,6 +36,7 @@ import { ClockService, REDIS } from '../infra/infra.module';
 import { LicenseIssuer } from '../local/license-issuer';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { RemoteSessionsService } from './remote-sessions.service';
 import { readRows, SYNC_TABLES, writeRows, type Row, type SyncTable } from './sync-tables';
 
 const DAY_MS = 86_400_000;
@@ -57,6 +65,7 @@ export class GlavniyService {
     private readonly clock: ClockService,
     private readonly licenses: LicenseIssuer,
     private readonly realtime: RealtimeService,
+    private readonly remote: RemoteSessionsService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
@@ -74,7 +83,25 @@ export class GlavniyService {
       computerName: l?.computerName ?? null,
       linkedAt: l?.linkedAt.toISOString() ?? null,
       lastSyncAt: l?.lastSyncAt?.toISOString() ?? null,
+      online: l !== null && this.remote.isOnline(clubId),
     };
+  }
+
+  /** Glavniyning so'rovi qaysi klubniki (maxfiy kalit bo'yicha) */
+  async authenticate(secret: string | undefined): Promise<string> {
+    this.assertCloud();
+    if (!secret) throw unlinked();
+    const l = await this.prisma.glavniyLink.findUnique({
+      where: { secretHash: sha256(secret) },
+      select: { clubId: true },
+    });
+    if (!l) throw unlinked();
+    return l.clubId;
+  }
+
+  async assertPc(clubId: string, pcId: string): Promise<void> {
+    const n = await this.prisma.pc.count({ where: { id: pcId, clubId, archivedAt: null } });
+    if (n === 0) throw new NotFoundException('Kompyuter topilmadi');
   }
 
   async createCode(clubId: string): Promise<{ code: string; expiresAt: Date }> {
@@ -161,7 +188,10 @@ export class GlavniyService {
           create: { clubId, ...link },
           update: link,
         });
-        await tx.club.update({ where: { id: clubId }, data: { glavniyLinkedAt: now } });
+        await tx.club.update({
+          where: { id: clubId },
+          data: { glavniyLinkedAt: now, hosting: ClubHosting.GLAVNIY },
+        });
         return {
           clubName: club.name,
           tables: input.clubId ? [] : await this.snapshot(tx, clubId, now),
@@ -223,6 +253,7 @@ export class GlavniyService {
               new Date(now.getTime() + trialDays * DAY_MS),
             // 2FA sirlari bulutdan chiqmaydi — glavniyda majburiy bo'lsa hech kim kira olmasdi
             require2fa: false,
+            hosting: ClubHosting.OFFLINE,
             walletFundingBalance: 0,
             isListed: false,
           },
@@ -274,7 +305,7 @@ export class GlavniyService {
     this.assertCloud();
     if (!secret) throw unlinked();
     const now = this.clock.now();
-    const link = await this.prisma.$transaction(
+    const { link, outcome, holds } = await this.prisma.$transaction(
       async (tx) => {
         const [l] = await tx.$queryRaw<
           {
@@ -283,9 +314,12 @@ export class GlavniyService {
             lastBatch: number;
             userIds: string[];
             ownerId: string;
+            status: ClubStatus;
+            trialEndsAt: Date | null;
           }[]
         >`
-          SELECT l."clubId", l."serverId", l."lastBatch", l."userIds"::text[] AS "userIds", c."ownerId"
+          SELECT l."clubId", l."serverId", l."lastBatch", l."userIds"::text[] AS "userIds", c."ownerId",
+            c."status", c."trialEndsAt"
           FROM "GlavniyLink" l JOIN "Club" c ON c."id" = l."clubId"
           WHERE l."secretHash" = ${sha256(secret)} FOR UPDATE OF l`;
         if (!l) throw unlinked();
@@ -308,23 +342,37 @@ export class GlavniyService {
           },
           data: { archivedAt: now },
         });
+        // Hamyon sessiyalari: egasi — bulutda pul ushlangan mijoz
+        const owners = await this.remote.owners(tx, l.clubId, [
+          ...(changes.get('Session')?.rows ?? []).map((r) => String(r.id)),
+          ...(changes.get('Order')?.rows ?? []).flatMap((r) =>
+            r.sessionId ? [String(r.sessionId)] : [],
+          ),
+        ]);
         for (const t of SYNC_TABLES) {
           const rows = changes.get(t.table)?.rows ?? [];
-          if (rows.length) await this.applyRows(tx, t, l.clubId, l.ownerId, users, rows);
+          if (rows.length) await this.applyRows(tx, t, l.clubId, l.ownerId, users, owners, rows);
         }
         for (const t of [...SYNC_TABLES].reverse()) {
           if (t.onDelete)
             await this.applyDeletes(tx, t, l.clubId, changes.get(t.table)?.deleted ?? []);
         }
+        const applied = await this.remote.applyStates(
+          tx,
+          l.clubId,
+          input.holds ?? [],
+          isClubUsable(clubAccessState(l, now)),
+        );
         await tx.glavniyLink.update({
           where: { clubId: l.clubId },
           data: { lastBatch: input.batch, lastSyncAt: now, userIds: [...users] },
         });
-        return l;
+        return { link: l, ...applied };
       },
       { timeout: 60_000 },
     );
-    return { license: await this.license(link.clubId, link.serverId, input.licenseUntil) };
+    await this.remote.afterPush(outcome);
+    return { license: await this.license(link.clubId, link.serverId, input.licenseUntil), holds };
   }
 
   /**
@@ -376,6 +424,7 @@ export class GlavniyService {
     clubId: string,
     ownerId: string,
     users: Set<string>,
+    owners: Map<string, string>,
     input: Row[],
   ): Promise<void> {
     const rows = input.map((r) => {
@@ -384,6 +433,12 @@ export class GlavniyService {
         if (row[col] == null || !users.has(String(row[col]))) {
           row[col] = kind === 'required' ? ownerId : null;
         }
+      }
+      const customer = owners.get(String(t.table === 'Session' ? r.id : r.sessionId));
+      if (customer && t.table === 'Session') {
+        Object.assign(row, { userId: customer, payMode: 'WALLET', openedById: null });
+      } else if (customer && t.table === 'Order') {
+        row.userId = customer;
       }
       return row;
     });
@@ -451,10 +506,26 @@ export class GlavniyService {
           AS n("id" uuid, "comboId" uuid, "itemId" uuid)
         WHERE c."comboId" = n."comboId" AND c."itemId" = n."itemId" AND c."id" <> n."id"`;
     } else if (table === 'Session') {
+      // Mijoz (pul hisob-kitobi majburan yopilgach) boshqa klubda o'ynayotgan bo'lsa — nusxa yopiq yoziladi
+      const active = rows.filter((r) => r.status === 'ACTIVE' && r.userId);
+      const elsewhere = await tx.session.findMany({
+        where: {
+          status: SessionStatus.ACTIVE,
+          clubId: { not: clubId },
+          userId: { in: active.map((r) => String(r.userId)) },
+        },
+        select: { userId: true },
+      });
+      for (const r of active) {
+        if (elsewhere.some((s) => s.userId === r.userId)) {
+          Object.assign(r, { status: 'ENDED', endedAt: r.paidUntil });
+        }
+      }
       await tx.$executeRaw`
         UPDATE "Session" s SET "status" = 'ENDED', "endedAt" = COALESCE(s."endedAt", s."paidUntil")
-        FROM jsonb_to_recordset(${json}::jsonb) AS n("id" uuid, "pcId" uuid, "status" text)
-        WHERE n."status" = 'ACTIVE' AND s."pcId" = n."pcId" AND s."status" = 'ACTIVE' AND s."id" <> n."id"`;
+        FROM jsonb_to_recordset(${json}::jsonb) AS n("id" uuid, "pcId" uuid, "userId" uuid, "status" text)
+        WHERE n."status" = 'ACTIVE' AND s."status" = 'ACTIVE' AND s."id" <> n."id"
+          AND (s."pcId" = n."pcId" OR (s."userId" = n."userId" AND s."clubId" = ${clubId}::uuid))`;
     } else if (table === 'CashShift') {
       await tx.$executeRaw`
         UPDATE "CashShift" s SET "closedAt" = n."openedAt"
@@ -499,13 +570,17 @@ export class GlavniyService {
       const { count } = await tx.glavniyLink.deleteMany({ where: { clubId } });
       if (!count) throw new NotFoundException("Klub glavniyga bog'lanmagan");
       await this.closeMirrored(tx, clubId);
-      await tx.club.update({ where: { id: clubId }, data: { glavniyLinkedAt: null } });
+      await tx.club.update({
+        where: { id: clubId },
+        data: { glavniyLinkedAt: null, hosting: ClubHosting.ONLINE },
+      });
     });
     return this.status(clubId);
   }
 
   /** Glavniyning ochiq sessiyalari bulutda yopiladi — hisoblangan summaga tegilmaydi, billing ularni davom ettirmasin. */
   private async closeMirrored(tx: Prisma.TransactionClient, clubId: string): Promise<void> {
+    await this.remote.settleClub(tx, clubId);
     await tx.$executeRaw`
       UPDATE "Session" SET "status" = 'ENDED', "endReason" = ${SessionEndReason.Admin},
         "endedAt" = LEAST("paidUntil", ${this.clock.now()}::timestamptz AT TIME ZONE 'UTC')

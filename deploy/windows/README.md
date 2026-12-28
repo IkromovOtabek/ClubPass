@@ -30,6 +30,12 @@ Boshqa kompyuterdan panel: `https://<glavniy IP>`; brauzer ogohlantirmasligi uch
 Shundan keyin klub faqat glavniydan boshqariladi, bulut panelida ko'rish mumkin. Sessiya, buyurtma, smena, kassa va ombor
 yozuvlari internet bo'lganda o'zi ketadi, bo'lmasa navbatda turadi (Sozlamalar → «Bulut bilan aloqa»). Routerda port ochish
 kerak emas. Glavniyda o'zgartirilgan xodim paroli bulutga o'tmaydi. Glavniyning o'zida ochilgan klubni ulab bo'lmaydi.
+
+Ulangan glavniyda internet bor paytda QR va hamyon ham ishlaydi. Mijoz QR'ni skanerlaganda hamyonidan 3 soatgacha o'yin puli
+ushlab turiladi, qolgani o'yin tugagach qaytadi. O'yin paytida internet uzilsa mijoz ushlangan pul tugaguncha o'ynaydi, hisob
+internet kelganda yoziladi. Internet yo'q paytda ekranda QR o'rniga kassir beradigan 6 xonali kod so'raladi. Kassada mijoz
+hamyonini naqd to'ldirish uchun ham internet kerak.
+
 Kompyuter almashsa: bulutdan yangi kod olib, yangi glavniyga kiriting — eskisi o'zi to'xtaydi (undagi yuborilmagan yozuvlar
 bulutga bormaydi, shuning uchun avval navbat bo'shaganini tekshiring).
 

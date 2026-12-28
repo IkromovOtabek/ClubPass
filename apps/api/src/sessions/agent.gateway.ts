@@ -487,13 +487,7 @@ export class AgentGateway
 
   private async rotateIdleQr(): Promise<void> {
     try {
-      const online = this.realtime.onlinePcIds();
-      if (online.length === 0) return;
-      const idle = await this.prisma.pc.findMany({
-        where: { id: { in: online }, status: PcStatus.IDLE },
-        select: { id: true },
-      });
-      for (const pc of idle) await this.sessions.reissueQr(pc.id);
+      await this.sessions.rotateIdleQr();
     } catch (err) {
       // Baza/Redis vaqtincha ishlamasa — keyingi aylanishda qayta urinadi
       this.logger.warn('QR yangilanmadi: ' + (err as Error).message);

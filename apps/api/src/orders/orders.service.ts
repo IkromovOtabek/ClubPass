@@ -4,12 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
+  LedgerAccount,
   LedgerType,
   OrderPayMethod,
   OrderStatus,
   SessionPayMode,
   SessionStatus,
+  type Order,
   type Prisma,
   type Session,
 } from '@prisma/client';
@@ -23,6 +26,7 @@ import {
   type StaffOrderCreateInput,
 } from '@clubpass/shared';
 import { randomUUID } from 'node:crypto';
+import type { Env } from '../config/env';
 import { ShiftsService } from '../cash/shifts.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { InventoryService } from '../catalog/inventory.service';
@@ -55,6 +59,7 @@ export class OrdersService {
     private readonly loyalty: LoyaltyService,
     private readonly inventory: InventoryService,
     private readonly catalog: CatalogService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /** Agentdan: faqat shu PC'dagi faol sessiya davomida. */
@@ -275,6 +280,7 @@ export class OrdersService {
           'order:' + orderId + ':refund',
           tx,
         );
+        await this.returnToHold(tx, o, wallet.id);
       }
       return current?.status !== OrderStatus.DELIVERED && this.inventory.release(tx, orderId);
     });
@@ -282,6 +288,27 @@ export class OrdersService {
       const o = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
       this.catalog.changed(o.clubId);
     }
+  }
+
+  /**
+   * Glavniyda mahalliy hamyon — faqat shu sessiyaga ajratilgan cho'ntak. Sessiya tugagan bo'lsa pul
+   * unda qolmaydi: mijozga bulutdagi hamyonda qaytadi (holat sinxronda ketadi).
+   */
+  private async returnToHold(tx: Prisma.TransactionClient, o: Order, walletId: string) {
+    if (!o.sessionId || !this.config.get('OFFLINE_MODE', { infer: true })) return;
+    const session = await tx.session.findUnique({ where: { id: o.sessionId } });
+    if (session?.status === SessionStatus.ACTIVE) return;
+    const key = 'order:' + o.id + ':refund';
+    const back = await tx.ledgerEntry.findMany({
+      where: { walletId, idempotencyKey: { in: [key, key + ':bonus'] } },
+    });
+    const sum = (account: LedgerAccount) =>
+      back.filter((e) => e.account === account).reduce((s, e) => s + e.amount, 0n);
+    await this.wallets.applySplit(
+      { walletId, clubId: o.clubId, type: LedgerType.HOLD, refId: o.sessionId, idempotencyKey: key + ':hold' },
+      { main: -sum(LedgerAccount.MAIN), bonus: -sum(LedgerAccount.BONUS) },
+      tx,
+    );
   }
 
   private async transition(

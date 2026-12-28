@@ -11,7 +11,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma, type CloudLink } from '@prisma/client';
+import { LedgerType, OrderStatus, Prisma, SessionStatus, type CloudLink } from '@prisma/client';
 import {
   glavniyAssetSchema,
   glavniyClaimResultSchema,
@@ -19,6 +19,7 @@ import {
   syncPushResultSchema,
   type CloudLinkStatus,
   type GlavniyAsset,
+  type HoldState,
   type LinkCloudInput,
   type SyncPushInput,
 } from '@clubpass/shared';
@@ -28,6 +29,7 @@ import { ClockService } from '../infra/infra.module';
 import { LocalService } from '../local/local.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { WalletService } from '../wallet/wallet.service';
 import { pkOf, readRows, SYNC_ORDER, writeRows } from './sync-tables';
 
 const TICK_MS = 15_000;
@@ -37,12 +39,24 @@ const HEARTBEAT_MS = 5 * 60_000;
 const BATCH_ROWS = 100;
 /** Bulutdan yuklab olishda ruxsat etilgan jadvallar */
 const IMPORT_TABLES = new Set([
-  'User', 'Club', 'Staff', 'Zone', 'Tariff', 'Package', 'Pc', 'MenuCategory', 'MenuItem',
-  'ComboComponent', 'Game', 'PcBanner', 'ClubNews', 'BlockedApp',
+  'User',
+  'Club',
+  'Staff',
+  'Zone',
+  'Tariff',
+  'Package',
+  'Pc',
+  'MenuCategory',
+  'MenuItem',
+  'ComboComponent',
+  'Game',
+  'PcBanner',
+  'ClubNews',
+  'BlockedApp',
 ]);
 
 /** Bulut javobi: `code` — server xato kodi; status 0 — ulanib bo'lmadi */
-class CloudError extends Error {
+export class CloudError extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -66,7 +80,11 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
     private readonly clock: ClockService,
     private readonly local: LocalService,
     private readonly realtime: RealtimeService,
+    private readonly wallets: WalletService,
   ) {}
+
+  /** Buyruq kanali holati (CloudRelayService yangilaydi) */
+  online = false;
 
   onModuleInit(): void {
     if (!this.offline || !this.config.get('BILLING_WORKER_ENABLED', { infer: true })) return;
@@ -94,6 +112,7 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
       url: link?.url ?? null,
       lastSyncAt: link?.lastSyncAt?.toISOString() ?? null,
       lastError: link?.lastError ?? null,
+      online: this.online,
       pending,
     };
   }
@@ -110,7 +129,10 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
       glavniyClaimResultSchema,
     ).catch((e: unknown) => {
       if (e instanceof CloudError && e.status >= 400 && e.status < 500) {
-        throw new HttpException({ message: e.message, code: e.body.code }, e.status === 401 ? 400 : e.status);
+        throw new HttpException(
+          { message: e.message, code: e.body.code },
+          e.status === 401 ? 400 : e.status,
+        );
       }
       throw new BadGatewayException((e as Error).message);
     });
@@ -204,11 +226,30 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
     throw new BadGatewayException("Bulutga ulanib bo'lmadi: internetni tekshiring");
   }
 
+  /** Bog'langan bulutga so'rov; bog'lanmagan bo'lsa CloudError(0). */
+  async request<T>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+    opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+  ): Promise<T> {
+    const link = await this.prisma.cloudLink.findUnique({ where: { id: 1 } });
+    if (!link || link.revokedAt) throw new CloudError(0, "Klub bulutga bog'lanmagan");
+    return this.call(
+      link.url + path,
+      body,
+      schema,
+      { 'x-glavniy-secret': this.decrypt(link.secret) },
+      opts,
+    );
+  }
+
   private async call<T>(
     url: string,
     body: unknown,
     schema: z.ZodType<T>,
     headers: Record<string, string> = {},
+    opts: { timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<T> {
     let res: Response;
     let text: string;
@@ -218,7 +259,10 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
         headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
+          ...(opts.signal ? [opts.signal] : []),
+        ]),
       });
       text = await res.text();
     } catch {
@@ -286,11 +330,12 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async pushBatch(link: CloudLink): Promise<number> {
-    const { batch, entries, changes } = await this.readBatch();
+    const { batch, entries, changes, holds } = await this.readBatch();
     const license = (await this.local.status()).license;
     const body: SyncPushInput = {
       batch,
       changes,
+      holds,
       licenseUntil: license?.state === 'VALID' ? license.expiresAt : null,
     };
     const res = await this.call(link.url + '/glavniy/sync', body, syncPushResultSchema, {
@@ -311,7 +356,86 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
       }),
     ]);
     await this.installLicense(res.license);
+    for (const h of res.holds ?? []) await this.growHold(h);
     return entries.length;
+  }
+
+  /** Bulut yana pul ushladi: farqi sessiya cho'ntagiga qo'shiladi (jami summa keladi — takror zararsiz). */
+  private async growHold(total: { sessionId: string; main: string; bonus: string }): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "WalletHold" WHERE "id" = ${total.sessionId}::uuid FOR UPDATE`;
+      const h = await tx.walletHold.findUnique({ where: { id: total.sessionId } });
+      const session = await tx.session.findUnique({ where: { id: total.sessionId } });
+      if (!h || session?.status !== SessionStatus.ACTIVE) return;
+      const main = BigInt(total.main) - h.main;
+      const bonus = BigInt(total.bonus) - h.bonus;
+      if (main < 0n || bonus < 0n || main + bonus === 0n) return;
+      const parts = h.parts + 1;
+      await this.wallets.applySplit(
+        {
+          walletId: h.walletId,
+          clubId: h.clubId,
+          type: LedgerType.HOLD,
+          refId: h.id,
+          idempotencyKey: `hold:${h.id}:${parts}`,
+        },
+        { main, bonus },
+        tx,
+      );
+      await tx.walletHold.update({
+        where: { id: h.id },
+        data: { main: h.main + main, bonus: h.bonus + bonus, parts },
+      });
+    });
+  }
+
+  /** Hamyon sessiyalarining to'liq holati: shu to'plamdagi sessiya va buyurtmalarga tegishlilari */
+  private async readHolds(
+    tx: Prisma.TransactionClient,
+    changes: SyncPushInput['changes'],
+  ): Promise<HoldState[]> {
+    const rows = (table: string) => changes.find((c) => c.table === table)?.rows ?? [];
+    const ids = [
+      ...rows('Session').map((r) => String(r.id)),
+      ...rows('Order').flatMap((r) => (r.sessionId ? [String(r.sessionId)] : [])),
+    ];
+    if (ids.length === 0) return [];
+    const holds = await tx.walletHold.findMany({ where: { id: { in: ids } } });
+    const states: HoldState[] = [];
+    for (const h of holds) {
+      const session = await tx.session.findUnique({
+        where: { id: h.id },
+        include: { orders: { where: { payMethod: 'WALLET' }, select: { id: true, status: true } } },
+      });
+      if (!session) continue;
+      const refs = [h.id, ...session.orders.map((o) => o.id)];
+      const sums = await tx.ledgerEntry.groupBy({
+        by: ['refId', 'account'],
+        where: {
+          walletId: h.walletId,
+          refId: { in: refs },
+          type: { in: [LedgerType.SESSION_CHARGE, LedgerType.ORDER_CHARGE, LedgerType.REFUND] },
+        },
+        _sum: { amount: true },
+      });
+      const net = (refId: string, account: string) =>
+        (-(
+          sums.find((s) => s.refId === refId && s.account === account)?._sum.amount ?? 0n
+        )).toString();
+      const part = (refId: string) => ({ main: net(refId, 'MAIN'), bonus: net(refId, 'BONUS') });
+      states.push({
+        sessionId: h.id,
+        ended: session.status !== SessionStatus.ACTIVE,
+        ...part(h.id),
+        pricePerMinute: session.pricePerMinute.toString(),
+        orders: session.orders.map((o) => ({
+          id: o.id,
+          ...part(o.id),
+          delivered: o.status === OrderStatus.DELIVERED,
+        })),
+      });
+    }
+    return states;
   }
 
   /**
@@ -350,7 +474,7 @@ export class CloudLinkService implements OnModuleInit, OnModuleDestroy {
           data: { lastBatch: { increment: 1 } },
         });
         const entries = picked.map(({ table, rowId, seq }) => ({ table, rowId, seq }));
-        return { batch: lastBatch, entries, changes };
+        return { batch: lastBatch, entries, changes, holds: await this.readHolds(tx, changes) };
       },
       { isolationLevel: 'RepeatableRead', timeout: 30_000 },
     );

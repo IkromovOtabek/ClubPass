@@ -41,6 +41,7 @@ public sealed class AgentCore
     private bool _paused;
     private DateTimeOffset? _paidUntil;
     private DateTimeOffset? _startedAt;
+    private DateTimeOffset? _qrExpiresAt;
     private static readonly TimeSpan LeaseRenewalGrace = TimeSpan.FromSeconds(15);
     /// <summary>
     /// paidUntil o'tgani uchun lokal yopilgan sessiya: server kechikib (uzilish, kech tick) imzolangan
@@ -198,6 +199,7 @@ public sealed class AgentCore
     public void OnQrToken(QrTokenPayload p) => Mutate(() =>
     {
         if (_view.SessionId is not null || _paused) return;
+        _qrExpiresAt = p.ExpiresAt;
         if (_view.QrUrl == p.Url) return;
         _view = _view with { QrUrl = p.Url };
     });
@@ -498,6 +500,8 @@ public sealed class AgentCore
     private void Recompute()
     {
         var now = _clock.Now;
+        // Glavniyda internet uzilsa yangi QR kelmaydi: eskirgani yashiriladi, ekran kod so'raydi
+        if (_view.Offline && _view.QrUrl is not null && now >= _qrExpiresAt) _view = _view with { QrUrl = null };
         int? secondsLeft = null;
         if (!_paused && _view.SessionId is not null && _paidUntil is { } paid)
         {

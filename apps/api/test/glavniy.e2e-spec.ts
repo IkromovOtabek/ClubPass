@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,13 +15,15 @@ import { FakeAgent } from '../scripts/fake-agent.lib';
 import { AppModule } from '../src/app.module';
 import { BillingService } from '../src/billing/billing.service';
 import { CloudLinkService } from '../src/glavniy/cloud-link.service';
+import { CloudRelayService } from '../src/glavniy/cloud-relay.service';
+import { RemoteSessionsService } from '../src/glavniy/remote-sessions.service';
 import { SYNC_ORDER } from '../src/glavniy/sync-tables';
 import { ClockService, REDIS } from '../src/infra/infra.module';
 import { LICENSE_PUBLIC_KEY } from '../src/local/local.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { hashAgentKey } from '../src/realtime/agent-key';
 import { setupApp } from '../src/setup-app';
-import { createClubWithStaff } from './factories';
+import { buildInitData, createClubWithStaff } from './factories';
 import { testDatabaseUrls } from './test-env';
 
 const pair = generateKeyPairSync('ed25519');
@@ -743,5 +745,390 @@ describe('Glavniy ↔ bulut (e2e)', () => {
     const res = await glavniy.http.post(`/clubs/${local.club.id}/cloud-link`).set(auth).send(body);
     expect([403, 409]).toContain(res.status);
     expect(await glavniy.prisma.syncOutbox.count()).toBe(0);
+  });
+
+  describe('hamyon va QR', () => {
+    const MINUTE = 10_000n; // 600 000 tiyin/soat
+    const offline = () => {
+      globalThis.fetch = () => Promise.reject(new TypeError('fetch failed'));
+    };
+    const online = () => {
+      globalThis.fetch = realFetch;
+    };
+    const relay = () => glavniy.app.get(CloudRelayService);
+    const remote = () => cloud.app.get(RemoteSessionsService);
+    const tick = async (minutes: number) => {
+      for (let i = 0; i < minutes; i++) {
+        clock.offset += MIN;
+        await glavniy.app.get(BillingService).processDue();
+      }
+    };
+
+    /** Aloqadagi glavniy, faol klub va puli bor mijoz */
+    async function ready(balance: bigint, bonus = 0n) {
+      const ctx = await linked();
+      await cloud.prisma.club.update({
+        where: { id: ctx.c.clubId },
+        data: { status: 'ACTIVE', walletFundingBalance: 100_000_000n, commissionBps: 1000 },
+      });
+      await glavniy.prisma.club.updateMany({ data: { status: 'ACTIVE' } });
+      relay().start();
+      await expect.poll(() => link.online, { timeout: 5000 }).toBe(true);
+      const customer = await newCustomer(balance, bonus);
+      return { ...ctx, ...customer };
+    }
+
+    async function newCustomer(balance: bigint, bonus = 0n) {
+      const tgId = randomInt(1, 2 ** 47);
+      const tma = { Authorization: 'tma ' + buildInitData({ id: tgId, first_name: 'Vali' }) };
+      await cloud.http.get('/me').set(tma).expect(200);
+      const user = await cloud.prisma.user.findUniqueOrThrow({
+        where: { telegramId: BigInt(tgId) },
+      });
+      await cloud.prisma.wallet.update({
+        where: { userId: user.id },
+        data: { balance, bonusBalance: bonus },
+      });
+      return { user, tma };
+    }
+
+    const me = async (tma: Record<string, string>) =>
+      (await cloud.http.get('/me').set(tma).expect(200)).body as {
+        balance: string;
+        bonusBalance: string;
+        held: string;
+      };
+
+    /** Ekrandagi QR'ni skanerlaydi */
+    async function scan(agent: FakeAgent, tma: Record<string, string>, body = {}) {
+      await expect.poll(() => agent.qr, { timeout: 5000 }).toBeTruthy();
+      const { token } = agent.qr!;
+      const preview = await cloud.http
+        .get('/sessions/qr/' + token)
+        .set(tma)
+        .expect(200);
+      const start = await cloud.http
+        .post('/sessions/start')
+        .set(tma)
+        .send({ token, ...body });
+      return { preview: preview.body as { canStart: boolean }, start };
+    }
+
+    /** Ledger yig'indisi har doim balansga teng bo'lishi kerak */
+    async function ledgerMatches(s: Server, userId: string, initial: bigint) {
+      const w = await s.prisma.wallet.findUniqueOrThrow({ where: { userId } });
+      const sum = await s.prisma.ledgerEntry.aggregate({
+        where: { walletId: w.id },
+        _sum: { amount: true },
+      });
+      expect(initial + (sum._sum.amount ?? 0n)).toBe(w.balance + w.bonusBalance);
+    }
+
+    it('QR bilan ochiladi, daqiqalar ushlangan puldan ketadi, yopilganda qolgani qaytadi', async () => {
+      const { c, agent, user, tma } = await ready(5_000_000n, 30_000n);
+      await cloud.prisma.club.update({ where: { id: c.clubId }, data: { cashbackBps: 0 } });
+      await glavniy.prisma.club.updateMany({ data: { cashbackBps: 1000 } });
+      const { preview, start } = await scan(agent, tma);
+      expect(preview.canStart).toBe(true);
+      expect(start.status).toBe(201);
+      await expect.poll(() => agent.sessionId, { timeout: 5000 }).toBe(start.body.id);
+
+      // 3 soat: 180 daqiqa, avval bonus
+      const hold = await cloud.prisma.walletHold.findUniqueOrThrow({
+        where: { id: start.body.id as string },
+      });
+      expect(hold).toMatchObject({ status: 'ACTIVE', bonus: 30_000n, main: 1_770_000n });
+      expect(await me(tma)).toMatchObject({ balance: '3230000', bonusBalance: '0' });
+      const active = await cloud.http.get('/me/session').set(tma);
+      expect(active.body.session?.id).toBe(start.body.id);
+
+      await tick(9);
+      const order = await agent.order({
+        payMethod: 'WALLET',
+        items: [{ menuItemId: c.cola.id, qty: 1 }],
+      });
+      expect(order).toMatchObject({ ok: true });
+      await cloud.http
+        .post(`/sessions/${start.body.id as string}/end`)
+        .set(tma)
+        .expect(200);
+      const played = await glavniy.prisma.session.findFirstOrThrow({});
+      expect(played.status).toBe('ENDED');
+      await link.sync();
+
+      // Keshbek 10% — faqat asosiy hisobdan ketgan o'yin puliga (30 000 bonusdan edi)
+      const cashback = (played.totalCharged - 30_000n) / 10n;
+      const spent = played.totalCharged + 1_000_000n - cashback;
+      const after = await me(tma);
+      expect(after.held).toBe('0');
+      const w = await cloud.prisma.wallet.findUniqueOrThrow({ where: { userId: user.id } });
+      expect(w.balance + w.bonusBalance).toBe(5_030_000n - spent);
+      await ledgerMatches(cloud, user.id, 5_030_000n);
+      const mirror = await cloud.prisma.session.findUniqueOrThrow({ where: { id: played.id } });
+      expect(mirror).toMatchObject({
+        userId: user.id,
+        payMode: 'WALLET',
+        status: 'ENDED',
+        totalCharged: played.totalCharged,
+      });
+      // Komissiya faqat asosiy hisobdan o'yin puliga
+      const charge = await cloud.prisma.ledgerEntry.findFirstOrThrow({
+        where: { refId: played.id, type: 'SESSION_CHARGE', account: 'MAIN' },
+      });
+      expect(charge.commissionTiyin).toBe(-charge.amount / 10n);
+
+      // Bekor qilingan buyurtma puli mijozga qaytadi va glavniyda qolmaydi
+      const o = await glavniy.prisma.order.findFirstOrThrow({});
+      const auth = await login(glavniy, c.login, c.password);
+      await glavniy.http
+        .post(`${c.base}/orders/${o.id}/action`)
+        .set(auth)
+        .send({ action: 'cancel', reason: 'Tugab qoldi' })
+        .expect((r) => expect(r.status, JSON.stringify(r.body)).toBeLessThan(300));
+      await link.sync();
+      const back = await cloud.prisma.wallet.findUniqueOrThrow({ where: { userId: user.id } });
+      expect(back.balance + back.bonusBalance).toBe(5_030_000n - played.totalCharged + cashback);
+      await ledgerMatches(cloud, user.id, 5_030_000n);
+      await link.sync();
+      expect((await link.status()).pending).toBe(0);
+    });
+
+    it('internet uzilsa o‘yin ushlangan pul tugaguncha davom etadi; keyin bir martadan yoziladi', async () => {
+      const { agent, user, tma } = await ready(200_000n);
+      const { start } = await scan(agent, tma);
+      expect(start.status).toBe(201);
+      const id = start.body.id as string;
+      offline();
+      await tick(10);
+      expect((await glavniy.prisma.session.findFirstOrThrow({})).status).toBe('ACTIVE');
+      // Telefondan yakunlash yoki yangi sessiya ochish mumkin emas
+      await tick(12);
+      const local = await glavniy.prisma.session.findFirstOrThrow({});
+      expect(local.status).toBe('ENDED');
+      expect(local.totalCharged).toBe(200_000n);
+      expect((await cloud.prisma.walletHold.findUniqueOrThrow({ where: { id } })).status).toBe(
+        'ACTIVE',
+      );
+      online();
+      await link.sync();
+      await link.sync();
+      expect((await cloud.prisma.walletHold.findUniqueOrThrow({ where: { id } })).status).toBe(
+        'SETTLED',
+      );
+      expect((await me(tma)).balance).toBe('0');
+      await ledgerMatches(cloud, user.id, 200_000n);
+    });
+
+    it('internet bor paytida to‘ldirilgan pul sessiyaga qo‘shiladi', async () => {
+      const { agent, user, tma } = await ready(200_000n);
+      const { start } = await scan(agent, tma);
+      const id = start.body.id as string;
+      await tick(5);
+      await cloud.prisma.wallet.update({
+        where: { userId: user.id },
+        data: { balance: { increment: 3_000_000n } },
+      });
+      await link.sync();
+      const [there, here] = await Promise.all(
+        [cloud, glavniy].map((s) => s.prisma.walletHold.findUniqueOrThrow({ where: { id } })),
+      );
+      expect(there!.main).toBeGreaterThan(1_700_000n);
+      expect(here!.main).toBe(there!.main);
+      await tick(30);
+      expect((await glavniy.prisma.session.findFirstOrThrow({})).status).toBe('ACTIVE');
+      await agent.requestEnd();
+      await link.sync();
+      const s = await glavniy.prisma.session.findFirstOrThrow({});
+      expect((await me(tma)).balance).toBe((3_200_000n - s.totalCharged).toString());
+      await ledgerMatches(cloud, user.id, 3_200_000n);
+    });
+
+    it('band kompyuter: pul darhol qaytadi', async () => {
+      const { c, auth, agent, user, tma } = await ready(1_000_000n);
+      await expect.poll(() => agent.qr, { timeout: 5000 }).toBeTruthy();
+      const { token } = agent.qr!;
+      await cloud.http
+        .get('/sessions/qr/' + token)
+        .set(tma)
+        .expect(200);
+      await cash(c, auth);
+      const res = await cloud.http.post('/sessions/start').set(tma).send({ token });
+      expect(res.status).toBe(409);
+      expect(await me(tma)).toMatchObject({ balance: '1000000', held: '0' });
+      await ledgerMatches(cloud, user.id, 1_000_000n);
+      await ledgerMatches(glavniy, user.id, 0n);
+    });
+
+    it('start javobi yo‘qolsa keyingi aloqada aniqlanadi', async () => {
+      const { c, agent, user, tma } = await ready(1_000_000n);
+      await scan(agent, tma).then(({ start }) => expect(start.status).toBe(201));
+      const played = await glavniy.prisma.session.findFirstOrThrow({});
+      // Javob yo'qolgandagi holat: sessiya bor, bulut hali bilmaydi
+      await cloud.prisma.walletHold.update({
+        where: { id: played.id },
+        data: { status: 'PENDING' },
+      });
+      // Glavniyga umuman yetib bormagan ikkinchi mijoz
+      const lost = await newCustomer(500_000n);
+      const w = await cloud.prisma.wallet.findUniqueOrThrow({ where: { userId: lost.user.id } });
+      const ghost = await cloud.prisma.walletHold.create({
+        data: {
+          id: randomUUID(),
+          clubId: c.clubId,
+          walletId: w.id,
+          userId: lost.user.id,
+          pcId: c.pc.id,
+          main: 100_000n,
+          bonus: 0n,
+          pricePerMinute: MINUTE,
+        },
+      });
+      remote().refreshQr(c.clubId, c.pc.id); // navbatdagi so'rovni tezlashtiradi
+      const status = async (id: string) =>
+        (await cloud.prisma.walletHold.findUniqueOrThrow({ where: { id } })).status;
+      await expect.poll(() => status(played.id), { timeout: 8000 }).toBe('ACTIVE');
+      await expect.poll(() => status(ghost.id), { timeout: 8000 }).toBe('SETTLED');
+      expect((await me(lost.tma)).balance).toBe('600000');
+      expect(user.id).toBeTruthy();
+    });
+
+    it('bog‘lanish uzilsa oxirgi ma’lum holat bo‘yicha hisob-kitob qilinadi', async () => {
+      const { c, agent, user, tma } = await ready(1_000_000n);
+      await scan(agent, tma);
+      await tick(5);
+      await link.sync();
+      const known = await glavniy.prisma.session.findFirstOrThrow({});
+      await cloud.http
+        .delete(c.base + '/glavniy')
+        .set(c.auth)
+        .expect(200);
+      expect(await me(tma)).toMatchObject({
+        balance: (1_000_000n - known.totalCharged).toString(),
+        held: '0',
+      });
+      await ledgerMatches(cloud, user.id, 1_000_000n);
+      const club = await cloud.prisma.club.findUniqueOrThrow({ where: { id: c.clubId } });
+      expect(club.hosting).toBe('ONLINE');
+    });
+
+    it('glavniy 72 soat jim: pul qaytadi, kechikkan yakuniy holat farqi keyin yechiladi', async () => {
+      const { c, agent, user, tma } = await ready(1_000_000n);
+      await scan(agent, tma);
+      await tick(2);
+      await link.sync();
+      const known = (await glavniy.prisma.session.findFirstOrThrow({})).totalCharged;
+      expect(await remote().expire()).toBe(0);
+      offline();
+      await tick(5);
+      await agent.requestEnd();
+      const real = (await glavniy.prisma.session.findFirstOrThrow({})).totalCharged;
+      expect(real).toBeGreaterThan(known);
+      await cloud.prisma.glavniyLink.update({
+        where: { clubId: c.clubId },
+        data: { lastSyncAt: new Date(clock.now().getTime() - 73 * 60 * MIN) },
+      });
+      expect(await remote().expire()).toBe(1);
+      expect(await me(tma)).toMatchObject({ balance: (1_000_000n - known).toString(), held: '0' });
+      online();
+      await link.sync();
+      await link.sync();
+      expect((await me(tma)).balance).toBe((1_000_000n - real).toString());
+      await ledgerMatches(cloud, user.id, 1_000_000n);
+    });
+
+    it('internet yo‘q: QR chiqmaydi, mijozga sababi aytiladi', async () => {
+      const { c, agent, tma } = await ready(1_000_000n);
+      await expect.poll(() => agent.qr, { timeout: 5000 }).toBeTruthy();
+      const { token } = agent.qr!;
+      await cloud.http
+        .get('/sessions/qr/' + token)
+        .set(tma)
+        .expect(200);
+      vi.spyOn(remote(), 'isOnline').mockReturnValue(false);
+      try {
+        const res = await cloud.http.post('/sessions/start').set(tma).send({ token }).expect(503);
+        expect(res.body.message).toContain('internet');
+        expect(await cloud.prisma.walletHold.count({ where: { clubId: c.clubId } })).toBe(0);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
+    it('kassada to‘ldirish: pul glavniydagi smenaga, hamyonga bir marta', async () => {
+      const { c, auth, user, tma } = await ready(0n);
+      await cloud.http
+        .put('/me/wallet/clubs/' + c.clubId)
+        .set(tma)
+        .expect(204);
+      const search = await glavniy.http
+        .get(c.base + '/customers')
+        .query({ q: 'Vali' })
+        .set(auth)
+        .expect(200);
+      expect((search.body as { id: string }[]).map((x) => x.id)).toContain(user.id);
+      const body = { amount: '700000', requestId: randomUUID() };
+      const topup = () =>
+        glavniy.http.post(`${c.base}/customers/${user.id}/topup`).set(auth).send(body);
+      const done = await topup().expect(201);
+      expect(done.body.customer.balance).toBe('700000');
+      await topup().expect(201);
+      expect((await me(tma)).balance).toBe('700000');
+
+      // Javob yo'lda yo'qoldi: pul kassada, keyin o'zi yuboriladi, ikki marta tushmaydi
+      globalThis.fetch = async (...args) => {
+        const res = await realFetch(...args);
+        if (String(args[0]).endsWith('/glavniy/topup')) throw new TypeError('terminated');
+        return res;
+      };
+      const second = await glavniy.http
+        .post(`${c.base}/customers/${user.id}/topup`)
+        .set(auth)
+        .send({ amount: '300000', requestId: randomUUID() })
+        .expect(503);
+      expect(second.body.code).toBe('TOPUP_QUEUED');
+      online();
+      await relay().resendTopups();
+      expect((await me(tma)).balance).toBe('1000000');
+      expect(await glavniy.prisma.payment.count({ where: { performedAt: null } })).toBe(0);
+      const shift = await glavniy.http
+        .get(c.base + '/shifts/current')
+        .set(auth)
+        .expect(200);
+      expect((shift.body.shift ?? shift.body).cashTopups).toBe('1000000');
+
+      // Ruxsat bermagan mijoz: rad etiladi va smenaga yozilmaydi
+      const stranger = await newCustomer(0n);
+      const refused = await glavniy.http
+        .post(`${c.base}/customers/${stranger.user.id}/topup`)
+        .set(auth)
+        .send({ amount: '100000', requestId: randomUUID() });
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(refused.status).toBeLessThan(500);
+      const again = await glavniy.http
+        .get(c.base + '/shifts/current')
+        .set(auth)
+        .expect(200);
+      expect((again.body.shift ?? again.body).cashTopups).toBe('1000000');
+    });
+
+    it('begona glavniy kaliti yoki kompyuteri bilan QR va hamyon ishlamaydi', async () => {
+      await cloud.http.post('/glavniy/qr').send({ pcId: randomUUID() }).expect(401);
+      await cloud.http
+        .post('/glavniy/customers')
+        .set('x-glavniy-secret', 'x')
+        .send({ q: 'Vali' })
+        .expect(401);
+      await cloud.http
+        .post('/glavniy/topup')
+        .set('x-glavniy-secret', 'x')
+        .send({
+          userId: randomUUID(),
+          staffId: randomUUID(),
+          shiftId: randomUUID(),
+          amount: '100000',
+          requestId: randomUUID(),
+        })
+        .expect(401);
+    });
   });
 });

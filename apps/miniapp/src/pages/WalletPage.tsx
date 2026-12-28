@@ -54,6 +54,9 @@ export function WalletPage({ allowClubId }: { allowClubId?: string }) {
         <span className="muted">{t('home.balance')}</span>
         <strong className="balance">{formatSum(me.data.balance)}</strong>
         <Row label={t('wallet.bonus')} value={formatSum(me.data.bonusBalance)} />
+        {BigInt(me.data.held) > 0n && (
+          <Row label={t('wallet.held')} value={formatSum(me.data.held)} />
+        )}
         {hasPhone && <Row label={t('wallet.phone')} value={me.data.phone} />}
       </Card>
       <p className="muted small bonus-hint">{t('wallet.bonusHint')}</p>
@@ -85,7 +88,11 @@ export function WalletPage({ allowClubId }: { allowClubId?: string }) {
             <div className="list-item" key={e.id}>
               <div>
                 <div>
-                  {tMaybe('wallet.types.' + e.type, e.type)}
+                  {tMaybe(
+                    'wallet.types.' +
+                      (e.type === 'HOLD' && BigInt(e.amount) > 0n ? 'HOLD_RELEASE' : e.type),
+                    e.type,
+                  )}
                   {e.account === 'BONUS' && <span className="tag-bonus">{t('wallet.bonus')}</span>}
                 </div>
                 <div className="muted small">{formatDateTime(e.createdAt)}</div>

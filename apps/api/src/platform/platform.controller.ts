@@ -25,6 +25,7 @@ import type { Env } from '../config/env';
 import { CurrentAdmin, SuperAdminAuth } from '../auth/decorators';
 import { hashPassword } from '../auth/password';
 import { ApiZodBody, ApiZodQuery, ZodValidationPipe } from '../common/zod';
+import { GlavniyService } from '../glavniy/glavniy.service';
 import { LicenseIssuer } from '../local/license-issuer';
 import { ClockService } from '../infra/infra.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -78,6 +79,7 @@ export class PlatformController {
     private readonly realtime: RealtimeService,
     private readonly config: ConfigService<Env, true>,
     private readonly licenses: LicenseIssuer,
+    private readonly glavniy: GlavniyService,
   ) {}
 
   @Get('clubs')
@@ -212,6 +214,14 @@ export class PlatformController {
     @Param('clubId', ParseUUIDPipe) clubId: string,
     @Body(new ZodValidationPipe(updatePlatformClubSchema)) body: UpdatePlatformClubInput,
   ) {
+    if (body.hosting !== undefined && body.hosting !== 'GLAVNIY') {
+      const { linked } = await this.glavniy.status(clubId);
+      if (linked) {
+        throw new ConflictException(
+          "Klub glavniy kompyuterga bog'langan. Avval klub egasi panelidan bog'lanishni uzing",
+        );
+      }
+    }
     const data: Prisma.ClubUpdateInput = {
       ...(body.status !== undefined && { status: body.status as ClubStatus }),
       ...(body.trialEndsAt !== undefined && {
@@ -230,6 +240,18 @@ export class PlatformController {
       this.realtime.disconnectClubAdmins(clubId);
     }
     return { ...club, accessState: clubAccessState(club, this.clock.now()) };
+  }
+
+  /** Glavniy kompyuter bilan aloqa holati */
+  @Get('clubs/:clubId/glavniy')
+  glavniyStatus(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    return this.glavniy.status(clubId);
+  }
+
+  /** Bir martalik bog'lash kodi: klubdagi glavniy kompyuterda kiritiladi */
+  @Post('clubs/:clubId/glavniy/link-code')
+  createGlavniyCode(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    return this.glavniy.createCode(clubId);
   }
 
   /** Oflayn klub uchun litsenziya kaliti. Kalit saqlanmaydi — klub egasi uni o'z panelida kiritadi. */

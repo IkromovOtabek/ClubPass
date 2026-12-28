@@ -21,6 +21,15 @@ import {
   Spinner,
 } from '@/components/ui';
 
+/** QR va hamyon faqat aloqa bor paytda ishlaydi */
+export function OnlineBadge({ online }: { online: boolean }) {
+  return (
+    <Badge tone={online ? 'green' : 'amber'}>
+      {t(online ? 'glavniy.online' : 'glavniy.offline')}
+    </Badge>
+  );
+}
+
 /** Bulut paneli: klub qaysi glavniydan boshqarilyapti, bog'lash kodi, uzish */
 export function GlavniyCard() {
   const { club, base } = useClub();
@@ -69,6 +78,7 @@ export function GlavniyCard() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Badge tone="green">{t('glavniy.linked')}</Badge>
             <span className="font-semibold">{status.data?.computerName}</span>
+            <OnlineBadge online={status.data?.online === true} />
             <span className="text-muted-foreground">
               {status.data?.lastSyncAt
                 ? t('glavniy.lastSync', { date: formatDateTime(status.data.lastSyncAt) })
@@ -231,6 +241,7 @@ export function CloudLinkCard() {
               >
                 {t(`cloudLink.state.${state}`)}
               </Badge>
+              {data.linked && !data.revoked && <OnlineBadge online={data.online} />}
               {data.linked && (
                 <span className="text-muted-foreground">
                   {data.lastSyncAt

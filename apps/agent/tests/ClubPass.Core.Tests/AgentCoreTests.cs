@@ -48,6 +48,20 @@ public class AgentCoreTests
     }
 
     [Fact]
+    public void internetsiz_klubda_eskirgan_QR_yashiriladi()
+    {
+        var ready = FakeServer.Ready();
+        _core.OnReady(ready with { Config = ready.Config with { Offline = true } });
+        _core.OnQrToken(new QrTokenPayload("a", "https://t.me/bot/app?startapp=pc_a", _server.Now.AddSeconds(30)));
+        _core.OnServerTime(_server.Now.AddSeconds(20));
+        _core.Tick();
+        Assert.NotNull(_core.View.QrUrl);
+        _core.OnServerTime(_server.Now.AddSeconds(31));
+        _core.Tick();
+        Assert.Null(_core.View.QrUrl);
+    }
+
+    [Fact]
     public void sessiyada_kelgan_QR_ekranni_ozgartirmaydi()
     {
         _core.OnReady(FakeServer.Ready());

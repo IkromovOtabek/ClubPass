@@ -18,6 +18,12 @@ export function useOffline(): boolean {
   return useLocalServer().data?.offline === true;
 }
 
+/** Mijoz hamyoni bilan ishlash mumkinmi: bulutda yoki bulutga bog'langan glavniyda */
+export function useHasWallets(): boolean {
+  const { data } = useLocalServer();
+  return data?.offline !== true || data.cloudLinked;
+}
+
 /** Agentlar ulanadigan API manzili: lokal serverda — uning klub tarmog'idagi manzili */
 export function useAgentServerUrl(): string {
   return (useLocalServer().data?.agentUrl ?? WS_URL).replace(/\/+$/, '');

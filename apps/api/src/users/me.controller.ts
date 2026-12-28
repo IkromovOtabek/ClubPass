@@ -48,6 +48,8 @@ export class MeController {
       balance: wallet.balance,
       /** Bonus (keshbek, promo, sovg'a) — avval shu sarflanadi */
       bonusBalance: wallet.bonusBalance,
+      /** Glavniy klubdagi o'yin uchun ushlab turilgan, hali sarflanmagan pul */
+      held: await this.wallets.heldFor(user.id),
       birthDate: user.birthDate ? user.birthDate.toISOString().slice(0, 10) : null,
     };
   }

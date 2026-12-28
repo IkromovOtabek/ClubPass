@@ -41,6 +41,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { signPaidUntil } from '../realtime/agent-key';
 import { RealtimeService } from '../realtime/realtime.service';
 import { InsufficientFundsException, WalletService } from '../wallet/wallet.service';
+import { RemoteSessionsService } from '../glavniy/remote-sessions.service';
 import { QrTokenService } from './qr-token.service';
 import {
   MIN_START_MINUTES,
@@ -88,6 +89,7 @@ export class SessionsService {
     private readonly bookings: BookingsService,
     private readonly loyalty: LoyaltyService,
     private readonly shifts: ShiftsService,
+    private readonly remote: RemoteSessionsService,
   ) {
     this.bootedAt = this.clock.now().getTime();
   }
@@ -160,6 +162,7 @@ export class SessionsService {
       where: { userId, status: SessionStatus.ACTIVE },
       select: { id: true },
     });
+    const busy = Boolean(active) || (await this.remote.openHold(userId)) !== null;
     const reservation = await this.bookings.reservationFor(pcId, this.clock.now());
     const reservedForOther = reservation !== null && reservation.userId !== userId;
     // O'z broni bo'lsa depozit sessiya boshlanganda qaytadi — balansga qo'shib hisoblanadi
@@ -196,7 +199,7 @@ export class SessionsService {
         minutes: p.minutes,
         affordable: balance >= p.price,
       })),
-      hasActiveSession: Boolean(active),
+      hasActiveSession: busy,
       /** PC boshqa mijozga band qilingan (ushlab turish oynasi) */
       reservedUntil: reservedForOther ? reservation.startsAt : null,
       /** O'z broni: depozit qaytariladi */
@@ -210,7 +213,7 @@ export class SessionsService {
         ctx.online &&
         ctx.pc.status === PcStatus.IDLE &&
         ctx.tariff !== null &&
-        !active &&
+        !busy &&
         !reservedForOther &&
         balance >= minRequired,
     };
@@ -224,23 +227,77 @@ export class SessionsService {
   async start(userId: string, token: string, packageId?: string) {
     const pcId = await this.claimQr(token, userId);
     // Token shu yerda (tekshiruvlardan keyin) iste'mol qilinadi: ikkinchi skaner/so'rov ishlamaydi
-    return this.startWallet(userId, pcId, packageId, async () => {
+    const consume = async () => {
       if ((await this.qr.consumeClaim(token, userId)) !== pcId) {
         throw new GoneException('QR kod eskirgan, qaytadan skanerlang');
       }
+    };
+    const pc = await this.prisma.pc.findUniqueOrThrow({
+      where: { id: pcId },
+      select: { club: { select: { glavniyLinkedAt: true } } },
     });
+    if (pc.club.glavniyLinkedAt) return this.startRemote(userId, pcId, packageId, consume);
+    return this.startWallet(userId, pcId, { packageId, beforeCommit: consume });
+  }
+
+  /** Klub glavniydan boshqariladi: pul bulutda ushlanadi, sessiyani glavniy ochadi va hisoblaydi. */
+  private async startRemote(
+    userId: string,
+    pcId: string,
+    packageId: string | undefined,
+    consume: () => Promise<void>,
+  ) {
+    const ctx = await this.loadStartContext(pcId);
+    if (!ctx.tariff) throw new ConflictException("Bu zonada hozir amal qiladigan tarif yo'q");
+    const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
+    const { clubId, club } = ctx.pc;
+    const discountPct = await this.loyaltyDiscount(userId, clubId, club.discountTiers);
+    const perMinute = discountedPrice(ctx.perMinute, discountPct);
+    const [wallet, user] = await Promise.all([
+      this.wallets.getByUserId(userId),
+      this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { id: true, firstName: true },
+      }),
+    ]);
+    const minRequired = pkg ? pkg.price : perMinute * MIN_START_MINUTES;
+    if (wallet.balance + wallet.bonusBalance < minRequired) throw new InsufficientFundsException();
+    await consume();
+    const id = await this.remote.start({
+      clubId,
+      pcId,
+      walletId: wallet.id,
+      user,
+      packageId: pkg?.id ?? null,
+      packagePrice: pkg?.price ?? 0n,
+      pricePerMinute: perMinute,
+      discountPct,
+      minRequired,
+    });
+    // Glavniy javobdan oldin yozuvni yuboradi; ulgurmasa sessiya bir necha soniyada ko'rinadi
+    const [session, after] = await Promise.all([
+      this.prisma.session.findUnique({ where: { id } }),
+      this.wallets.getByUserId(userId),
+    ]);
+    return { ...(session ?? { id }), balance: after.balance + after.bonusBalance };
   }
 
   /**
    * Hamyon sessiyasi berilgan PC'da (QR yoki kassir bergan bir martalik kod bilan).
    * `beforeCommit` — barcha tekshiruvlar o'tgach, sessiya yozilishidan oldin (QR tokenni yoqish).
+   * Glavniyda `sessionId` va chegirma bulutdan keladi.
    */
   async startWallet(
     userId: string,
     pcId: string,
-    packageId?: string,
-    beforeCommit?: () => Promise<void>,
+    opts: {
+      packageId?: string;
+      beforeCommit?: () => Promise<void>;
+      sessionId?: string;
+      discountPct?: number;
+    } = {},
   ) {
+    const { packageId, beforeCommit } = opts;
     const ctx = await this.loadStartContext(pcId);
     if (!ctx.online || ctx.pc.status !== PcStatus.IDLE) {
       throw new ConflictException('Kompyuter hozir band yoki ulanmagan');
@@ -258,11 +315,9 @@ export class SessionsService {
     const pkg = packageId ? this.pickPackage(ctx, packageId) : null;
     const wallet = await this.wallets.getByUserId(userId);
     // Doimiy mijoz chegirmasi: shu klubda o'ynagan soatlariga qarab (sessiya davomida o'zgarmaydi)
-    const discountPct = await this.loyaltyDiscount(
-      userId,
-      ctx.pc.clubId,
-      ctx.pc.club.discountTiers,
-    );
+    const discountPct =
+      opts.discountPct ??
+      (await this.loyaltyDiscount(userId, ctx.pc.clubId, ctx.pc.club.discountTiers));
     const perMinute = discountedPrice(ctx.perMinute, discountPct);
     // Bonus ham o'yin vaqtiga ketadi; o'z bronining depoziti startda qaytadi
     const available = wallet.balance + wallet.bonusBalance + (reservation?.deposit ?? 0n);
@@ -275,7 +330,7 @@ export class SessionsService {
 
     await beforeCommit?.();
 
-    const sessionId = randomUUID();
+    const sessionId = opts.sessionId ?? randomUUID();
     const now = this.clock.now();
     let session: Session;
     let balanceAfter: bigint;
@@ -320,6 +375,13 @@ export class SessionsService {
           },
           tx,
         );
+        // Hamyon qulfi ostida: shu payt glavniy klubda ham boshlangan bo'lsa — bittasi qoladi
+        if (
+          !opts.sessionId &&
+          (await tx.walletHold.count({ where: { userId, status: { not: 'SETTLED' } } }))
+        ) {
+          throw new ConflictException('Sizda allaqachon faol sessiya bor');
+        }
         return { session: created, balanceAfter: r.balance + r.bonusBalance };
       }));
     } catch (err) {
@@ -447,8 +509,18 @@ export class SessionsService {
 
   /** Mijoz o'z sessiyasini tugatadi. */
   async endByUser(userId: string, sessionId: string) {
-    const session = await this.prisma.session.findFirst({ where: { id: sessionId, userId } });
+    const hold = await this.remote.openHold(userId);
+    if (hold?.id === sessionId) {
+      await this.remote.end(hold);
+      return (await this.prisma.session.findUnique({ where: { id: sessionId } })) ?? { id: sessionId };
+    }
+    const session = await this.prisma.session.findFirst({
+      where: { id: sessionId, userId },
+      include: { club: { select: { glavniyLinkedAt: true } } },
+    });
     if (!session) throw new NotFoundException('Sessiya topilmadi');
+    // Glavniyning nusxasi: bulutda yopilmaydi
+    if (session.club.glavniyLinkedAt) return session;
     return (await this.end(sessionId, SessionEndReason.UserRequest)) ?? session;
   }
 
@@ -927,6 +999,7 @@ export class SessionsService {
             status: true,
             trialEndsAt: true,
             discountTiers: true,
+            glavniyLinkedAt: true,
           },
         },
         zone: {
@@ -947,11 +1020,14 @@ export class SessionsService {
     }
     const tariff = selectTariff(pc.zone.tariffs, this.clock.now(), pc.club.timezone);
     const now = this.clock.now();
+    // Glavniy QR'ni faqat bo'sh va yoniq kompyuter uchun oladi; bandlikni startda o'zi tekshiradi
+    const remote = pc.club.glavniyLinkedAt !== null;
+    const online = remote ? this.remote.isOnline(pc.clubId) : this.realtime.isAgentOnline(pcId);
     return {
-      pc,
+      pc: remote ? { ...pc, status: PcStatus.IDLE } : pc,
       tariff,
       perMinute: tariff ? pricePerMinute(tariff.pricePerHour) : 0n,
-      online: this.realtime.isAgentOnline(pcId),
+      online,
       /** Hozir boshlash mumkin bo'lgan paketlar va ularning davomiyligi */
       packages: pc.zone.packages
         .filter((p) => isPackageAvailable(p, now, pc.club.timezone))
@@ -976,7 +1052,14 @@ export class SessionsService {
     if (claim.status === 'other') {
       throw new ConflictException('Bu QR kodni boshqa foydalanuvchi skanerlagan');
     }
-    if (claim.status === 'new') await this.reissueQr(claim.pcId);
+    if (claim.status === 'new') {
+      await this.reissueQr(claim.pcId);
+      const pc = await this.prisma.pc.findUnique({
+        where: { id: claim.pcId },
+        select: { clubId: true, club: { select: { glavniyLinkedAt: true } } },
+      });
+      if (pc?.club.glavniyLinkedAt) this.remote.refreshQr(pc.clubId, claim.pcId);
+    }
     return claim.pcId;
   }
 
@@ -991,10 +1074,22 @@ export class SessionsService {
         select: { id: true },
       });
       if (active) return;
-      this.realtime.toAgent(pcId, ServerToAgentEvent.QrToken, await this.qr.issue(pcId));
+      const token = await this.qr.issue(pcId);
+      if (token) this.realtime.toAgent(pcId, ServerToAgentEvent.QrToken, token);
     } catch (err) {
       this.logger.error('QR qayta berilmadi: ' + String(err));
     }
+  }
+
+  /** Barcha bo'sh kompyuterlar QR'i (muddati tugashidan oldin, internet qaytganda) */
+  async rotateIdleQr(): Promise<void> {
+    const online = this.realtime.onlinePcIds();
+    if (!this.qr.enabled || online.length === 0) return;
+    const idle = await this.prisma.pc.findMany({
+      where: { id: { in: online }, status: PcStatus.IDLE },
+      select: { id: true },
+    });
+    for (const pc of idle) await this.reissueQr(pc.id);
   }
 
   /** Agentga `session.start` (yangi sessiya yoki qayta ulanganda resync). */

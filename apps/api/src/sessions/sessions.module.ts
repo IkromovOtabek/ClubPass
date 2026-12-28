@@ -3,6 +3,7 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { CamerasController } from '../cameras/cameras.controller';
 import { CamerasService } from '../cameras/cameras.service';
 import { MediaAuthController } from '../cameras/media-auth.controller';
+import { RemoteSessionsService } from '../glavniy/remote-sessions.service';
 import { ClubScopeService } from '../clubs/club-scope.service';
 import { PowerController } from '../power/power.controller';
 import { SmartPlugService, TUYA_CLIENT } from '../power/smart-plug.service';
@@ -44,6 +45,7 @@ import { SessionsService } from './sessions.service';
   providers: [
     RealtimeService,
     QrTokenService,
+    RemoteSessionsService,
     SessionsService,
     AccessCodesService,
     PcPowerService,
@@ -63,6 +65,8 @@ import { SessionsService } from './sessions.service';
   ],
   exports: [
     RealtimeService,
+    QrTokenService,
+    RemoteSessionsService,
     SessionsService,
     PcPowerService,
     LanService,
